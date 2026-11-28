@@ -47,6 +47,7 @@
     "tcg": "Genius Invokation TCG",
     "recipes": "Recipes",
     "wardrobe": "Wardrobe",
+    "namecards": "Namecards",
     "aranara": "Aranyaka Mysterious Clipboard",
     "hangouts": "Hangout Events",
     "blueprints": "Serenitea Pot",
@@ -162,8 +163,7 @@
       "outfits": "Outfits",
       "gliders": "Wind Gliders",
       "weaponSkins": "Weapon appearances",
-      "trails": "Trails",
-      "namecards": "Namecards"
+      "trails": "Trails"
     },
     "wornBy": "Worn by {n}",
     "expiring": "{n} expiring",
@@ -172,8 +172,7 @@
     "noTeams": "No teams",
     "items": "Items",
     "trialUntil": "Trial until {time}",
-    "capturedOn": "Captured {date}",
-    "namecardsHow": "Open Edit Profile > Change Namecard in the game while Teyvat.me Capture is running. Needs Capture 1.18.6 or newer."
+    "namecardsHow": "Open Edit Profile > Change Namecard in the game while Teyvat.me Capture is running. Needs Capture 1.18.6 or newer. The list is uploaded when you log out of the game."
   },
   "aranara": {
     "type": "Collection {n}",

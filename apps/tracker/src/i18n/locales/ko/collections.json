@@ -47,6 +47,7 @@
     "tcg": "일곱 성인의 소환",
     "recipes": "레시피",
     "wardrobe": "옷장",
+    "namecards": "명함",
     "aranara": "숲의 책: 신비한 스크랩북",
     "hangouts": "데이트 이벤트",
     "blueprints": "속세의 주전자",
@@ -162,8 +163,7 @@
       "outfits": "코스튬",
       "gliders": "바람의 날개",
       "weaponSkins": "무기 외형",
-      "trails": "잔상",
-      "namecards": "명함"
+      "trails": "잔상"
     },
     "wornBy": "{n}명 착용",
     "expiring": "{n}개 기한 있음",
@@ -172,8 +172,7 @@
     "noTeams": "파티 없음",
     "items": "아이템",
     "trialUntil": "{time}까지 체험",
-    "capturedOn": "{date} 기록",
-    "namecardsHow": "Teyvat.me Capture를 실행한 상태에서 게임의 「프로필 설정」 > 「명함 바꾸기」를 여세요. Capture 1.18.6 이상이 필요합니다."
+    "namecardsHow": "Teyvat.me Capture를 실행한 상태에서 게임의 「프로필 설정」 > 「명함 바꾸기」를 여세요. Capture 1.18.6 이상이 필요합니다. 목록은 게임에서 로그아웃할 때 업로드됩니다."
   },
   "aranara": {
     "type": "컬렉션 {n}",

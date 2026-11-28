@@ -47,6 +47,7 @@
     "tcg": "Genius Invokation TCG",
     "recipes": "Resep",
     "wardrobe": "Lemari",
+    "namecards": "Kartu Nama",
     "aranara": "Aranyaka: Papan Klip Misterius",
     "hangouts": "Hangout Event",
     "blueprints": "Serenitea Pot",
@@ -162,8 +163,7 @@
       "outfits": "Kostum",
       "gliders": "Wind Glider",
       "weaponSkins": "Tampilan Senjata",
-      "trails": "Jejak",
-      "namecards": "Kartu Nama"
+      "trails": "Jejak"
     },
     "wornBy": "Dipakai {n}",
     "expiring": "{n} akan kedaluwarsa",
@@ -172,8 +172,7 @@
     "noTeams": "Tidak ada party",
     "items": "Item",
     "trialUntil": "Coba sampai {time}",
-    "capturedOn": "Direkam {date}",
-    "namecardsHow": "Buka Ubah Profil > Ganti Kartu Nama di game saat Teyvat.me Capture berjalan. Perlu Capture 1.18.6 atau lebih baru."
+    "namecardsHow": "Buka Ubah Profil > Ganti Kartu Nama di game saat Teyvat.me Capture berjalan. Perlu Capture 1.18.6 atau lebih baru. Daftarnya diunggah saat kamu keluar dari game."
   },
   "aranara": {
     "type": "Koleksi {n}",

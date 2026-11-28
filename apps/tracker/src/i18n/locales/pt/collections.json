@@ -47,6 +47,7 @@
     "tcg": "Chamado Sagrado dos Sete",
     "recipes": "Receitas",
     "wardrobe": "Guarda-roupa",
+    "namecards": "Cartões de Visita",
     "aranara": "Aranyaka: Álbum Misterioso",
     "hangouts": "Eventos de Encontro",
     "blueprints": "Bule de Relachá",
@@ -162,8 +163,7 @@
       "outfits": "Vestuário",
       "gliders": "Planadores",
       "weaponSkins": "Aparências de arma",
-      "trails": "Rastros",
-      "namecards": "Cartões de Visita"
+      "trails": "Rastros"
     },
     "wornBy": "Usado por {n}",
     "expiring": "{n} expirando",
@@ -172,8 +172,7 @@
     "noTeams": "Nenhuma equipe",
     "items": "Itens",
     "trialUntil": "Em teste até {time}",
-    "capturedOn": "Registrado em {date}",
-    "namecardsHow": "Abra Editar perfil > Alterar Cartão no jogo com o Teyvat.me Capture em execução. Requer Capture 1.18.6 ou mais recente."
+    "namecardsHow": "Abra Editar perfil > Alterar Cartão no jogo com o Teyvat.me Capture em execução. Requer Capture 1.18.6 ou mais recente. A lista é enviada quando você sai do jogo."
   },
   "aranara": {
     "type": "Coleção {n}",

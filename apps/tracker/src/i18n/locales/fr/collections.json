@@ -47,6 +47,7 @@
     "tcg": "Invocation des Sept : JCC",
     "recipes": "Recettes",
     "wardrobe": "Armoire",
+    "namecards": "Thèmes",
     "aranara": "Aranyaka: Presse-papiers mystérieux",
     "hangouts": "Événements Rendez-vous",
     "blueprints": "Sérénithéière",
@@ -162,8 +163,7 @@
       "outfits": "Tenues",
       "gliders": "Planeurs",
       "weaponSkins": "Apparences d'arme",
-      "trails": "Traînées",
-      "namecards": "Thèmes"
+      "trails": "Traînées"
     },
     "wornBy": "Porté par {n}",
     "expiring": "{n} expirent",
@@ -172,8 +172,7 @@
     "noTeams": "Aucune équipe",
     "items": "Objets",
     "trialUntil": "À l'essai jusqu'au {time}",
-    "capturedOn": "Enregistré le {date}",
-    "namecardsHow": "Ouvrez Modifier le profil > Thème dans le jeu pendant que Teyvat.me Capture tourne. Nécessite Capture 1.18.6 ou plus récent."
+    "namecardsHow": "Ouvrez Modifier le profil > Thème dans le jeu pendant que Teyvat.me Capture tourne. Nécessite Capture 1.18.6 ou plus récent. La liste est envoyée quand vous vous déconnectez du jeu."
   },
   "aranara": {
     "type": "Collection {n}",

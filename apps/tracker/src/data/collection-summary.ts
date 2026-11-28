@@ -1,6 +1,7 @@
 import { ARCHIVE_TABS, WARDROBE_KINDS } from '@gdt/shared'
 import {
   archiveEntries,
+  entriesOf,
   recipeEntries,
   tcgEntries,
   wardrobeEntries,
@@ -36,6 +37,8 @@ export interface CollectionFigures {
   /** Recipes unlocked at the bench and the blacksmith together (processing isn't shown). */
   crafting: CollectionFigure | null
   wardrobe: CollectionFigure | null
+  /** Owned namecards, from the newest capture with the list. */
+  namecards: CollectionFigure | null
   /** Hangout endings reached. */
   hangouts: CollectionFigure | null
   blueprints: CollectionFigure | null
@@ -61,6 +64,7 @@ export function collectionFigures(
   const tcg = captured.tcg?.value
   const recipes = captured.recipes?.value
   const wardrobe = captured.wardrobe?.value
+  const namecards = captured.namecards?.value
   const aranara = captured.aranara?.value
   const exploration = captured.exploration?.value
   const hangouts = captured.hangouts?.value
@@ -126,6 +130,9 @@ export function collectionFigures(
         }),
       ),
     ),
+    namecards: withCatalog(namecards, (c, v) =>
+      ofSets([{ owned: new Set(v), known: entriesOf(c, 'namecards', null) }]),
+    ),
     crafting: withCatalog(crafting, (c, v) => {
       const kinds = ['crafting', 'forging'] as const
       const known = kinds.map((k) => new Set(c.data[k].map((r) => r.id)))
@@ -157,7 +164,10 @@ export function collectionFigures(
     // Found = collected or done; a collectable one is only open to start (AranaraTab).
     aranara: withCatalog(aranara, (c, v) => ({
       have: Object.values(v).reduce(
-        (sum, entries) => sum + Object.values(entries).filter((state) => state === 'collected' || state === 'finished').length,
+        (sum, entries) =>
+          sum +
+          Object.values(entries).filter((state) => state === 'collected' || state === 'finished')
+            .length,
         0,
       ),
       total: aranaraTotal(c),

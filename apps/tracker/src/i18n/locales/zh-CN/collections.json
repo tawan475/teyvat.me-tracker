@@ -47,6 +47,7 @@
     "tcg": "七圣召唤",
     "recipes": "食谱",
     "wardrobe": "衣橱",
+    "namecards": "名片",
     "aranara": "森林书：神秘的剪贴簿",
     "hangouts": "邀约事件",
     "blueprints": "尘歌壶",
@@ -162,8 +163,7 @@
       "outfits": "衣装",
       "gliders": "风之翼",
       "weaponSkins": "武器外观",
-      "trails": "拖尾",
-      "namecards": "名片"
+      "trails": "拖尾"
     },
     "wornBy": "{n} 人装备",
     "expiring": "{n} 个限时",
@@ -172,8 +172,7 @@
     "noTeams": "无队伍",
     "items": "物品",
     "trialUntil": "试用至 {time}",
-    "capturedOn": "记录于 {date}",
-    "namecardsHow": "在 Teyvat.me Capture 运行时，在游戏中打开「编辑资料」>「更换名片」。需要 Capture 1.18.6 或更高版本。"
+    "namecardsHow": "在 Teyvat.me Capture 运行时，在游戏中打开「编辑资料」>「更换名片」。需要 Capture 1.18.6 或更高版本。列表会在你退出游戏登录时上传。"
   },
   "aranara": {
     "type": "收集 {n}",

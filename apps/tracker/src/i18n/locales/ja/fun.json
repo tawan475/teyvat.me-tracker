@@ -247,7 +247,7 @@
         "text": "足を地面から離しません。"
       },
       "noSprinting": {
-        "title": "ダッシュ禁止",
+        "title": "歩きのみ",
         "text": "歩き、ジャンプ、登りだけで移動します。"
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "ヒーラーも回復スキルも回復する食べ物も使いません。"
       },
       "noDodging": {
-        "title": "回避禁止",
+        "title": "ダッシュ禁止",
         "text": "ダッシュで攻撃を避けません。"
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "3分以内",
         "text": "3分以内に戦闘を終えなければ無効です。"
       },
-      "firstTry": {
-        "title": "挑戦は1回",
-        "text": "挑戦は1回だけです。何が起きてもその結果で決まります。"
-      },
       "threeBursts": {
         "title": "元素爆発は3回",
         "text": "チーム全体で元素爆発を3回だけ使います。"
-      },
-      "underNinetySeconds": {
-        "title": "90秒以内",
-        "text": "スピードラン：制限時間は90秒です。"
-      },
-      "underSixtySeconds": {
-        "title": "60秒以内",
-        "text": "制限時間は60秒です。"
       },
       "pickForNext": {
         "title": "次の人の分を選ぶ",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "音なし",
         "text": "ゲームをミュートにします。"
+      },
+      "protagonist": {
+        "title": "主人公",
+        "text": "旅人をチームに入れます。"
       },
       "travelerLeads": {
         "title": "とどめは旅人",

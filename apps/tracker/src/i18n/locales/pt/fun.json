@@ -247,7 +247,7 @@
         "text": "Os pés ficam no chão."
       },
       "noSprinting": {
-        "title": "Sem correr",
+        "title": "Apenas andar",
         "text": "Apenas andar, pular e escalar."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Sem curandeiros, sem habilidades de cura, sem comida que cura."
       },
       "noDodging": {
-        "title": "Sem esquiva",
+        "title": "Sem corrida",
         "text": "Nada de se esquivar com uma corrida."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Menos de 3 minutos",
         "text": "A luta termina em até três minutos, ou não conta."
       },
-      "firstTry": {
-        "title": "De primeira",
-        "text": "Uma tentativa. Ela vale, aconteça o que acontecer."
-      },
       "threeBursts": {
         "title": "Três Supremos",
         "text": "A equipe usa três Supremos ao todo."
-      },
-      "underNinetySeconds": {
-        "title": "Menos de 90 segundos",
-        "text": "Corrida contra o tempo: noventa segundos no relógio."
-      },
-      "underSixtySeconds": {
-        "title": "Menos de 60 segundos",
-        "text": "Sessenta segundos no relógio."
       },
       "pickForNext": {
         "title": "Escolha para o próximo",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Sem som",
         "text": "O jogo fica no mudo."
+      },
+      "protagonist": {
+        "title": "Protagonista",
+        "text": "O Viajante está na equipe."
       },
       "travelerLeads": {
         "title": "Viajante na frente",

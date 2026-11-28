@@ -172,7 +172,7 @@
     "noTeams": "无队伍",
     "items": "物品",
     "trialUntil": "试用至 {time}",
-    "namecardsHow": "在 Teyvat.me Capture 运行时，在游戏中打开「编辑资料」>「更换名片」。需要 Capture 1.18.6 或更高版本。列表会在你退出游戏登录时上传。"
+    "namecardsHow": "在 Teyvat.me Capture 运行时，在游戏中打开「编辑资料」>「更换名片」。需要 Capture 1.18.6 或更高版本。使用 Capture 1.18.7 及以上版本并开启实时同步时，列表会在一分钟内显示在这里；否则会在你退出游戏登录时上传。"
   },
   "aranara": {
     "type": "收集 {n}",

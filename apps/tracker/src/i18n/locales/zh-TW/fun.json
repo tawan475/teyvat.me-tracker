@@ -247,7 +247,7 @@
         "text": "雙腳不離開地面。"
       },
       "noSprinting": {
-        "title": "禁止衝刺",
+        "title": "只能走路",
         "text": "只能走路、跳躍和攀爬。"
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "不帶治療角色，不用治療技能，不吃回血食物。"
       },
       "noDodging": {
-        "title": "禁止閃避",
+        "title": "禁止衝刺",
         "text": "不能衝刺躲開攻擊。"
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "3分鐘內",
         "text": "三分鐘內結束戰鬥，否則不算。"
       },
-      "firstTry": {
-        "title": "只打一次",
-        "text": "只有一次機會。無論結果如何都算數。"
-      },
       "threeBursts": {
         "title": "三次爆發",
         "text": "全隊總共只用三次元素爆發。"
-      },
-      "underNinetySeconds": {
-        "title": "90秒內",
-        "text": "速通：限時九十秒。"
-      },
-      "underSixtySeconds": {
-        "title": "60秒內",
-        "text": "限時六十秒。"
       },
       "pickForNext": {
         "title": "為下一位選角色",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "靜音",
         "text": "遊戲全程靜音。"
+      },
+      "protagonist": {
+        "title": "主角",
+        "text": "旅行者在隊伍中。"
       },
       "travelerLeads": {
         "title": "旅行者收尾",

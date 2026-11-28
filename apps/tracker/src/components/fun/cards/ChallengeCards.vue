@@ -85,6 +85,8 @@ interface Saved {
   timed: boolean
   levels: CardLevel[]
   hardest: boolean
+  /** 2: no level chip pressed lists every level; before it, it listed the plain ones. */
+  v?: number
   tab: Tab
   out: string[]
   count: number
@@ -95,9 +97,12 @@ function load(): Saved {
   return {
     mode: saved.mode === 'coop' ? 'coop' : 'solo',
     timed: saved.timed !== false,
-    levels: Array.isArray(saved.levels)
-      ? PLAIN_LEVELS.filter((l) => saved.levels!.includes(l))
-      : [],
+    // The four plain levels to start with, and for a device whose empty list meant them.
+    levels:
+      Array.isArray(saved.levels) && (saved.v === 2 || saved.levels.length > 0)
+        ? PLAIN_LEVELS.filter((l) => saved.levels!.includes(l))
+        : [...PLAIN_LEVELS],
+    v: 2,
     hardest: saved.hardest === true,
     tab: CARD_CATEGORIES.find((c) => c === saved.tab) ?? 'all',
     out: Array.isArray(saved.out) ? saved.out.filter((id) => typeof id === 'string') : [],
@@ -107,7 +112,10 @@ function load(): Saved {
 const state = reactive<Saved>(load())
 watch(state, (value) => writeJson(storageKey, value), { deep: true })
 
-const shown = computed(() => CHALLENGE_CARDS.filter((c) => listsCard(c, state)))
+// Easiest first (the user's call); cards of one level keep the deck's order.
+const shown = computed(() =>
+  CHALLENGE_CARDS.filter((c) => listsCard(c, state)).sort((a, b) => a.level - b.level),
+)
 const out = computed(() => new Set(state.out))
 const deck = computed(() => shown.value.filter((c) => !out.value.has(c.id)))
 const count = computed(() => Math.max(1, Math.min(state.count, drawable(deck.value) || 1)))
@@ -158,7 +166,8 @@ function toggleOut(id: string) {
   state.out = out.value.has(id) ? state.out.filter((k) => k !== id) : [...state.out, id]
 }
 function clearFilters() {
-  state.levels = []
+  state.levels = [...PLAIN_LEVELS]
+  state.hardest = false
   state.timed = true
   state.tab = 'all'
 }

@@ -247,7 +247,7 @@
         "text": "Feet stay on the ground."
       },
       "noSprinting": {
-        "title": "No sprinting",
+        "title": "Walk only",
         "text": "Walk, jump and climb only."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "No healers, no healing skills, no food that heals."
       },
       "noDodging": {
-        "title": "No dodging",
+        "title": "No dashing",
         "text": "No dashing out of the way."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Under 3 minutes",
         "text": "The fight ends within three minutes, or it does not count."
       },
-      "firstTry": {
-        "title": "First try",
-        "text": "One attempt. It counts, whatever happens."
-      },
       "threeBursts": {
         "title": "Three bursts",
         "text": "The team uses three Elemental Bursts in all."
-      },
-      "underNinetySeconds": {
-        "title": "Under 90 seconds",
-        "text": "A speed run: ninety seconds on the clock."
-      },
-      "underSixtySeconds": {
-        "title": "Under 60 seconds",
-        "text": "Sixty seconds on the clock."
       },
       "pickForNext": {
         "title": "Pick for the next player",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "No sound",
         "text": "The game is muted."
+      },
+      "protagonist": {
+        "title": "Protagonist",
+        "text": "The Traveler is in the team."
       },
       "travelerLeads": {
         "title": "Traveler leads",

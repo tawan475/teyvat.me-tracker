@@ -87,109 +87,108 @@ const coop = { mode: 'coop' } as const
 
 export const CHALLENGE_CARDS: readonly ChallengeCard[] = [
   // Team: who may come.
-  team('fourElements', 0, 'element', { groups: ['elements'] }),
-  team('twoElements', 1, 'element', { groups: ['elements'] }),
+  team('fourElements', 1, 'element', { groups: ['elements'] }),
+  team('twoElements', 2, 'element', { groups: ['elements'] }),
   team('fourRegions', 1, 'team', { groups: ['regions'] }),
-  team('oneFiveStar', 1, 'team', { groups: ['rarity'] }),
-  team('noBowsNoCatalysts', 1, 'sword', { groups: ['weaponType'] }),
+  team('oneFiveStar', 2, 'team', { groups: ['rarity'] }),
+  team('noBowsNoCatalysts', 2, 'sword', { groups: ['weaponType'] }),
   team('oneWeaponType', 1, 'sword', { groups: ['weaponType'] }),
   team('oneElement', 2, 'element', { groups: ['elements'] }),
   team('oneRegion', 2, 'team', { groups: ['regions'] }),
   team('threeCharacters', 2, 'team', { ...solo, groups: ['size'] }),
-  team('fourStarCharacters', 3, 'team', { groups: ['rarity', 'traveler'] }),
+  team('fourStarCharacters', 4, 'team', { groups: ['rarity', 'traveler'] }),
   team('twoCharacters', 3, 'team', { ...solo, groups: ['size'] }),
   team('oneCharacter', 4, 'team', { ...solo, groups: ['size', 'swaps', 'allBursts'] }),
 
   // Gear: weapons, artifacts and sets.
-  gear('refinementOne', 0, 'sword'),
+  gear('refinementOne', 2, 'sword'),
   gear('removeOneArtifact', 1, 'ban', { groups: ['artifacts'] }),
   gear('removeTwoArtifacts', 2, 'ban', { groups: ['artifacts', 'sets'] }),
-  gear('removeThreeArtifacts', 2, 'ban', { groups: ['artifacts', 'sets'] }),
+  gear('removeThreeArtifacts', 3, 'ban', { groups: ['artifacts', 'sets'] }),
   gear('fourStarWeapons', 2, 'sword', { groups: ['weaponRarity'] }),
   gear('noFourPieceSets', 2, 'ban', { groups: ['sets'] }),
   gear('oneSetForAll', 2, 'team', { groups: ['sets'] }),
   gear('fourStarArtifacts', 2, 'ban', { groups: ['artifactRarity'] }),
-  gear('removeFourArtifacts', 3, 'ban', { groups: ['artifacts', 'sets'] }),
-  gear('noArtifacts', 3, 'ban', { groups: ['artifacts', 'sets', 'artifactRarity'] }),
-  gear('levelOneWeapons', 3, 'sword', { groups: ['weaponLevel'] }),
+  gear('removeFourArtifacts', 4, 'ban', { groups: ['artifacts', 'sets'] }),
+  gear('noArtifacts', 4, 'ban', { groups: ['artifacts', 'sets', 'artifactRarity'] }),
+  gear('levelOneWeapons', 4, 'sword', { groups: ['weaponLevel'] }),
   gear('threeStarWeapons', 3, 'sword', { groups: ['weaponRarity'] }),
   gear('nothingOn', 4, 'ban', {
     groups: ['weaponLevel', 'artifacts', 'sets', 'artifactRarity'],
   }),
 
   // Combat: what may be pressed during the fight.
-  combat('noFood', 0, 'food'),
-  combat('noJumping', 0, 'walk'),
-  combat('noSprinting', 1, 'walk'),
+  combat('noFood', 2, 'food'),
+  combat('noJumping', 3, 'walk'),
+  combat('noSprinting', 3, 'walk'),
   combat('swapInSlotOrder', 1, 'swap', { ...solo, groups: ['swaps'] }),
   combat('noBursts', 2, 'ban', { groups: ['buttons', 'bursts'] }),
-  combat('noSkills', 2, 'ban', { groups: ['buttons'] }),
+  combat('noSkills', 3, 'ban', { groups: ['buttons'] }),
   combat('skillsOnly', 2, 'ban', { groups: ['buttons', 'bursts'] }),
   combat('noShields', 2, 'shield', { groups: ['hitsShield', 'roleShield'] }),
-  combat('swapEveryTen', 2, 'swap', { ...solo, groups: ['swaps'] }),
-  combat('noSwapping', 2, 'swap', { ...solo, groups: ['swaps'] }),
+  combat('swapEveryTen', 1, 'swap', { ...solo, groups: ['swaps'] }),
+  combat('noSwapping', 1, 'swap', { ...solo, groups: ['swaps'] }),
   combat('allBurstsTogether', 2, 'element', { groups: ['bursts', 'allBursts'] }),
-  combat('nobodyFalls', 2, 'heart', { groups: ['falls'] }),
+  combat('nobodyFalls', 4, 'heart', { groups: ['falls'] }),
   combat('normalAttacksOnly', 3, 'sword', { groups: ['buttons', 'bursts'] }),
   combat('chargedAttacksOnly', 3, 'sword', { groups: ['buttons', 'bursts'] }),
-  combat('noHealing', 3, 'heart', { groups: ['roleHeal'] }),
-  combat('noDodging', 3, 'walk', { groups: ['hitsDodge'] }),
+  combat('noHealing', 2, 'heart', { groups: ['roleHeal'] }),
+  combat('noDodging', 4, 'walk', { groups: ['hitsDodge'] }),
   combat('noHits', 4, 'shield', { groups: ['hitsDodge', 'hitsShield'] }),
 
   // Trials: the clock and counted limits.
-  trials('underFiveMinutes', 1, 'clock', { timed: true, groups: ['time'] }),
-  trials('underThreeMinutes', 2, 'clock', { timed: true, groups: ['time'] }),
-  trials('firstTry', 2, 'clock', { groups: ['tries'] }),
-  trials('threeBursts', 2, 'ban', { groups: ['bursts'] }),
-  trials('underNinetySeconds', 3, 'clock', { timed: true, groups: ['time'] }),
-  trials('underSixtySeconds', 4, 'clock', { timed: true, groups: ['time'] }),
+  trials('underFiveMinutes', 2, 'clock', { timed: true, groups: ['time'] }),
+  trials('underThreeMinutes', 3, 'clock', { timed: true, groups: ['time'] }),
+  trials('threeBursts', 1, 'ban', { groups: ['bursts'] }),
 
   // Party: co-op only.
-  party('pickForNext', 0, 'team', { ...coop, groups: ['picks'] }),
-  party('oneBurstEach', 1, 'ban', { ...coop, groups: ['bursts'] }),
+  party('pickForNext', 2, 'team', { ...coop, groups: ['picks'] }),
+  party('oneBurstEach', 2, 'ban', { ...coop, groups: ['bursts'] }),
   party('oneRoleEach', 1, 'team', { ...coop, groups: ['roles', 'roleHeal', 'roleShield'] }),
-  party('oneCaller', 1, 'team', { ...coop, groups: ['bursts'] }),
-  party('noReviving', 2, 'heart', { ...coop, groups: ['falls'] }),
-  party('sameElementEveryone', 2, 'element', { ...coop, groups: ['elements'] }),
+  party('oneCaller', 2, 'team', { ...coop, groups: ['bursts'] }),
+  party('noReviving', 4, 'heart', { ...coop, groups: ['falls'] }),
+  party('sameElementEveryone', 3, 'element', { ...coop, groups: ['elements'] }),
   party('sameCharacterEveryone', 2, 'team', {
     ...coop,
     groups: ['elements', 'regions', 'weaponType', 'roles', 'picks'],
   }),
-  party('burstsInPlayerOrder', 2, 'swap', { ...coop, groups: ['bursts'] }),
+  party('burstsInPlayerOrder', 1, 'swap', { ...coop, groups: ['bursts'] }),
 
   // Fun: low stakes.
   fun('noGadgets', 0, 'ban'),
-  fun('noPausing', 0, 'ban'),
+  // The menu only stops the game alone.
+  fun('noPausing', 0, 'ban', solo),
   // The user's pick for the hardest level.
   fun('noTeleporting', 4, 'walk'),
   fun('sayItOutLoud', 0, 'team'),
-  fun('noSound', 1, 'ban'),
+  fun('noSound', 0, 'ban'),
   // The Traveler is a 5★ with no region.
-  fun('travelerLeads', 1, 'team', { groups: ['traveler', 'regions'] }),
-  fun('failAddsCard', 1, 'swap', { groups: ['tries'] }),
+  fun('protagonist', 2, 'team', { groups: ['traveler', 'regions'] }),
+  fun('travelerLeads', 3, 'team', { groups: ['traveler', 'regions'] }),
+  fun('failAddsCard', 3, 'swap', { groups: ['tries'] }),
 ]
 
 export interface DeckFilters {
   mode: PlayMode
   /** Time trials are in the deck. */
   timed: boolean
-  /** Levels listed (of the plain ones); empty lists all of them, unless only the hardest is asked for. */
+  /** The plain level chips that are pressed. */
   levels: readonly CardLevel[]
-  /** The hardest cards are listed: a level chip like the rest, but never in without it. */
+  /** The hardest level's chip is pressed. */
   hardest: boolean
 }
 
 /** Whether the card is in the deck the filters show. */
 export function listsCard(c: ChallengeCard, filters: DeckFilters): boolean {
+  if (c.mode !== 'both' && c.mode !== filters.mode) return false
+  // No level chip pressed lists every level (the user's rule); a new device
+  // starts with the four plain ones pressed, so the hardest stay out until asked for.
+  const anyLevel = !filters.levels.length && !filters.hardest
+  // No chip pressed at all, the time trials' neither: everything, time trials too.
+  if (anyLevel && !filters.timed) return true
   return (
-    (c.mode === 'both' || c.mode === filters.mode) &&
     (filters.timed || !c.timed) &&
-    (c.level === HARDEST
-      ? filters.hardest
-      : filters.levels.length
-        ? filters.levels.includes(c.level)
-        : // Only the hardest chip is on: its cards alone, as any one level chip does (the user's call).
-          !filters.hardest)
+    (anyLevel || (c.level === HARDEST ? filters.hardest : filters.levels.includes(c.level)))
   )
 }
 

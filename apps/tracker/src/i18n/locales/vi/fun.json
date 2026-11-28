@@ -247,7 +247,7 @@
         "text": "Chân luôn ở trên mặt đất."
       },
       "noSprinting": {
-        "title": "Không chạy nhanh",
+        "title": "Chỉ đi bộ",
         "text": "Chỉ đi bộ, nhảy và leo."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Không người hồi máu, không kỹ năng hồi máu, không món ăn hồi máu."
       },
       "noDodging": {
-        "title": "Không né",
+        "title": "Không lướt",
         "text": "Không lướt để né đòn."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Dưới 3 phút",
         "text": "Trận đấu kết thúc trong ba phút, nếu không thì không tính."
       },
-      "firstTry": {
-        "title": "Lần đầu tiên",
-        "text": "Chỉ một lần thử. Kết quả thế nào cũng được tính."
-      },
       "threeBursts": {
         "title": "Ba lần nộ",
         "text": "Cả đội dùng tổng cộng ba lần Kỹ Năng Nộ."
-      },
-      "underNinetySeconds": {
-        "title": "Dưới 90 giây",
-        "text": "Chạy tốc độ: chín mươi giây trên đồng hồ."
-      },
-      "underSixtySeconds": {
-        "title": "Dưới 60 giây",
-        "text": "Sáu mươi giây trên đồng hồ."
       },
       "pickForNext": {
         "title": "Chọn cho người kế tiếp",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Không âm thanh",
         "text": "Tắt tiếng trò chơi."
+      },
+      "protagonist": {
+        "title": "Nhân vật chính",
+        "text": "Nhà Lữ Hành có trong đội."
       },
       "travelerLeads": {
         "title": "Nhà Lữ Hành kết liễu",

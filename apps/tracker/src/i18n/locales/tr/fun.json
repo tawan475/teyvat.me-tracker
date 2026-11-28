@@ -247,7 +247,7 @@
         "text": "Ayaklar yerden kesilmez."
       },
       "noSprinting": {
-        "title": "Depar yok",
+        "title": "Yalnızca yürü",
         "text": "Yalnızca yürü, zıpla ve tırman."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "İyileştirici yok, iyileştirme becerisi yok, iyileştiren yiyecek yok."
       },
       "noDodging": {
-        "title": "Kaçınma yok",
+        "title": "Depar yok",
         "text": "Depar atarak kenara çekilmek yok."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "3 dakikanın altında",
         "text": "Savaş üç dakika içinde biter, yoksa sayılmaz."
       },
-      "firstTry": {
-        "title": "İlk deneme",
-        "text": "Tek deneme. Ne olursa olsun sayılır."
-      },
       "threeBursts": {
         "title": "Üç patlama",
         "text": "Grup toplamda üç Element Patlaması kullanır."
-      },
-      "underNinetySeconds": {
-        "title": "90 saniyenin altında",
-        "text": "Hız koşusu: saatte doksan saniye var."
-      },
-      "underSixtySeconds": {
-        "title": "60 saniyenin altında",
-        "text": "Saatte altmış saniye var."
       },
       "pickForNext": {
         "title": "Sıradaki oyuncuya seç",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Ses yok",
         "text": "Oyunun sesi kapalıdır."
+      },
+      "protagonist": {
+        "title": "Başkahraman",
+        "text": "Gezgin gruptadır."
       },
       "travelerLeads": {
         "title": "Gezgin önde",

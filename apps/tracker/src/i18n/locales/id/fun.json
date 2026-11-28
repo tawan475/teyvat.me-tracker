@@ -247,7 +247,7 @@
         "text": "Kaki tetap di tanah."
       },
       "noSprinting": {
-        "title": "Tanpa lari",
+        "title": "Hanya berjalan",
         "text": "Hanya berjalan, melompat, dan memanjat."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Tanpa penyembuh, skill penyembuh, atau makanan penyembuh."
       },
       "noDodging": {
-        "title": "Tanpa menghindar",
+        "title": "Tanpa dash",
         "text": "Tidak boleh dash untuk menghindar."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Di bawah 3 menit",
         "text": "Pertarungan selesai dalam tiga menit, atau tidak dihitung."
       },
-      "firstTry": {
-        "title": "Percobaan pertama",
-        "text": "Satu kali percobaan. Apa pun hasilnya, itu yang dihitung."
-      },
       "threeBursts": {
         "title": "Tiga burst",
         "text": "Party memakai total tiga Elemental Burst."
-      },
-      "underNinetySeconds": {
-        "title": "Di bawah 90 detik",
-        "text": "Speedrun: sembilan puluh detik saja."
-      },
-      "underSixtySeconds": {
-        "title": "Di bawah 60 detik",
-        "text": "Waktunya enam puluh detik saja."
       },
       "pickForNext": {
         "title": "Pilihkan untuk pemain berikutnya",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Tanpa suara",
         "text": "Suara game dimatikan."
+      },
+      "protagonist": {
+        "title": "Tokoh utama",
+        "text": "Pengembara ada di party."
       },
       "travelerLeads": {
         "title": "Pengembara memimpin",

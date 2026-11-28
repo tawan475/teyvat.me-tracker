@@ -247,7 +247,7 @@
         "text": "Los pies no se despegan del suelo."
       },
       "noSprinting": {
-        "title": "Sin esprintar",
+        "title": "Solo caminar",
         "text": "Solo caminar, saltar y escalar."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Sin sanadores, sin habilidades de curación y sin comida que cure."
       },
       "noDodging": {
-        "title": "Sin esquivar",
+        "title": "Sin carreras",
         "text": "Nada de apartarse con una carrera."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Menos de 3 minutos",
         "text": "El combate acaba en tres minutos o no cuenta."
       },
-      "firstTry": {
-        "title": "A la primera",
-        "text": "Un solo intento. Cuenta, pase lo que pase."
-      },
       "threeBursts": {
         "title": "Tres definitivas",
         "text": "El equipo usa tres Habilidades Definitivas en total."
-      },
-      "underNinetySeconds": {
-        "title": "Menos de 90 segundos",
-        "text": "A toda velocidad: noventa segundos en el reloj."
-      },
-      "underSixtySeconds": {
-        "title": "Menos de 60 segundos",
-        "text": "Sesenta segundos en el reloj."
       },
       "pickForNext": {
         "title": "Elige para el siguiente",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Sin sonido",
         "text": "El juego está en silencio."
+      },
+      "protagonist": {
+        "title": "Protagonista",
+        "text": "El Viajero está en el equipo."
       },
       "travelerLeads": {
         "title": "El Viajero al frente",

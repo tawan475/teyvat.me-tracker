@@ -172,7 +172,7 @@
     "noTeams": "Nessun gruppo",
     "items": "Oggetti",
     "trialUntil": "In prova fino al {time}",
-    "namecardsHow": "Apri Modifica profilo > Cambia carta giocatore nel gioco mentre Teyvat.me Capture è in esecuzione. Richiede Capture 1.18.6 o successivo. L'elenco viene caricato quando esci dal gioco."
+    "namecardsHow": "Apri Modifica profilo > Cambia carta giocatore nel gioco mentre Teyvat.me Capture è in esecuzione. Richiede Capture 1.18.6 o successivo. Da Capture 1.18.7 con la sincronizzazione in tempo reale attiva, l'elenco compare qui entro un minuto; altrimenti viene caricato quando esci dal gioco."
   },
   "aranara": {
     "type": "Collezione {n}",

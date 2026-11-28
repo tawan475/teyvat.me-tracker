@@ -247,7 +247,7 @@
         "text": "Die Füße bleiben am Boden."
       },
       "noSprinting": {
-        "title": "Kein Rennen",
+        "title": "Nur gehen",
         "text": "Nur gehen, springen und klettern."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Keine Heiler, keine Heilfähigkeiten, keine heilende Nahrung."
       },
       "noDodging": {
-        "title": "Kein Ausweichen",
+        "title": "Kein Sprint",
         "text": "Kein Sprint aus der Gefahr."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Unter 3 Minuten",
         "text": "Der Kampf endet innerhalb von drei Minuten, sonst zählt er nicht."
       },
-      "firstTry": {
-        "title": "Erster Versuch",
-        "text": "Ein Versuch. Er zählt, egal was passiert."
-      },
       "threeBursts": {
         "title": "Drei Spezialfähigkeiten",
         "text": "Die Truppe setzt insgesamt drei Spezialfähigkeiten ein."
-      },
-      "underNinetySeconds": {
-        "title": "Unter 90 Sekunden",
-        "text": "Ein Speedrun: neunzig Sekunden auf der Uhr."
-      },
-      "underSixtySeconds": {
-        "title": "Unter 60 Sekunden",
-        "text": "Sechzig Sekunden auf der Uhr."
       },
       "pickForNext": {
         "title": "Für den Nächsten wählen",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Kein Ton",
         "text": "Das Spiel ist stummgeschaltet."
+      },
+      "protagonist": {
+        "title": "Hauptfigur",
+        "text": "Der Reisende ist in der Truppe."
       },
       "travelerLeads": {
         "title": "Der Reisende führt",

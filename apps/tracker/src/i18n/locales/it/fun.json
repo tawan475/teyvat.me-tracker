@@ -247,7 +247,7 @@
         "text": "I piedi restano a terra."
       },
       "noSprinting": {
-        "title": "Niente scatto",
+        "title": "Solo camminare",
         "text": "Solo camminare, saltare e arrampicarsi."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Niente guaritori, niente abilità di cura, niente cibo che cura."
       },
       "noDodging": {
-        "title": "Niente schivate",
+        "title": "Niente scatti",
         "text": "Niente scatti per togliersi di mezzo."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Sotto i 3 minuti",
         "text": "Lo scontro finisce entro tre minuti, altrimenti non vale."
       },
-      "firstTry": {
-        "title": "Al primo tentativo",
-        "text": "Un solo tentativo. Vale, comunque vada."
-      },
       "threeBursts": {
         "title": "Tre tripudi",
         "text": "Il gruppo usa tre Tripudi elementali in tutto."
-      },
-      "underNinetySeconds": {
-        "title": "Sotto i 90 secondi",
-        "text": "Una corsa contro il tempo: novanta secondi sul cronometro."
-      },
-      "underSixtySeconds": {
-        "title": "Sotto i 60 secondi",
-        "text": "Sessanta secondi sul cronometro."
       },
       "pickForNext": {
         "title": "Scegli per il prossimo",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Niente audio",
         "text": "Il gioco è senza audio."
+      },
+      "protagonist": {
+        "title": "Protagonista",
+        "text": "Il Viaggiatore è nel gruppo."
       },
       "travelerLeads": {
         "title": "Guida il Viaggiatore",

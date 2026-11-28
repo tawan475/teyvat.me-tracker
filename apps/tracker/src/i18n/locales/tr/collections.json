@@ -172,7 +172,7 @@
     "noTeams": "Grup yok",
     "items": "Eşyalar",
     "trialUntil": "{time} tarihine kadar deneme",
-    "namecardsHow": "Teyvat.me Capture çalışırken oyunda Profili Düzenle > İsim Kartını Değiştir ekranını aç. Capture 1.18.6 veya üstü gerekir. Liste, oyundan çıkış yaptığında yüklenir."
+    "namecardsHow": "Teyvat.me Capture çalışırken oyunda Profili Düzenle > İsim Kartını Değiştir ekranını aç. Capture 1.18.6 veya üstü gerekir. Canlı eşitleme açıkken Capture 1.18.7 ve sonrasında liste bir dakika içinde burada görünür; aksi halde oyundan çıkış yaptığında yüklenir."
   },
   "aranara": {
     "type": "Koleksiyon {n}",

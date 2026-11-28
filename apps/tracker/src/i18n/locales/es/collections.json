@@ -172,7 +172,7 @@
     "noTeams": "Sin equipos",
     "items": "Objetos",
     "trialUntil": "De prueba hasta {time}",
-    "namecardsHow": "Abre Editar perfil > Cambiar la tarjeta en el juego con Teyvat.me Capture en marcha. Requiere Capture 1.18.6 o posterior. La lista se sube cuando cierras sesión en el juego."
+    "namecardsHow": "Abre Editar perfil > Cambiar la tarjeta en el juego con Teyvat.me Capture en marcha. Requiere Capture 1.18.6 o posterior. Desde Capture 1.18.7 con la sincronización en vivo activada, la lista aparece aquí en menos de un minuto; si no, se sube cuando cierras sesión en el juego."
   },
   "aranara": {
     "type": "Colección {n}",

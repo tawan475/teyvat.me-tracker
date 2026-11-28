@@ -247,7 +247,7 @@
         "text": "Les pieds restent au sol."
       },
       "noSprinting": {
-        "title": "Sans sprint",
+        "title": "Marche seulement",
         "text": "Marcher, sauter et grimper seulement."
       },
       "swapInSlotOrder": {
@@ -299,7 +299,7 @@
         "text": "Ni soigneurs, ni compétences de soin, ni nourriture qui soigne."
       },
       "noDodging": {
-        "title": "Sans esquive",
+        "title": "Sans ruée",
         "text": "Pas de ruée pour éviter les coups."
       },
       "noHits": {
@@ -314,21 +314,9 @@
         "title": "Moins de 3 minutes",
         "text": "Le combat se termine en trois minutes, sinon il ne compte pas."
       },
-      "firstTry": {
-        "title": "Premier essai",
-        "text": "Une seule tentative. Elle compte, quoi qu'il arrive."
-      },
       "threeBursts": {
         "title": "Trois déchaînements",
         "text": "L'équipe utilise trois déchaînements élémentaires en tout."
-      },
-      "underNinetySeconds": {
-        "title": "Moins de 90 secondes",
-        "text": "Une course de vitesse, quatre-vingt-dix secondes au chrono."
-      },
-      "underSixtySeconds": {
-        "title": "Moins de 60 secondes",
-        "text": "Soixante secondes au chrono."
       },
       "pickForNext": {
         "title": "Choisir pour le suivant",
@@ -381,6 +369,10 @@
       "noSound": {
         "title": "Sans son",
         "text": "Le son du jeu est coupé."
+      },
+      "protagonist": {
+        "title": "Protagoniste",
+        "text": "Le Voyageur est dans l'équipe."
       },
       "travelerLeads": {
         "title": "Le Voyageur mène",

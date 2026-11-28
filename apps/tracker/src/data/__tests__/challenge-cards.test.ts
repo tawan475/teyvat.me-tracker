@@ -19,6 +19,7 @@ describe('challenge cards', () => {
 
   it('show solo the cards that work alone and co-op the ones that work together', () => {
     const all = { timed: true, levels: [], hardest: false }
+    // No level chip pressed: every level, the hardest too.
     const solo = CHALLENGE_CARDS.filter((c) => listsCard(c, { ...all, mode: 'solo' }))
     const coop = CHALLENGE_CARDS.filter((c) => listsCard(c, { ...all, mode: 'coop' }))
     expect(solo.some((c) => c.id === 'threeCharacters')).toBe(true)
@@ -30,11 +31,16 @@ describe('challenge cards', () => {
     )
   })
 
-  it('leave time trials out when they are off', () => {
+  it('leave time trials out when they are off, unless no chip is pressed at all', () => {
     const deck = CHALLENGE_CARDS.filter((c) =>
-      listsCard(c, { mode: 'solo', timed: false, levels: [], hardest: false }),
+      listsCard(c, { mode: 'solo', timed: false, levels: [0, 1, 2, 3], hardest: false }),
     )
     expect(deck.some((c) => c.timed)).toBe(false)
+    const nothing = CHALLENGE_CARDS.filter((c) =>
+      listsCard(c, { mode: 'solo', timed: false, levels: [], hardest: false }),
+    )
+    expect(nothing).toHaveLength(CHALLENGE_CARDS.filter((c) => c.mode !== 'coop').length)
+    expect(nothing.some((c) => c.timed)).toBe(true)
     expect(CHALLENGE_CARDS.some((c) => c.timed)).toBe(true)
   })
 
@@ -49,29 +55,32 @@ describe('challenge cards', () => {
   it('keep the hardest cards out until they are asked for, and list them alone when only they are', () => {
     const hardest = CHALLENGE_CARDS.filter((c) => c.level === HARDEST).map((c) => c.id)
     expect(hardest.sort()).toEqual([
+      'fourStarCharacters',
+      'levelOneWeapons',
+      'noArtifacts',
+      'noDodging',
       'noHits',
+      'noReviving',
       'noTeleporting',
+      'nobodyFalls',
       'nothingOn',
       'oneCharacter',
-      'underSixtySeconds',
+      'removeFourArtifacts',
     ])
     const lists = (levels: (0 | 1 | 2 | 3)[], on: boolean) =>
       CHALLENGE_CARDS.filter((c) =>
         listsCard(c, { mode: 'solo', timed: true, levels, hardest: on }),
       )
-    expect(lists([], false).some((c) => c.level === HARDEST)).toBe(false)
-    expect(lists([], false).length).toBeGreaterThan(40)
+    // The four plain chips (what a new device starts with) leave the hardest out.
+    expect(lists([0, 1, 2, 3], false).some((c) => c.level === HARDEST)).toBe(false)
+    expect(lists([0, 1, 2, 3], false).length).toBeGreaterThan(35)
+    // No chip pressed lists every level.
+    expect(lists([], false)).toHaveLength(CHALLENGE_CARDS.filter((c) => c.mode !== 'coop').length)
     // The hardest chip alone lists only its cards, like any one level chip.
-    expect(lists([], true).map((c) => c.level)).toEqual([
-      HARDEST,
-      HARDEST,
-      HARDEST,
-      HARDEST,
-      HARDEST,
-    ])
+    expect(lists([], true).length).toBeGreaterThan(0)
+    expect(lists([], true).every((c) => c.level === HARDEST)).toBe(true)
     expect(lists([3], true).some((c) => c.level === 3)).toBe(true)
     expect(lists([0], true).every((c) => c.level === 0 || c.level === HARDEST)).toBe(true)
-    // What a device stored before the trivial and hardest levels still means the same.
     expect(lists([3], false).every((c) => c.level === 3)).toBe(true)
   })
 
@@ -85,7 +94,7 @@ describe('challenge cards', () => {
     expect(
       CHALLENGE_CARDS.filter((c) => c.mode === 'coop').every((c) => c.category === 'party'),
     ).toBe(true)
-    expect(CHALLENGE_CARDS).toHaveLength(63)
+    expect(CHALLENGE_CARDS).toHaveLength(61)
   })
 
   it('draw different cards, as many as asked while the deck lasts', () => {
@@ -135,14 +144,15 @@ describe('challenge cards', () => {
     const apart = (a: string, b: string) => groups(a).some((g) => groups(b).includes(g))
     for (const [a, b] of [
       ['noSwapping', 'swapEveryTen'],
-      ['underThreeMinutes', 'underNinetySeconds'],
+      ['underThreeMinutes', 'underFiveMinutes'],
+      ['protagonist', 'travelerLeads'],
+      ['protagonist', 'fourStarCharacters'],
       ['noBursts', 'normalAttacksOnly'],
       ['noBursts', 'oneBurstEach'],
       ['skillsOnly', 'threeBursts'],
       ['oneElement', 'sameElementEveryone'],
       ['noHits', 'noDodging'],
       ['noHits', 'noShields'],
-      ['firstTry', 'failAddsCard'],
       ['oneRoleEach', 'noHealing'],
       ['oneRoleEach', 'noShields'],
       ['sameCharacterEveryone', 'fourRegions'],

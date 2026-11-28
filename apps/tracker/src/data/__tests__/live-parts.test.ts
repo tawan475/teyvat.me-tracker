@@ -109,6 +109,24 @@ describe('withLiveCollections', () => {
     expect(now.wardrobe).toEqual({ value: { teams, currentTeam: 1 }, takenAt: 5_000 })
   })
 
+  it('takes the owned namecards the game sent since the snapshot', () => {
+    const now = withLiveCollections(
+      captured,
+      journal([['set', ['gi_wardrobe', 'namecards'], [210_050, 210_001]]]),
+      7,
+    )
+    expect(now.namecards).toEqual({ value: [210_001, 210_050], takenAt: 5_000 })
+    // No wardrobe captured at all: the list still shows.
+    expect(
+      withLiveCollections({}, journal([['set', ['gi_wardrobe', 'namecards'], [210_001]]]), 7)
+        .namecards,
+    ).toEqual({ value: [210_001], takenAt: 5_000 })
+    // A list that fails a snapshot's check is not taken.
+    expect(
+      withLiveCollections(captured, journal([['set', ['gi_wardrobe', 'namecards'], [5]]]), 7),
+    ).toBe(captured)
+  })
+
   it('takes a quest finished since the snapshot (Capture 1.17.25)', () => {
     const withQuests = {
       ...captured,

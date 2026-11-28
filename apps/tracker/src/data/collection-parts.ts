@@ -98,7 +98,7 @@ export function capturedCollections(bundle: CollectionsBundle): CapturedCollecti
   return out
 }
 
-/** Pure: the journal's saved teams and quests over the captured ones. */
+/** Pure: the journal's saved teams, owned namecards and quests over the captured ones. */
 export function withLiveCollections(
   captured: CapturedCollections,
   live: LiveJournalResponse | null | undefined,
@@ -120,6 +120,12 @@ export function withLiveCollections(
   let changed = false
   if (now.gi_wardrobe && now.gi_wardrobe !== wardrobe) {
     out.wardrobe = { value: now.gi_wardrobe, takenAt: at }
+    changed = true
+  }
+  // The list the game sent since the newest snapshot (the namecard picker was opened).
+  const nextCards = now.gi_wardrobe?.namecards
+  if (nextCards && nextCards !== wardrobe?.namecards) {
+    out.namecards = { value: nextCards, takenAt: at }
     changed = true
   }
   const nextQuests = now.gi_collections?.quests

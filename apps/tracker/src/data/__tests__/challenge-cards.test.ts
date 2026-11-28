@@ -18,7 +18,7 @@ describe('challenge cards', () => {
   })
 
   it('show solo the cards that work alone and co-op the ones that work together', () => {
-    const all = { timed: true, levels: [], hardest: true }
+    const all = { timed: true, levels: [], hardest: false }
     const solo = CHALLENGE_CARDS.filter((c) => listsCard(c, { ...all, mode: 'solo' }))
     const coop = CHALLENGE_CARDS.filter((c) => listsCard(c, { ...all, mode: 'coop' }))
     expect(solo.some((c) => c.id === 'threeCharacters')).toBe(true)
@@ -32,7 +32,7 @@ describe('challenge cards', () => {
 
   it('leave time trials out when they are off', () => {
     const deck = CHALLENGE_CARDS.filter((c) =>
-      listsCard(c, { mode: 'solo', timed: false, levels: [], hardest: true }),
+      listsCard(c, { mode: 'solo', timed: false, levels: [], hardest: false }),
     )
     expect(deck.some((c) => c.timed)).toBe(false)
     expect(CHALLENGE_CARDS.some((c) => c.timed)).toBe(true)
@@ -46,15 +46,30 @@ describe('challenge cards', () => {
     expect(deck.every((c) => c.level === 1)).toBe(true)
   })
 
-  it('keep the hardest cards out until they are asked for, whatever the level chips say', () => {
+  it('keep the hardest cards out until they are asked for, and list them alone when only they are', () => {
     const hardest = CHALLENGE_CARDS.filter((c) => c.level === HARDEST).map((c) => c.id)
-    expect(hardest.sort()).toEqual(['noHits', 'nothingOn', 'oneCharacter', 'underSixtySeconds'])
+    expect(hardest.sort()).toEqual([
+      'noHits',
+      'noTeleporting',
+      'nothingOn',
+      'oneCharacter',
+      'underSixtySeconds',
+    ])
     const lists = (levels: (0 | 1 | 2 | 3)[], on: boolean) =>
       CHALLENGE_CARDS.filter((c) =>
         listsCard(c, { mode: 'solo', timed: true, levels, hardest: on }),
       )
     expect(lists([], false).some((c) => c.level === HARDEST)).toBe(false)
-    expect(lists([], true).filter((c) => c.level === HARDEST)).toHaveLength(4)
+    expect(lists([], false).length).toBeGreaterThan(40)
+    // The hardest chip alone lists only its cards, like any one level chip.
+    expect(lists([], true).map((c) => c.level)).toEqual([
+      HARDEST,
+      HARDEST,
+      HARDEST,
+      HARDEST,
+      HARDEST,
+    ])
+    expect(lists([3], true).some((c) => c.level === 3)).toBe(true)
     expect(lists([0], true).every((c) => c.level === 0 || c.level === HARDEST)).toBe(true)
     // What a device stored before the trivial and hardest levels still means the same.
     expect(lists([3], false).every((c) => c.level === 3)).toBe(true)

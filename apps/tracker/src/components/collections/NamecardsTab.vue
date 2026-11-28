@@ -6,7 +6,7 @@ import NamecardGallery from './NamecardGallery.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiPanel from '@/components/ui/UiPanel.vue'
 import type { CapturedCollections } from '@/data/collections'
-import { entriesOf, type CollectionCatalog } from '@/data/collection-names'
+import { entriesOf, wikiGuide, type CollectionCatalog } from '@/data/collection-names'
 import { readStorage, writeStorage } from '@/lib/storage'
 
 /**
@@ -29,6 +29,7 @@ const entries = computed(() => {
   return entriesOf(props.catalog, 'namecards', 'picture').map((entry) => ({
     ...entry,
     have: have.has(entry.id),
+    href: wikiGuide(props.catalog, 'namecards', entry.id),
   }))
 })
 const have = computed(() => entries.value.filter((entry) => entry.have).length)

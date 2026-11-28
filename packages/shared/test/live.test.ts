@@ -251,6 +251,11 @@ describe('GOOD-X delta contract', () => {
     ])
     expect(applied.gi_wardrobe).toEqual({ gliders, teams, currentTeam: 5 })
     expect(withTeams.gi_wardrobe!.currentTeam).toBe(1)
+    // The owned namecards, whole, when the game sends the list (the picker opened).
+    expect(
+      applyDelta(withTeams, [['set', ['gi_wardrobe', 'namecards'], [210_002, 210_001]]])
+        .gi_wardrobe!.namecards,
+    ).toEqual([210_001, 210_002])
     const bad = applyDelta(withTeams, [
       ['set', ['gi_wardrobe', 'teams'], { '1': { name: 'x', characters: ['not a key!'] } }],
       ['set', ['gi_wardrobe', 'currentTeam'], -1],

@@ -158,9 +158,10 @@ export const CHALLENGE_CARDS: readonly ChallengeCard[] = [
   party('burstsInPlayerOrder', 2, 'swap', { ...coop, groups: ['bursts'] }),
 
   // Fun: low stakes.
-  fun('noTeleporting', 0, 'walk'),
   fun('noGadgets', 0, 'ban'),
   fun('noPausing', 0, 'ban'),
+  // The user's pick for the hardest level.
+  fun('noTeleporting', 4, 'walk'),
   fun('sayItOutLoud', 0, 'team'),
   fun('noSound', 1, 'ban'),
   // The Traveler is a 5★ with no region.
@@ -172,9 +173,9 @@ export interface DeckFilters {
   mode: PlayMode
   /** Time trials are in the deck. */
   timed: boolean
-  /** Levels listed (of the plain ones); empty lists all. */
+  /** Levels listed (of the plain ones); empty lists all of them, unless only the hardest is asked for. */
   levels: readonly CardLevel[]
-  /** The hardest cards are in the deck. */
+  /** The hardest cards are listed: a level chip like the rest, but never in without it. */
   hardest: boolean
 }
 
@@ -185,7 +186,10 @@ export function listsCard(c: ChallengeCard, filters: DeckFilters): boolean {
     (filters.timed || !c.timed) &&
     (c.level === HARDEST
       ? filters.hardest
-      : !filters.levels.length || filters.levels.includes(c.level))
+      : filters.levels.length
+        ? filters.levels.includes(c.level)
+        : // Only the hardest chip is on: its cards alone, as any one level chip does (the user's call).
+          !filters.hardest)
   )
 }
 

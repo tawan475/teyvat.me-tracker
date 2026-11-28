@@ -25,6 +25,7 @@
  * | `gi_tasks.resin` | `{value, nextAt}`: the resin clock (Capture 1.12.0); `del` |
  * | `gi_tasks.<part>` | any other part of `gi_tasks`, whole, checked as a snapshot's (Capture 1.16.0); `del` |
  * | `gi_wardrobe.teams\|currentTeam` | the saved teams whole / the slot in use, checked as a snapshot's (Capture 1.17.1); `del` |
+ * | `gi_wardrobe.namecards` | the owned namecards whole, checked as a snapshot's: sent when the game sends the list (the picker opened); `del` |
  * | `quests.<id>` | a parent quest (`gi_collections.quests`): 1 finished, 0 accepted and not finished; `del` (Capture 1.17.25) |
  *
  * Items (weapons, artifacts) are named by the game's guid, `gi_guid` on the
@@ -133,7 +134,7 @@ const CHARACTER_FIELDS = new Set(['level', 'ascension', 'constellation'])
 const TALENTS = new Set(['auto', 'skill', 'burst'])
 const ANECDOTE_FIELDS = new Set(['unlockedAreas', 'reward', 'wish'])
 /** The parts of `gi_wardrobe` a journal may set (Capture 1.17.1). */
-const WARDROBE_LIVE = new Set(['teams', 'currentTeam'])
+const WARDROBE_LIVE = new Set(['teams', 'currentTeam', 'namecards'])
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

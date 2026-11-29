@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clampView,
   DEFAULT_MAP_VIEW_SETTINGS,
   floorGroupInView,
   hoyolabCenter,
@@ -131,10 +132,20 @@ describe('tiles', () => {
     }
   })
 
-  it('takes the index.json set as it is, and never lists anything for an empty one', () => {
+  it('never lists anything for an empty index', () => {
     const v = view({ cx: 1024, cy: 1024, width: 2048, height: 2048 })
-    expect(visibleTiles(enkanomiya, v, new Set(keys)).tiles).toHaveLength(3)
-    expect(visibleTiles(enkanomiya, v, new Set()).tiles).toEqual([])
+    expect(visibleTiles(enkanomiya, v, tileIndex(enkanomiya, new Set(keys))).tiles).toHaveLength(3)
+    expect(visibleTiles(enkanomiya, v, tileIndex(enkanomiya, [])).tiles).toEqual([])
+  })
+
+  it("ignores keys outside the map's columns and rows", () => {
+    // 2^32 would wrap to column 0 under the coarser levels' >> 1
+    const odd = tileIndex(enkanomiya, ['4294967296,0', '0,4294967296', '6,0', '0,6', 'x,1'])
+    for (let z = 0; z <= enkanomiya.maxZoom; z++) {
+      expect(odd.has(z, 0, 0)).toBe(false)
+    }
+    expect(odd.has(3, 6, 0)).toBe(false)
+    expect(tileIndex(enkanomiya, ['5,5']).has(3, 5, 5)).toBe(true)
   })
 
   it('places a tile on screen', () => {
@@ -209,15 +220,17 @@ describe('tiles', () => {
 })
 
 describe('point states', () => {
-  it('marks unlocked and locked points of a captured scene, unknown elsewhere', () => {
+  it('marks unlocked and locked points; a scene the exploration lacks is all locked', () => {
     const states = pointStates(points, { scenes: { '3': { points: [5, 1], areas: [] } } })
     expect(Object.fromEntries(states)).toEqual({
       300005: 'unlocked',
       300001: 'unlocked',
       300003: 'locked',
       300900: 'locked',
-      500010: 'unknown',
+      500010: 'locked',
     })
+    const none = pointStates(points, { scenes: {} })
+    expect([...none.values()].every((s) => s === 'locked')).toBe(true)
   })
 
   it('gives unknown without an account or when gi_off left exploration out', () => {
@@ -226,6 +239,15 @@ describe('point states', () => {
       expect([...states.values()].every((s) => s === 'unknown')).toBe(true)
       expect(states.size).toBe(points.length)
     }
+  })
+})
+
+describe('clamp view', () => {
+  it('keeps the centre on the map', () => {
+    const v = view({ cx: 100, cy: 200 })
+    expect(clampView(enkanomiya, v)).toBe(v)
+    expect(clampView(enkanomiya, view({ cx: -5, cy: 4000 }))).toEqual(view({ cx: 0, cy: 3072 }))
+    expect(clampView(teyvat, { cx: 50000, cy: -1 })).toEqual({ cx: 45056, cy: 0 })
   })
 })
 
@@ -288,6 +310,14 @@ describe('search', () => {
     expect(ids('t')).toEqual([300005, 300001, 300900, 500010, 300003])
   })
 
+  it('reads symbols between words as a space', () => {
+    const named: MapText = { ...text, points: { ...text.points, '300003': 'Courtyard—Ruins' } }
+    const found = (query: string) => searchPoints(points, named, query).map((p) => p.id)
+    expect(found('courtyard ruins')).toEqual([300003])
+    expect(found('Courtyard-Ruins')).toEqual([300003])
+    expect(found('courtyardruins')).toEqual([])
+  })
+
   it('finds nothing for an empty query', () => {
     expect(ids('')).toEqual([])
     expect(ids('  ')).toEqual([])
@@ -304,6 +334,15 @@ describe('saved filters', () => {
       kinds: ['waypoint', 'statue', 'domain'],
       hideFound: false,
     })
+  })
+
+  it('keeps the defaults frozen all the way down', () => {
+    expect(Object.isFrozen(DEFAULT_MAP_VIEW_SETTINGS)).toBe(true)
+    expect(Object.isFrozen(DEFAULT_MAP_VIEW_SETTINGS.kinds)).toBe(true)
+    const read = normalizeMapViewSettings(undefined)
+    expect(read.kinds).not.toBe(DEFAULT_MAP_VIEW_SETTINGS.kinds)
+    read.kinds.pop()
+    expect(DEFAULT_MAP_VIEW_SETTINGS.kinds).toHaveLength(3)
   })
 
   it('drops unknown maps and kinds', () => {

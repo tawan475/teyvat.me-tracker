@@ -117,6 +117,13 @@ export interface MapView {
   dpr: number
 }
 
+/** The view with its centre kept on the map (0..width, 0..height in maxZoom px). */
+export function clampView<V extends Pick<MapView, 'cx' | 'cy'>>(map: MapInfo, view: V): V {
+  const cx = Math.min(map.width, Math.max(0, view.cx))
+  const cy = Math.min(map.height, Math.max(0, view.cy))
+  return cx === view.cx && cy === view.cy ? view : { ...view, cx, cy }
+}
+
 /** The level whose pixels are at least as fine as the screen's, clamped to 0..maxZoom. */
 export function tileLevel(map: MapInfo, k: number, dpr: number): number {
   const z = map.maxZoom + Math.ceil(Math.log2(k * dpr) - 0.2)
@@ -130,14 +137,21 @@ export interface TileIndex {
 
 /**
  * Builds the index from `index.json`'s top-zoom tiles (`"c,r"`). A tile at
- * a coarser level exists when any top tile under it does.
+ * a coarser level exists when any top tile under it does. Keys outside the
+ * map's top-zoom columns and rows are ignored. Build it once per map and
+ * index file: `visibleTiles` reads it every frame.
  */
 export function tileIndex(map: MapInfo, keys: Iterable<string>): TileIndex {
   const levels: Set<string>[] = []
   const top = new Set<string>()
+  const cols = Math.ceil(map.width / map.tile)
+  const rows = Math.ceil(map.height / map.tile)
   for (const key of keys) {
     const m = /^(\d+),(\d+)$/.exec(key)
-    if (m) top.add(`${Number(m[1])},${Number(m[2])}`)
+    if (!m) continue
+    const c = Number(m[1])
+    const r = Number(m[2])
+    if (c < cols && r < rows) top.add(`${c},${r}`)
   }
   levels[map.maxZoom] = top
   for (let z = map.maxZoom - 1; z >= 0; z--) {
@@ -157,17 +171,6 @@ export function tileIndex(map: MapInfo, keys: Iterable<string>): TileIndex {
       y >= 0 &&
       levels[z]!.has(`${x},${y}`),
   }
-}
-
-const indexes = new WeakMap<ReadonlySet<string>, Map<MapInfo, TileIndex>>()
-function asIndex(map: MapInfo, existing: TileIndex | ReadonlySet<string>): TileIndex {
-  if (!(existing instanceof Set)) return existing as TileIndex
-  const set = existing as ReadonlySet<string>
-  let perMap = indexes.get(set)
-  if (!perMap) indexes.set(set, (perMap = new Map()))
-  let index = perMap.get(map)
-  if (!index) perMap.set(map, (index = tileIndex(map, set)))
-  return index
 }
 
 export interface TileRef {
@@ -202,14 +205,13 @@ export interface DrawTile extends PlacedTile {
 
 /**
  * The tiles to draw for a view, each with its ancestor fallback list. Never
- * lists a tile the index lacks.
+ * lists a tile the index (made by `tileIndex` for this map) lacks.
  */
 export function visibleTiles(
   map: MapInfo,
   view: MapView,
-  existing: TileIndex | ReadonlySet<string>,
+  index: TileIndex,
 ): { z: number; tiles: DrawTile[] } {
-  const index = asIndex(map, existing)
   const { cx, cy, k, width, height, dpr } = view
   const z = tileLevel(map, k, dpr)
   const span = map.tile * 2 ** (map.maxZoom - z) // maxZoom px per tile at z
@@ -293,13 +295,17 @@ export function indexUrl(map: MapInfo, host = MAP_HOST): string {
 
 // ---- the account's points -------------------------------------------------------------------
 
-/** unknown = no account, or the capture has no exploration for that scene. */
+/**
+ * unknown = no account, or no exploration in the capture. A scene the
+ * capture's exploration lacks is locked (nothing unlocked there yet).
+ */
 export type PointState = 'unlocked' | 'locked' | 'unknown'
 
 /**
  * Each point's state from the newest capture's `gi_exploration`, whose
  * `scenes[scene].points` holds the unlocked point numbers (as the World
- * page reads them). Pass null when there is no account or the capture left
+ * page reads them); a scene missing from it has every point locked, like the
+ * World page. Pass null when there is no account or the capture left
  * exploration out (gi_off): every point is then unknown.
  */
 export function pointStates(
@@ -310,13 +316,15 @@ export function pointStates(
   const unlocked = new Map<number, Set<number>>()
   const states = new Map<number, PointState>()
   for (const p of points) {
-    const got = scenes?.[String(p.scene)]
-    if (!got || !Array.isArray(got.points)) {
+    if (!scenes) {
       states.set(p.id, 'unknown')
       continue
     }
     let set = unlocked.get(p.scene)
-    if (!set) unlocked.set(p.scene, (set = new Set(got.points)))
+    if (!set) {
+      const got = scenes[String(p.scene)]
+      unlocked.set(p.scene, (set = new Set(Array.isArray(got?.points) ? got.points : [])))
+    }
     states.set(p.id, set.has(p.point) ? 'unlocked' : 'locked')
   }
   return states
@@ -383,13 +391,16 @@ export function hoyolabLink(map: MapInfo, x: number, z: number): string | null {
 
 // ---- search ---------------------------------------------------------------------------------
 
-/** Case and accent folding (like lib/search.ts, without its locale import). */
+/**
+ * Case and accent folding (like lib/search.ts, without its locale import);
+ * symbols and punctuation become spaces, so "Courtyard—Ruins" reads as two words.
+ */
 export function foldText(text: string): string {
   return text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -440,9 +451,12 @@ export interface MapViewSettings {
   hideFound: boolean
 }
 
-export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<MapViewSettings> = Object.freeze({
+/** Frozen all the way down: copy `kinds` before changing it. */
+export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<
+  Omit<MapViewSettings, 'kinds'> & { kinds: readonly PointKind[] }
+> = Object.freeze({
   map: 'teyvat',
-  kinds: [...POINT_KINDS],
+  kinds: Object.freeze([...POINT_KINDS]),
   hideFound: false,
 })
 

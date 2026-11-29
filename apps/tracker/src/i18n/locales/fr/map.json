@@ -46,5 +46,14 @@
   "savedHere": "Enregistré dans ce navigateur",
   "savedHereTitle": "Vos choix sur la carte restent dans ce navigateur. Connectez-vous pour les garder sur votre compte et remplir la carte avec Capture.",
   "loadFailed": "La carte n’a pas pu se charger",
-  "notSaved": "La vue de la carte n’a pas été enregistrée"
+  "notSaved": "La vue de la carte n’a pas été enregistrée",
+  "regions": "Régions",
+  "otherMaps": "Autres cartes",
+  "foldRegions": "Replier les régions",
+  "showRegions": "Afficher les régions",
+  "all": "Tout",
+  "allTitle": "Activer tous les types de ce groupe",
+  "groupFound": "{have}/{total} trouvés",
+  "kindsOn": "{n} activés",
+  "exploredTitle": "{name} · Exploration {n}"
 }

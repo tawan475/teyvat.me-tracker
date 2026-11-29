@@ -6,7 +6,17 @@
  * on map-model.ts.
  */
 import { kindShownAt, POINT_KINDS, type PointState } from './map-model'
-import type { LayerFloor, LayerGroup, MapInfo, MapPoint, MapText, PointKind } from './map-types'
+import type {
+  LayerFloor,
+  LayerGroup,
+  MapData,
+  MapInfo,
+  MapPoint,
+  MapRegion,
+  MapText,
+  PointKind,
+} from './map-types'
+import { areaPercent, averagePercent } from './world'
 
 // ---- the menu -------------------------------------------------------------------------------
 
@@ -81,6 +91,32 @@ export function shownPoints(
   return points.filter((p) => p.id === selected || states.get(p.id) !== 'unlocked')
 }
 
+/** How many of a group's kinds are on (the rail's badge). */
+export function kindsOn(group: MenuGroup, on: readonly PointKind[]): number {
+  return group.kinds.filter((row) => on.includes(row.kind)).length
+}
+
+/** A group's unlocked / total over its kinds (the flyout's foot); null when progress is unknown. */
+export function groupFound(group: MenuGroup): { have: number; total: number } | null {
+  if (!group.kinds.length || group.kinds.some((row) => row.unlocked === null)) return null
+  return {
+    have: group.kinds.reduce((sum, row) => sum + (row.unlocked ?? 0), 0),
+    total: group.kinds.reduce((sum, row) => sum + row.total, 0),
+  }
+}
+
+/**
+ * The points inside a set of level-1 areas (`MapPoint.area`); every point
+ * when `areas` is null. The menu's counts are taken over this list, so a
+ * region filter (a later step) narrows them without another code path.
+ */
+export function pointsInAreas(
+  points: readonly MapPoint[],
+  areas: ReadonlySet<number> | null,
+): readonly MapPoint[] {
+  return areas ? points.filter((p) => areas.has(p.area)) : points
+}
+
 /** Whether a kind that is on is not drawn at this zoom (the "Zoom in to see more" hint). */
 export function hiddenByZoom(kinds: readonly PointKind[], level: number): boolean {
   return kinds.some((kind) => !kindShownAt(kind, level))
@@ -104,6 +140,182 @@ export function hideFoundBlock(
   if (progressKnown) return null
   if (!account) return 'signIn'
   return account.latest?.off?.includes(EXPLORATION_SWITCH) ? 'notShared' : 'capture'
+}
+
+// ---- regions --------------------------------------------------------------------------------
+
+/** The map the region panel's first tab is about. */
+export const TEYVAT_MAP_ID = 'teyvat'
+
+/** The zoom level a picked region opens at (the playground's "perfect zoom"). */
+export const REGION_ZOOM_LEVEL = 4
+
+/**
+ * The region panel group of Teyvat's regions, from the data: the group most
+ * regions on the Teyvat map belong to (10 at 7.2); null without that map.
+ */
+export function teyvatGroup(data: Pick<MapData, 'maps' | 'regions'>): number | null {
+  const scene = data.maps.find((m) => m.id === TEYVAT_MAP_ID)?.scene
+  if (scene === undefined) return null
+  const count = new Map<number, number>()
+  for (const r of data.regions) {
+    if (r.scenes[0] === scene) count.set(r.group, (count.get(r.group) ?? 0) + 1)
+  }
+  let best: number | null = null
+  for (const [group, n] of count) {
+    const held = best === null ? -1 : count.get(best)!
+    if (n > held || (n === held && group < best!)) best = group
+  }
+  return best
+}
+
+/**
+ * Where a region centres: the game's spot (`x`, `z`), else its waypoint's
+ * position, else null (nowhere to go).
+ */
+export function regionCentre(
+  region: MapRegion,
+  pointById: ReadonlyMap<number, MapPoint>,
+): { x: number; z: number } | null {
+  if (region.x || region.z) return { x: region.x, z: region.z }
+  const scene = region.scenes[0]
+  const p =
+    region.point && scene !== undefined ? pointById.get(scene * 100000 + region.point) : undefined
+  return p ? { x: p.x, z: p.z } : null
+}
+
+/**
+ * The level-1 area a region's centre lies in: its waypoint's area, else the
+ * area of the surface point of its scene nearest the centre; 0 when none.
+ */
+export function regionArea(
+  region: MapRegion,
+  points: readonly MapPoint[],
+  pointById: ReadonlyMap<number, MapPoint>,
+): number {
+  const scene = region.scenes[0]
+  if (scene === undefined) return 0
+  const own = region.point ? pointById.get(scene * 100000 + region.point) : undefined
+  if (own?.area) return own.area
+  let best: MapPoint | null = null
+  let distance = Infinity
+  for (const p of points) {
+    if (p.scene !== scene || p.floor || !p.area) continue
+    const d = (p.x - region.x) ** 2 + (p.z - region.z) ** 2
+    if (d < distance) {
+      distance = d
+      best = p
+    }
+  }
+  return best?.area ?? 0
+}
+
+/** A world area row as the collections' `areas` section has it (level-1 rows are the ones points name). */
+export interface ExploreAreaRow {
+  scene: unknown
+  area1: unknown
+  level: unknown
+  city: unknown
+  exploreTotal: unknown
+}
+
+/**
+ * Each region's exploration percent, the World page's way (`areaPercent`
+ * per area, then the average). MapTagData names no city, so a region is
+ * matched to its world city by the area its centre lies in, and takes that
+ * city's areas on the region's own scenes (Inazuma is Teyvat's Inazuma,
+ * Enkanomiya its own map). An empty map without exploration; null for a
+ * region with no figure (never 0 for unknown).
+ */
+export function regionExploration(
+  regions: readonly MapRegion[],
+  points: readonly MapPoint[],
+  areaRows: readonly ExploreAreaRow[],
+  explore: Readonly<Record<string, number>> | null | undefined,
+): Map<number, number | null> {
+  const out = new Map<number, number | null>()
+  if (!explore) return out
+  const top = new Map<number, { scene: number; city: number; total: number }>()
+  for (const row of areaRows) {
+    if (Number(row.level) !== 1) continue
+    const area1 = Number(row.area1)
+    if (!area1 || top.has(area1)) continue
+    top.set(area1, {
+      scene: Number(row.scene) || 0,
+      city: Number(row.city) || 0,
+      total: Number(row.exploreTotal) || 0,
+    })
+  }
+  const pointById = new Map(points.map((p) => [p.id, p]))
+  for (const region of regions) {
+    const city = top.get(regionArea(region, points, pointById))?.city ?? 0
+    const percents: (number | null)[] = []
+    if (city) {
+      for (const [area1, have] of Object.entries(explore)) {
+        const row = top.get(Number(area1))
+        if (!row || row.city !== city || !region.scenes.includes(row.scene)) continue
+        percents.push(areaPercent(have, row.total))
+      }
+    }
+    out.set(region.id, averagePercent(percents))
+  }
+  return out
+}
+
+/** One card of the region panel. */
+export interface RegionCard {
+  id: number
+  /** The map it is on (its first scene's). */
+  mapId: string
+  name: string
+  /** Where picking it centres the map (game units). */
+  x: number
+  z: number
+  /** Percent explored; null when unknown (shown as nothing, never 0%). */
+  percent: number | null
+}
+
+/**
+ * The region panel's two lists: Teyvat's regions (the Teyvat group, on the
+ * Teyvat map) and the other maps' (any other region whose first scene is a
+ * map the page has). In the game panel's order: `sort` high first, then id.
+ * A region with nowhere to centre is left out.
+ */
+export function regionCards(
+  data: MapData,
+  text: MapText | null,
+  percents: ReadonlyMap<number, number | null>,
+): { teyvat: RegionCard[]; other: RegionCard[] } {
+  const group = teyvatGroup(data)
+  const pointById = new Map(data.points.map((p) => [p.id, p]))
+  const teyvat: RegionCard[] = []
+  const other: RegionCard[] = []
+  const rows = [...data.regions].sort((a, b) => b.sort - a.sort || a.id - b.id)
+  for (const region of rows) {
+    const map = data.maps.find((m) => m.scene === region.scenes[0])
+    const at = map ? regionCentre(region, pointById) : null
+    if (!map || !at) continue
+    const card: RegionCard = {
+      id: region.id,
+      mapId: map.id,
+      name: text?.regions[String(region.id)] || text?.maps[map.id] || map.id,
+      x: at.x,
+      z: at.z,
+      percent: percents.get(region.id) ?? null,
+    }
+    if (region.group === group && map.id === TEYVAT_MAP_ID) teyvat.push(card)
+    else other.push(card)
+  }
+  return { teyvat, other }
+}
+
+/** A region name drawn on the map (MapCanvas `regionLabels`). */
+export interface RegionLabel {
+  x: number
+  z: number
+  name: string
+  /** The % text ("87.3%"); null without exploration. */
+  percent: string | null
 }
 
 // ---- floors ---------------------------------------------------------------------------------

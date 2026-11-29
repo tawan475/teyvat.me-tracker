@@ -76,6 +76,11 @@ export function kindShownAt(kind: PointKind, level: number): boolean {
   return level <= SHOW_POINTS_UP_TO_LEVEL[kind] + 1e-6
 }
 
+/** Region names show on the map once zoomed out past the waypoints' level (T4, design G2). */
+export function regionLabelsShownAt(level: number): boolean {
+  return !kindShownAt('waypoint', level)
+}
+
 /** The slider (0 = far, 1 = near) moves 1 / scale linearly between the map's limits. */
 export function scaleFor(slider: number): number {
   const [lo, hi] = GAME_ZOOM.scale

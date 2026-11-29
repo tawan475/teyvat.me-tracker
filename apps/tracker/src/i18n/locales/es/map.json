@@ -46,5 +46,14 @@
   "savedHere": "Guardado en este navegador",
   "savedHereTitle": "Lo que eliges en el mapa se queda solo en este navegador. Inicia sesión para guardarlo en tu cuenta y rellenar el mapa con Capture.",
   "loadFailed": "No se pudo cargar el mapa",
-  "notSaved": "No se guardó la vista del mapa"
+  "notSaved": "No se guardó la vista del mapa",
+  "regions": "Regiones",
+  "otherMaps": "Otros mapas",
+  "foldRegions": "Plegar regiones",
+  "showRegions": "Mostrar regiones",
+  "all": "Todo",
+  "allTitle": "Activar todos los tipos de este grupo",
+  "groupFound": "{have}/{total} encontrados",
+  "kindsOn": "{n} activos",
+  "exploredTitle": "{name} · Progreso de exploración {n}"
 }

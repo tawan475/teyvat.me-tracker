@@ -46,5 +46,14 @@
   "savedHere": "이 브라우저에 저장",
   "savedHereTitle": "맵 선택은 이 브라우저에만 저장됩니다. 로그인하면 계정에 저장되고 Capture 데이터로 맵이 채워집니다.",
   "loadFailed": "맵을 불러올 수 없습니다",
-  "notSaved": "맵 보기를 저장하지 못했습니다"
+  "notSaved": "맵 보기를 저장하지 못했습니다",
+  "regions": "지역",
+  "otherMaps": "다른 지도",
+  "foldRegions": "지역 접기",
+  "showRegions": "지역 보기",
+  "all": "전체",
+  "allTitle": "이 그룹의 모든 종류 켜기",
+  "groupFound": "{have}/{total} 발견",
+  "kindsOn": "{n}개 켜짐",
+  "exploredTitle": "{name} · 탐사도 {n}"
 }

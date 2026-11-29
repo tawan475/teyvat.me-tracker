@@ -46,5 +46,14 @@
   "savedHere": "In diesem Browser gespeichert",
   "savedHereTitle": "Deine Auswahl auf der Karte bleibt nur in diesem Browser. Melde dich an, um sie im Konto zu behalten und die Karte aus Capture zu füllen.",
   "loadFailed": "Die Karte konnte nicht laden",
-  "notSaved": "Die Kartenansicht wurde nicht gespeichert"
+  "notSaved": "Die Kartenansicht wurde nicht gespeichert",
+  "regions": "Regionen",
+  "otherMaps": "Andere Karten",
+  "foldRegions": "Regionen einklappen",
+  "showRegions": "Regionen zeigen",
+  "all": "Alle",
+  "allTitle": "Jede Art dieser Gruppe einschalten",
+  "groupFound": "{have}/{total} gefunden",
+  "kindsOn": "{n} an",
+  "exploredTitle": "{name} · Erkundungsfortschritt {n}"
 }

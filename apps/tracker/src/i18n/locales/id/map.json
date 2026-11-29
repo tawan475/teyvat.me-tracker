@@ -46,5 +46,14 @@
   "savedHere": "Disimpan di peramban ini",
   "savedHereTitle": "Pilihan petamu hanya disimpan di peramban ini. Masuk untuk menyimpannya di akun dan mengisi peta dari Capture.",
   "loadFailed": "Peta tidak dapat dimuat",
-  "notSaved": "Tampilan peta tidak tersimpan"
+  "notSaved": "Tampilan peta tidak tersimpan",
+  "regions": "Wilayah",
+  "otherMaps": "Peta lain",
+  "foldRegions": "Lipat wilayah",
+  "showRegions": "Tampilkan wilayah",
+  "all": "Semua",
+  "allTitle": "Nyalakan semua jenis di grup ini",
+  "groupFound": "{have}/{total} ditemukan",
+  "kindsOn": "{n} aktif",
+  "exploredTitle": "{name} · Kemajuan Eksplorasi {n}"
 }

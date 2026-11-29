@@ -1,7 +1,7 @@
 import { loadFloorShapes, loadMap, mapText } from '@gdt/game-data/map'
 import { collectionText, loadCollections } from '@gdt/game-data/collections'
 import { indexUrl, tileIndex, type TileIndex } from './map-model'
-import { areaPlaces, cachedLoad as cached, type AreaPlace } from './map-page'
+import { areaPlaces, cachedLoad as cached, type AreaPlace, type ExploreAreaRow } from './map-page'
 import type { FloorShape, MapData, MapInfo, MapText } from './map-types'
 import type { SiteLanguage } from '@gdt/shared/settings'
 
@@ -49,3 +49,9 @@ export const loadAreaPlaces: (lang: SiteLanguage) => Promise<Map<number, AreaPla
     )
   },
 )
+
+/** The world areas' rows (scene, area1, level, city, exploreTotal): the region panel's exploration. */
+const exploreAreas = cached<'', ExploreAreaRow[]>(
+  async () => (await loadCollections(['world'])).areas as unknown as ExploreAreaRow[],
+)
+export const loadExploreAreas = (): Promise<ExploreAreaRow[]> => exploreAreas('')

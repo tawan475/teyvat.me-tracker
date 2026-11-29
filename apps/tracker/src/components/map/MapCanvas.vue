@@ -32,6 +32,7 @@ import {
   GAME_ZOOM,
   kForLevel,
   kindShownAt,
+  regionLabelsShownAt,
   MAP_MARKS,
   markSize,
   nearestHit,
@@ -60,7 +61,7 @@ import type {
   MapPoint,
   PointKind,
 } from '@/data/map-types'
-import type { MapLine } from '@/data/map-page'
+import type { MapLine, RegionLabel } from '@/data/map-page'
 
 const props = defineProps<{
   map: MapInfo
@@ -78,6 +79,12 @@ const props = defineProps<{
   lines?: readonly MapLine[]
   /** The canvas's accessible name (translated by the page). */
   label: string
+  /**
+   * Region names drawn at their centres once zoomed out past the waypoints'
+   * level (T4, design G2): white text with a dark shadow and a % pill when
+   * `percent` is given. Not clickable: the region panel picks regions.
+   */
+  regionLabels?: readonly RegionLabel[]
 }>()
 
 const emit = defineEmits<{
@@ -114,6 +121,8 @@ let cx = 0
 let cy = 0
 let level: number = GAME_ZOOM.openLevel
 let accent = '#6366f1'
+/** The page's font, read once (region labels). */
+let fontFamily = ''
 
 const kNow = () => kForLevel(props.map, level, unit)
 
@@ -372,7 +381,55 @@ function draw() {
   if (props.floor != null) drawFloor(g, picked, k, sx, sy)
   if (props.lines?.length) drawLines(g, props.lines, sx, sy)
   drawPoints(g, sx, sy)
+  if (props.regionLabels?.length && regionLabelsShownAt(level)) {
+    drawRegionLabels(g, props.regionLabels, sx, sy)
+  }
   prune()
+}
+
+/** Region names (design G2): bold white with a dark shadow, the % in a dark pill under it. */
+function drawRegionLabels(
+  g: CanvasRenderingContext2D,
+  labels: readonly RegionLabel[],
+  sx: (px: number) => number,
+  sy: (py: number) => number,
+) {
+  const small = W < 640
+  const nameSize = small ? 15 : 20
+  const pctSize = small ? 11.5 : 13
+  fontFamily ||= getComputedStyle(canvasRef.value!).fontFamily || 'sans-serif'
+  const family = fontFamily
+  g.save()
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  for (const label of labels) {
+    const at = worldToPx(props.map, label.x, label.z)
+    const x = sx(at.px)
+    const y = sy(at.py)
+    if (x < -200 || y < -60 || x > W + 200 || y > H + 60) continue
+    const nameY = label.percent ? y - pctSize * 0.75 : y
+    g.font = `700 ${nameSize}px ${family}`
+    g.shadowColor = 'rgba(0, 0, 0, 0.85)'
+    g.shadowBlur = 4
+    g.shadowOffsetY = 1
+    g.fillStyle = '#ffffff'
+    g.fillText(label.name, x, nameY)
+    if (!label.percent) continue
+    g.font = `600 ${pctSize}px ${family}`
+    const w = g.measureText(label.percent).width + 16
+    const h = pctSize + 6
+    const py = nameY + nameSize * 0.6 + 2 + h / 2
+    g.shadowColor = 'transparent'
+    g.fillStyle = 'rgba(15, 23, 42, 0.62)'
+    g.beginPath()
+    g.roundRect(x - w / 2, py - h / 2, w, h, h / 2)
+    g.fill()
+    g.shadowColor = 'rgba(0, 0, 0, 0.85)'
+    g.shadowBlur = 3
+    g.fillStyle = '#ffffff'
+    g.fillText(label.percent, x, py + 0.5)
+  }
+  g.restore()
 }
 
 const floorUrls = new Map<number, string>()
@@ -683,6 +740,7 @@ watch(
     props.floor,
     props.kinds,
     props.lines,
+    props.regionLabels,
   ],
   () => dirty(),
 )

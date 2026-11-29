@@ -129,6 +129,18 @@ function statueName(catalog: CollectionCatalog, city: number) {
   return pick(catalog.text) || pick(catalog.english)
 }
 
+/** An area's percent explored: points over its total, floored to 0.1, capped at 100; null without a total. */
+export function areaPercent(points: number, total: number): number | null {
+  return total > 0 ? Math.min(100, Math.floor((points / total) * 1000) / 10) : null
+}
+
+/** A region's figure: the average of its areas' percents (those with a total), floored to 0.1; null without any. */
+export function averagePercent(percents: readonly (number | null)[]): number | null {
+  const known = percents.filter((p): p is number => p !== null)
+  if (!known.length) return null
+  return Math.floor((known.reduce((sum, p) => sum + p, 0) / known.length) * 10) / 10
+}
+
 export function worldModel(exploration: GiExploration, catalog: CollectionCatalog): WorldModel {
   const { cities, areas, offerings, scenePoints, domainEntries } = catalog.data
   // Level-1 areas by the id the exploration messages send (area1).
@@ -303,7 +315,7 @@ export function worldModel(exploration: GiExploration, catalog: CollectionCatalo
         area,
         name: areaName(area),
         points,
-        percent: total > 0 ? Math.min(100, Math.floor((points / total) * 1000) / 10) : null,
+        percent: areaPercent(points, total),
       },
     ])
   }

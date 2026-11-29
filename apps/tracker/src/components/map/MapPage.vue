@@ -3,9 +3,8 @@ import type { AccountResponse } from '@gdt/shared'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { Info, Layers, Minus, Plus } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, Info, Layers, Minus, Plus } from 'lucide-vue-next'
 import NotSharedStrip from '@/components/not-shared/NotSharedStrip.vue'
-import FilterChip from '@/components/ui/FilterChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiError from '@/components/ui/UiError.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
@@ -16,17 +15,16 @@ import { loadCapturedCollections } from '@/data/collections'
 import { copyText } from '@/data/import-setup'
 import {
   loadAreaPlaces,
+  loadExploreAreas,
   loadMapData,
   loadMapFloorShapes,
   loadMapText,
   loadTileIndex,
 } from '@/data/map-data'
-import { mapMarkUrl } from '@/data/map-host'
 import {
   clampLevel,
   GAME_ZOOM,
   hoyolabLink,
-  MAP_MARKS,
   pointName,
   pointStates,
   searchPoints,
@@ -43,10 +41,18 @@ import {
   parsePointId,
   placeParts,
   pointLink,
+  pointsInAreas,
+  REGION_ZOOM_LEVEL,
+  regionCards,
+  regionExploration,
   shownPoints,
+  TEYVAT_MAP_ID,
+  type RegionCard,
+  type RegionLabel,
 } from '@/data/map-page'
 import type { MapPoint, PointKind } from '@/data/map-types'
 import { useResource } from '@/data/use-resource'
+import { formatNumber } from '@/lib/format'
 import { t } from '@/i18n'
 import { locale } from '@/i18n/locale'
 import { useAccounts } from '@/stores/accounts'
@@ -54,16 +60,21 @@ import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapDetail from './MapDetail.vue'
 import MapFloorPicker from './MapFloorPicker.vue'
-import MapMenu, { type SearchResult } from './MapMenu.vue'
-import MapSwitcher from './MapSwitcher.vue'
+import MapKindPanel, { type SearchResult } from './MapKindPanel.vue'
+import MapRail, { type RailPick } from './MapRail.vue'
+import MapRegionPanel from './MapRegionPanel.vue'
 import { useMapSettings } from './map-settings'
 
 /**
- * The interactive map (docs/plans/interactive-map.md, phase 1; design E):
- * the bar with the map switcher, the floating menu (search, kinds with
- * counts, Hide found), the canvas, zoom buttons, the floor picker and the
- * selected point's card. `account`: whose progress it shows (an account
- * context is provided around it then: views/MapAppPage.vue, the guest
+ * The interactive map (docs/plans/interactive-map.md, phase 1; design E,
+ * then G2 for the menus): the icon rail with one flyout (search, a kind
+ * group's tiles with counts, Hide found), the foldable region panel
+ * (Teyvat's regions and the other maps; picking one centres the map there,
+ * as in the game), region names with exploration % once zoomed out, the
+ * canvas, zoom buttons, the floor picker and the selected point's card. On
+ * phones the rail and the region panel are bottom sheets (H-phone).
+ * `account`: whose progress it shows (an account context is provided
+ * around it then: views/MapAppPage.vue, the guest
  * view); null signed out. `frame`: `public` is the whole window under its
  * own slim bar (`start` / `end` slots: brand, language, theme, Sign in),
  * `app` sits under the app shell's bar. Newest capture only (D10).
@@ -98,6 +109,10 @@ const explorationRes = useResource(
   async (account) =>
     account?.latest ? ((await loadCapturedCollections(account)).exploration?.value ?? null) : null,
 )
+const areaRowsRes = useResource(
+  () => !!explorationRes.data.value?.explore,
+  (need) => (need ? loadExploreAreas().catch(() => []) : Promise.resolve([])),
+)
 const states = computed<ReadonlyMap<number, PointState>>(() =>
   pointStates(data.value?.points ?? [], props.account ? explorationRes.data.value : null),
 )
@@ -119,9 +134,6 @@ const map = computed(() => {
   )
 })
 const mapName = (id: string) => text.value?.maps[id] ?? id
-const mapList = computed(() =>
-  (data.value?.maps ?? []).map((m) => ({ id: m.id, name: mapName(m.id) })),
-)
 
 const NO_INDEX: TileIndex = { mapId: '', has: () => false }
 /** A failed index shows the error over the map; "Try again" asks again (the cache dropped it). */
@@ -138,6 +150,9 @@ const floor = ref<number | null>(null)
 const groupId = ref<number | null>(null)
 const query = ref('')
 const menuOpen = ref(false)
+/** The rail's open flyout (desktop; the first group opens with the page), or the phone sheet's pick. */
+const flyout = ref<RailPick | null>('teleports')
+const sheetPick = ref<RailPick>('teleports')
 
 const pointById = computed(() => new Map((data.value?.points ?? []).map((p) => [p.id, p])))
 const selectedPoint = computed(() =>
@@ -234,9 +249,31 @@ const lines = computed(() => {
 
 // ---- the menu -----------------------------------------------------------------------------
 
+/**
+ * The level-1 areas the menu counts in; null = the whole map. The region
+ * filter (G2b, not built yet) sets it; counts and the flyout follow.
+ */
+const areaFilter = ref<ReadonlySet<number> | null>(null)
 const groups = computed(() =>
-  map.value && data.value ? menuGroups(map.value, data.value.points, states.value) : [],
+  map.value && data.value
+    ? menuGroups(map.value, pointsInAreas(data.value.points, areaFilter.value), states.value)
+    : [],
 )
+const groupOf = (pick: RailPick | null) =>
+  pick && pick !== 'search' ? (groups.value.find((g) => g.id === pick) ?? null) : null
+function railPick(pick: RailPick) {
+  flyout.value = flyout.value === pick ? null : pick
+}
+function setKinds(kinds: readonly PointKind[]) {
+  const add = kinds.filter((k) => !settings.value.kinds.includes(k))
+  if (add.length) save({ ...settings.value, kinds: [...settings.value.kinds, ...add] })
+}
+/** The flyout of a group the map doesn't have (another map open) falls back to the first. */
+watch(groups, (list) => {
+  const id = (p: RailPick | null) => p && p !== 'search' && !list.some((g) => g.id === p)
+  if (id(flyout.value)) flyout.value = list[0]?.id ?? null
+  if (id(sheetPick.value)) sheetPick.value = list[0]?.id ?? 'search'
+})
 const kindName = (kind: PointKind) => text.value?.labels[kind] || kind
 function toggleKind(kind: PointKind) {
   const on = settings.value.kinds.includes(kind)
@@ -280,8 +317,78 @@ function pickResult(id: number) {
   if (!point) return
   query.value = ''
   menuOpen.value = false
+  flyout.value = null
   openPoint(point, true)
 }
+
+// ---- regions ------------------------------------------------------------------------------
+
+const percents = computed(() =>
+  data.value
+    ? regionExploration(
+        data.value.regions,
+        data.value.points,
+        areaRowsRes.data.value ?? [],
+        props.account ? explorationRes.data.value?.explore : null,
+      )
+    : new Map<number, number | null>(),
+)
+const regionLists = computed(() =>
+  data.value ? regionCards(data.value, text.value, percents.value) : { teyvat: [], other: [] },
+)
+/** The region picked last ("current", as in the game); null until one is, or on another map. */
+const currentRegion = ref<number | null>(null)
+const regionTab = ref<'teyvat' | 'other'>('teyvat')
+const regionsFolded = ref(false)
+const regionsOpen = ref(false)
+watch(
+  () => map.value?.id,
+  (id) => {
+    if (!id) return
+    regionTab.value = id === TEYVAT_MAP_ID ? 'teyvat' : 'other'
+    const all = [...regionLists.value.teyvat, ...regionLists.value.other]
+    if (all.find((c) => c.id === currentRegion.value)?.mapId !== id) currentRegion.value = null
+  },
+  { immediate: true },
+)
+const current = computed(() =>
+  [...regionLists.value.teyvat, ...regionLists.value.other].find(
+    (c) => c.id === currentRegion.value,
+  ),
+)
+/** The folded panel's and the phone bar's text: "Teyvat · Liyue", another map's region alone, or the map. */
+const placeLabel = computed(() => {
+  const name = map.value ? mapName(map.value.id) : ''
+  const c = current.value
+  if (!c) return name
+  return regionLists.value.teyvat.includes(c) && c.name !== name ? `${name} · ${c.name}` : c.name
+})
+
+/** Like the game: the map moves to the region's centre at the region zoom, and it is current. */
+function pickRegion(card: RegionCard) {
+  currentRegion.value = card.id
+  regionsOpen.value = false
+  canvas.value?.centreOn(card.x, card.z, REGION_ZOOM_LEVEL, card.mapId)
+  if (card.mapId !== map.value?.id) {
+    mapId.value = card.mapId
+    selected.value = null
+    floor.value = null
+    save({ ...settings.value, map: card.mapId })
+  }
+}
+
+const pct = (n: number) => `${formatNumber(n)}%`
+/** The current map's region names for the canvas, shown when zoomed out. */
+const regionLabels = computed<RegionLabel[]>(() =>
+  [...regionLists.value.teyvat, ...regionLists.value.other]
+    .filter((c) => c.mapId === map.value?.id)
+    .map((c) => ({
+      x: c.x,
+      z: c.z,
+      name: c.name,
+      percent: c.percent === null ? null : pct(c.percent),
+    })),
+)
 
 // ---- the card -----------------------------------------------------------------------------
 
@@ -316,7 +423,9 @@ async function copyLink(event: MouseEvent) {
 const progressName = computed(() => (props.account ? accounts.displayName(props.account) : ''))
 const canvasLabel = computed(() => t('map.canvas', { map: map.value ? mapName(map.value.id) : '' }))
 const zoomBy = (step: number) => (zoomLevel.value = clampLevel(zoomLevel.value + step))
-const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
+const railGroup = computed(() => groupOf(flyout.value))
+const sheetGroup = computed(() => groupOf(sheetPick.value))
+const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
 </script>
 
 <template>
@@ -339,13 +448,18 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
       "
     >
       <slot name="start" />
-      <MapSwitcher
-        v-if="mapList.length && map"
-        :model-value="map.id"
-        :maps="mapList"
-        class="min-w-0"
-        @update:model-value="switchMap"
-      />
+      <!-- Phones: the region selector is the bar's button (H-phone). -->
+      <button
+        v-if="!wide && map"
+        type="button"
+        class="inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg border border-border-default bg-surface-raised px-2.5 text-sm font-semibold text-text-primary shadow-sm hover:bg-surface-overlay"
+        aria-haspopup="dialog"
+        :aria-label="`${$t('map.regions')}: ${placeLabel}`"
+        @click="regionsOpen = true"
+      >
+        <span class="truncate">{{ placeLabel }}</span>
+        <ChevronDown class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+      </button>
       <div class="ml-auto flex min-w-0 shrink-0 items-center gap-2">
         <span
           v-if="account"
@@ -399,82 +513,110 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
             :kinds="settings.kinds"
             :lines="lines"
             :label="canvasLabel"
+            :region-labels="regionLabels"
             @select="onSelect"
             @floor-group="onFloorGroup"
           />
 
           <UiError
             v-if="indexRes.error.value"
-            class="absolute top-16 right-28 left-3 z-20 lg:top-4 lg:right-20 lg:left-[24rem] lg:max-w-md"
+            class="absolute top-16 right-28 left-3 z-20 lg:top-auto lg:right-auto lg:bottom-16 lg:left-1/2 lg:w-[28rem] lg:max-w-[calc(100%-2rem)] lg:-translate-x-1/2"
             :error="indexRes.error.value"
             :title="$t('map.loadFailed')"
             @retry="indexRes.reload()"
           />
 
-          <!-- What the map shows: a floating panel from lg, behind the layers button below. -->
-          <UiPanel
+          <!-- Desktop (G2): the icon rail and its one flyout. -->
+          <div
             v-if="wide"
-            flush
-            class="absolute top-4 left-4 z-10 max-h-[calc(100%-2rem)] w-[22rem] overflow-y-auto shadow-lg"
-            :aria-label="$t('map.menu')"
+            class="pointer-events-none absolute top-4 bottom-4 left-4 z-10 flex items-start gap-2"
           >
-            <div class="p-3.5">
-              <MapMenu
+            <UiPanel flush class="pointer-events-auto p-1.5 shadow-lg">
+              <nav :aria-label="$t('map.menu')">
+                <MapRail :groups="groups" :kinds="settings.kinds" :open="flyout" @pick="railPick" />
+              </nav>
+            </UiPanel>
+            <UiPanel
+              v-if="flyout"
+              flush
+              class="pointer-events-auto max-h-full w-[21.5rem] overflow-y-auto p-3.5 shadow-lg"
+              :aria-label="railGroup ? $t(`map.groups.${railGroup.id}`) : $t('map.search')"
+              @keydown.esc="flyout = null"
+            >
+              <MapKindPanel
                 v-model:query="query"
-                :groups="groups"
+                :group="railGroup"
                 :kinds="settings.kinds"
                 :kind-name="kindName"
                 :hide-found="settings.hideFound"
                 :block="hideBlock"
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
+                closable
                 @kind="toggleKind"
+                @all="setKinds"
                 @hide="toggleHide"
                 @pick="pickResult"
+                @close="flyout = null"
               />
-            </div>
-          </UiPanel>
-          <div v-else class="absolute top-3 right-[4.25rem] left-3 z-10 flex items-center gap-2">
-            <UiIconButton
-              :label="$t('map.menu')"
-              class="shrink-0 bg-surface-raised shadow-md"
-              @click="menuOpen = true"
-            >
-              <Layers class="size-5" aria-hidden="true" />
-            </UiIconButton>
-            <div
-              class="scroll-hide scroll-fade-x flex min-w-0 gap-1.5 overflow-x-auto p-0.5"
-              role="group"
-              :aria-label="$t('map.menu')"
-            >
-              <template v-for="g in groups" :key="g.id">
-                <FilterChip
-                  v-for="row in g.kinds"
-                  :key="row.kind"
-                  :pressed="settings.kinds.includes(row.kind)"
-                  class="bg-surface-raised pl-1 shadow-sm"
-                  @toggle="toggleKind(row.kind)"
-                >
-                  <img
-                    :src="markOf(row.kind)"
-                    alt=""
-                    class="size-6 object-contain"
-                    :class="settings.kinds.includes(row.kind) ? '' : 'opacity-45 grayscale'"
-                    data-skeleton="off"
-                  />
-                  {{ kindName(row.kind) }}
-                </FilterChip>
-              </template>
-            </div>
+            </UiPanel>
           </div>
+          <UiIconButton
+            v-else
+            :label="$t('map.menu')"
+            class="absolute top-3 left-3 z-10 bg-surface-raised shadow-md"
+            @click="menuOpen = true"
+          >
+            <Layers class="size-5" aria-hidden="true" />
+          </UiIconButton>
 
-          <!-- Right edge: zoom, then the floor picker while a layer group is in view. -->
+          <!-- Right edge: the region panel (desktop), zoom, then the floor picker while a layer group is in view. -->
           <div
             class="pointer-events-none absolute top-3 right-3 bottom-3 z-10 flex flex-col items-end gap-1.5 lg:top-4 lg:right-4 lg:bottom-4"
           >
+            <template v-if="wide">
+              <button
+                v-if="regionsFolded"
+                type="button"
+                class="pointer-events-auto inline-flex min-h-10 max-w-[18rem] items-center gap-1.5 rounded-xl border border-border-default bg-surface-raised px-3 text-sm font-semibold text-text-primary shadow-lg hover:bg-surface-overlay"
+                :aria-label="`${$t('map.showRegions')}: ${placeLabel}`"
+                :title="$t('map.showRegions')"
+                :aria-expanded="false"
+                @click="regionsFolded = false"
+              >
+                <span class="truncate">{{ placeLabel }}</span>
+                <ChevronDown class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+              </button>
+              <UiPanel
+                v-else
+                flush
+                class="pointer-events-auto max-h-[60%] w-[19rem] shrink-0 overflow-y-auto p-3 shadow-lg"
+                :aria-label="$t('map.regions')"
+              >
+                <MapRegionPanel
+                  v-model:tab="regionTab"
+                  :teyvat="regionLists.teyvat"
+                  :other="regionLists.other"
+                  :teyvat-name="teyvatName"
+                  :current="currentRegion"
+                  @pick="pickRegion"
+                >
+                  <template #end>
+                    <UiIconButton
+                      :label="$t('map.foldRegions')"
+                      :aria-expanded="true"
+                      @click="regionsFolded = true"
+                    >
+                      <ChevronUp class="size-4" aria-hidden="true" />
+                    </UiIconButton>
+                  </template>
+                </MapRegionPanel>
+              </UiPanel>
+            </template>
             <UiIconButton
               :label="$t('map.zoomIn')"
               class="pointer-events-auto bg-surface-raised shadow-md"
+              :class="wide ? 'mt-1' : ''"
               @click="zoomBy(-GAME_ZOOM.buttonLevelStep)"
             >
               <Plus class="size-5" aria-hidden="true" />
@@ -521,10 +663,20 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
       </aside>
     </div>
 
+    <!-- Phones (H-phone): the rail sideways over the picked group's tiles. -->
     <UiModal :open="menuOpen" :title="$t('map.menu')" sheet @close="menuOpen = false">
-      <MapMenu
+      <nav class="-mx-1 mb-3" :aria-label="$t('map.menu')">
+        <MapRail
+          :groups="groups"
+          :kinds="settings.kinds"
+          :open="sheetPick"
+          sideways
+          @pick="sheetPick = $event"
+        />
+      </nav>
+      <MapKindPanel
         v-model:query="query"
-        :groups="groups"
+        :group="sheetGroup"
         :kinds="settings.kinds"
         :kind-name="kindName"
         :hide-found="settings.hideFound"
@@ -532,6 +684,7 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
         :results="results"
         :more="Math.max(0, found.length - results.length)"
         @kind="toggleKind"
+        @all="setKinds"
         @hide="toggleHide"
         @pick="pickResult"
       />
@@ -547,6 +700,17 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
           {{ $t('common.signIn') }}
         </UiButton>
       </template>
+    </UiModal>
+
+    <UiModal :open="regionsOpen" :title="$t('map.regions')" sheet @close="regionsOpen = false">
+      <MapRegionPanel
+        v-model:tab="regionTab"
+        :teyvat="regionLists.teyvat"
+        :other="regionLists.other"
+        :teyvat-name="teyvatName"
+        :current="currentRegion"
+        @pick="pickRegion"
+      />
     </UiModal>
   </div>
 </template>

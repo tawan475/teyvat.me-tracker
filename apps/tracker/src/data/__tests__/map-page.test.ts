@@ -8,17 +8,32 @@ import {
   EXPLORATION_SWITCH,
   floorChoices,
   floorTag,
+  groupFound,
   hiddenByZoom,
   hideFoundBlock,
   KIND_GROUP,
+  kindsOn,
   MAX_ENTRANCE_LINES,
   menuGroups,
   parsePointId,
   placeParts,
   pointLink,
+  pointsInAreas,
+  regionCards,
+  regionCentre,
+  regionExploration,
   shownPoints,
+  teyvatGroup,
 } from '../map-page'
-import type { LayerFloor, LayerGroup, MapInfo, MapPoint, MapText } from '../map-types'
+import type {
+  LayerFloor,
+  LayerGroup,
+  MapData,
+  MapInfo,
+  MapPoint,
+  MapRegion,
+  MapText,
+} from '../map-types'
 
 // Made-up data in the map section's shape.
 const teyvat: MapInfo = {
@@ -289,5 +304,94 @@ describe('cached loads (M1)', () => {
     const second = load('k')
     await second
     expect(load('k')).toBe(second)
+  })
+})
+
+// ---- T4: the rail's counts, the region panel, exploration per region ----------------------
+
+describe('the rail and its flyout', () => {
+  const states = new Map<number, PointState>([
+    [300001, 'unlocked'],
+    [300003, 'locked'],
+  ])
+  it('counts kinds on and a group found total', () => {
+    const [group] = menuGroups(teyvat, points, states)
+    expect(kindsOn(group!, ['waypoint', 'domain'])).toBe(2)
+    expect(groupFound(group!)).toEqual({ have: 1, total: 6 })
+    expect(groupFound(menuGroups(teyvat, points, new Map())[0]!)).toBeNull()
+  })
+  it('narrows the counts to a set of areas', () => {
+    expect(pointsInAreas(points, null)).toBe(points)
+    const [group] = menuGroups(teyvat, pointsInAreas(points, new Set([1])), states)
+    expect(group!.kinds.map((k) => [k.kind, k.total])).toEqual([
+      ['statue', 1],
+      ['domain', 1],
+    ])
+  })
+})
+
+describe('regions', () => {
+  const region = (over: Partial<MapRegion> & Pick<MapRegion, 'id'>): MapRegion => ({
+    group: 10,
+    sort: 100,
+    scenes: [3],
+    x: 0,
+    z: 0,
+    point: 0,
+    ...over,
+  })
+  const regions: MapRegion[] = [
+    region({ id: 5, point: 3 }),
+    region({ id: 4, x: 11, z: 12 }),
+    region({ id: 9, group: 20, sort: 70, scenes: [6], point: 1 }),
+    region({ id: 30, group: 20, sort: 70, scenes: [99], x: 1, z: 1 }),
+    region({ id: 31, sort: 90, point: 0 }),
+  ]
+  const data: MapData = { maps: [teyvat, chasm], points, regions, groups: [], floors: [] }
+  const text = {
+    regions: { '4': 'Mondstadt', '5': 'Liyue', '9': 'The Chasm' },
+    maps: {},
+  } as unknown as MapText
+
+  it('finds the Teyvat group from the data', () => {
+    expect(teyvatGroup(data)).toBe(10)
+    expect(teyvatGroup({ maps: [chasm], regions })).toBeNull()
+  })
+
+  it('centres on the game spot, else the waypoint', () => {
+    const byId = new Map(points.map((p) => [p.id, p]))
+    expect(regionCentre(regions[1]!, byId)).toEqual({ x: 11, z: 12 })
+    expect(regionCentre(regions[0]!, byId)).toEqual({ x: 100, z: 100 })
+    expect(regionCentre(regions[4]!, byId)).toBeNull()
+  })
+
+  it('lists Teyvat and the other maps in the game order, without unplaceable regions', () => {
+    const lists = regionCards(data, text, new Map([[5, 42.5]]))
+    expect(lists.teyvat.map((c) => [c.id, c.name, c.percent])).toEqual([
+      [4, 'Mondstadt', null],
+      [5, 'Liyue', 42.5],
+    ])
+    expect(lists.other.map((c) => [c.id, c.mapId])).toEqual([[9, 'chasm']])
+  })
+
+  it('takes exploration from the centre area city, on the region scenes only', () => {
+    const rows = [
+      { scene: 3, area1: 1, level: 1, city: 1, exploreTotal: 200 },
+      { scene: 3, area1: 2, level: 1, city: 2, exploreTotal: 100 },
+      { scene: 3, area1: 7, level: 1, city: 2, exploreTotal: 0 },
+      { scene: 6, area1: 3, level: 1, city: 2, exploreTotal: 50 },
+      { scene: 3, area1: 2, level: 2, city: 9, exploreTotal: 1 },
+    ]
+    const chasmPoints = [...points.slice(0, 6), point({ id: 600001, scene: 6, area: 3 })]
+    const got = regionExploration(regions, chasmPoints, rows, { '1': 50, '2': 120, '3': 10 })
+    // Liyue (waypoint 300003, area 2 → city 2): area 2 capped at 100; area 7 has no total; the
+    // Chasm's area 3 is on another scene.
+    expect(got.get(5)).toBe(100)
+    // Mondstadt (no waypoint: the nearest surface point is 300001/300002, area 1 → city 1).
+    expect(got.get(4)).toBe(25)
+    expect(got.get(9)).toBe(20)
+    // Nowhere known: no figure, not 0.
+    expect(got.get(30)).toBeNull()
+    expect(regionExploration(regions, points, rows, null).size).toBe(0)
   })
 })

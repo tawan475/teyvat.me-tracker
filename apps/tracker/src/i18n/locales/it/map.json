@@ -46,5 +46,14 @@
   "savedHere": "Salvato in questo browser",
   "savedHereTitle": "Le scelte sulla mappa restano solo in questo browser. Accedi per tenerle sull’account e riempire la mappa da Capture.",
   "loadFailed": "Impossibile caricare la mappa",
-  "notSaved": "La vista della mappa non è stata salvata"
+  "notSaved": "La vista della mappa non è stata salvata",
+  "regions": "Regioni",
+  "otherMaps": "Altre mappe",
+  "foldRegions": "Comprimi regioni",
+  "showRegions": "Mostra regioni",
+  "all": "Tutti",
+  "allTitle": "Attiva ogni tipo di questo gruppo",
+  "groupFound": "{have}/{total} trovati",
+  "kindsOn": "{n} attivi",
+  "exploredTitle": "{name} · Progressi esplorazione {n}"
 }

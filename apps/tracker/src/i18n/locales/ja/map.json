@@ -46,5 +46,14 @@
   "savedHere": "このブラウザに保存",
   "savedHereTitle": "マップの選択はこのブラウザにのみ保存されます。ログインするとアカウントに保存され、Captureのデータでマップが埋まります。",
   "loadFailed": "マップを読み込めませんでした",
-  "notSaved": "マップの表示を保存できませんでした"
+  "notSaved": "マップの表示を保存できませんでした",
+  "regions": "地域",
+  "otherMaps": "その他のマップ",
+  "foldRegions": "地域を折りたたむ",
+  "showRegions": "地域を表示",
+  "all": "すべて",
+  "allTitle": "このグループの種類をすべて表示",
+  "groupFound": "{have}/{total} 発見",
+  "kindsOn": "{n} 件表示中",
+  "exploredTitle": "{name}・探索度 {n}"
 }

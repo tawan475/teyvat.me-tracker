@@ -46,5 +46,14 @@
   "savedHere": "Lưu trong trình duyệt này",
   "savedHereTitle": "Lựa chọn bản đồ chỉ lưu trong trình duyệt này. Đăng nhập để lưu vào tài khoản và điền bản đồ từ Capture.",
   "loadFailed": "Không tải được bản đồ",
-  "notSaved": "Chưa lưu được chế độ xem bản đồ"
+  "notSaved": "Chưa lưu được chế độ xem bản đồ",
+  "regions": "Khu vực",
+  "otherMaps": "Bản đồ khác",
+  "foldRegions": "Thu gọn khu vực",
+  "showRegions": "Hiện khu vực",
+  "all": "Tất cả",
+  "allTitle": "Bật mọi loại trong nhóm này",
+  "groupFound": "Đã tìm {have}/{total}",
+  "kindsOn": "Đang bật {n}",
+  "exploredTitle": "{name} · Độ thám hiểm {n}"
 }

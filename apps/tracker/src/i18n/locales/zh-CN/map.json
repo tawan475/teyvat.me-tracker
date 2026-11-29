@@ -46,5 +46,14 @@
   "savedHere": "保存在此浏览器",
   "savedHereTitle": "你的地图选择只保存在此浏览器中。登录后可保存到账号，并用 Capture 的记录填充地图。",
   "loadFailed": "地图无法加载",
-  "notSaved": "地图视图未能保存"
+  "notSaved": "地图视图未能保存",
+  "regions": "地区",
+  "otherMaps": "其他地图",
+  "foldRegions": "收起地区",
+  "showRegions": "显示地区",
+  "all": "全部",
+  "allTitle": "开启此组的所有种类",
+  "groupFound": "已发现 {have}/{total}",
+  "kindsOn": "已开启 {n} 项",
+  "exploredTitle": "{name} · 探索度 {n}"
 }

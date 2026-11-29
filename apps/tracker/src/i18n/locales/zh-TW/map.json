@@ -46,5 +46,14 @@
   "savedHere": "儲存在此瀏覽器",
   "savedHereTitle": "你的地圖選擇只儲存在此瀏覽器。登入後可存到帳號，並用 Capture 的記錄填入地圖。",
   "loadFailed": "地圖無法載入",
-  "notSaved": "地圖檢視未能儲存"
+  "notSaved": "地圖檢視未能儲存",
+  "regions": "地區",
+  "otherMaps": "其他地圖",
+  "foldRegions": "收合地區",
+  "showRegions": "顯示地區",
+  "all": "全部",
+  "allTitle": "開啟此組的所有種類",
+  "groupFound": "已發現 {have}/{total}",
+  "kindsOn": "已開啟 {n} 項",
+  "exploredTitle": "{name} · 探索度 {n}"
 }

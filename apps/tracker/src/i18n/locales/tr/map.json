@@ -46,5 +46,14 @@
   "savedHere": "Bu tarayıcıda kayıtlı",
   "savedHereTitle": "Harita seçimleriniz yalnızca bu tarayıcıda kalır. Hesabınızda tutmak ve haritayı Capture ile doldurmak için giriş yapın.",
   "loadFailed": "Harita yüklenemedi",
-  "notSaved": "Harita görünümü kaydedilmedi"
+  "notSaved": "Harita görünümü kaydedilmedi",
+  "regions": "Bölgeler",
+  "otherMaps": "Diğer haritalar",
+  "foldRegions": "Bölgeleri daralt",
+  "showRegions": "Bölgeleri göster",
+  "all": "Tümü",
+  "allTitle": "Bu gruptaki her türü aç",
+  "groupFound": "{have}/{total} bulundu",
+  "kindsOn": "{n} açık",
+  "exploredTitle": "{name} · Keşif İlerlemesi {n}"
 }

@@ -46,5 +46,14 @@
   "savedHere": "Saved in this browser",
   "savedHereTitle": "Your map choices stay in this browser only. Sign in to keep them on your account and fill the map from Capture.",
   "loadFailed": "The map could not load",
-  "notSaved": "The map view was not saved"
+  "notSaved": "The map view was not saved",
+  "regions": "Regions",
+  "otherMaps": "Other maps",
+  "foldRegions": "Fold regions",
+  "showRegions": "Show regions",
+  "all": "All",
+  "allTitle": "Turn on every kind in this group",
+  "groupFound": "{have}/{total} found",
+  "kindsOn": "{n} on",
+  "exploredTitle": "{name} · Exploration Progress {n}"
 }

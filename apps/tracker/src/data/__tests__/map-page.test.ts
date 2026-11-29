@@ -1,11 +1,15 @@
+import { OFF_SWITCHES } from '@gdt/shared/off'
 import { describe, expect, it } from 'vitest'
 import type { PointState } from '../map-model'
 import {
   areaPlaces,
+  cachedLoad,
   entranceLines,
+  EXPLORATION_SWITCH,
   floorChoices,
   floorTag,
   hiddenByZoom,
+  hideFoundBlock,
   KIND_GROUP,
   MAX_ENTRANCE_LINES,
   menuGroups,
@@ -218,5 +222,72 @@ describe('the place line', () => {
     ])
     expect(placeParts(points[4]!, 'Teyvat', places, text)).toEqual(['Teyvat'])
     expect(placeParts(points[4]!, 'Teyvat', null, null)).toEqual(['Teyvat'])
+  })
+})
+
+describe('Hide found hint (L4)', () => {
+  it('names what stops it per state', () => {
+    expect(hideFoundBlock(null, false)).toBe('signIn')
+    expect(hideFoundBlock({ latest: null }, false)).toBe('capture')
+    expect(hideFoundBlock({ latest: {} }, false)).toBe('capture')
+    expect(hideFoundBlock({ latest: { off: ['gi_tasks'] } }, false)).toBe('capture')
+    expect(hideFoundBlock({ latest: { off: [EXPLORATION_SWITCH] } }, false)).toBe('notShared')
+  })
+
+  it('has no hint while the progress is known', () => {
+    expect(hideFoundBlock(null, true)).toBeNull()
+    expect(hideFoundBlock({ latest: { off: [EXPLORATION_SWITCH] } }, true)).toBeNull()
+  })
+
+  it("uses Capture's own switch name", () => {
+    expect((OFF_SWITCHES as readonly string[]).includes(EXPLORATION_SWITCH)).toBe(true)
+  })
+})
+
+describe('cached loads (M1)', () => {
+  it('shares one promise per key', async () => {
+    let calls = 0
+    const load = cachedLoad(async (key: string) => `${key}${++calls}`)
+    const a = load('x')
+    expect(load('x')).toBe(a)
+    expect(await a).toBe('x1')
+    expect(await load('y')).toBe('y2')
+    expect(calls).toBe(2)
+  })
+
+  it('drops a failed load, so trying again fetches again', async () => {
+    let calls = 0
+    const load = cachedLoad(async (key: string) => {
+      calls++
+      if (calls === 1) throw new Error('Tile index 503')
+      return key
+    })
+    const first = load('teyvat')
+    await expect(first).rejects.toThrow('Tile index 503')
+    const again = load('teyvat')
+    expect(again).not.toBe(first)
+    expect(await again).toBe('teyvat')
+    expect(calls).toBe(2)
+    // The good one stays.
+    expect(load('teyvat')).toBe(again)
+  })
+
+  it('never drops a newer load for an older failure', async () => {
+    let fail!: (e: Error) => void
+    let calls = 0
+    const load = cachedLoad(
+      (key: string) =>
+        new Promise<string>((resolve, reject) => {
+          calls++
+          if (calls === 1) fail = reject
+          else resolve(key)
+        }),
+    )
+    const first = load('k')
+    fail(new Error('down'))
+    await expect(first).rejects.toThrow('down')
+    const second = load('k')
+    await second
+    expect(load('k')).toBe(second)
   })
 })

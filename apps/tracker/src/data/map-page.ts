@@ -86,6 +86,26 @@ export function hiddenByZoom(kinds: readonly PointKind[], level: number): boolea
   return kinds.some((kind) => !kindShownAt(kind, level))
 }
 
+/** The upload switch (`gi_off` name) that leaves exploration out. */
+export const EXPLORATION_SWITCH = 'gi_exploration'
+
+/** Why Hide found can't work, for its hint: no account, no capture with exploration, or Capture leaves it out. */
+export type HideFoundBlock = 'signIn' | 'capture' | 'notShared'
+
+/**
+ * What stops Hide found (L4): null while the account's progress is known;
+ * signed out, sign in; an account whose newest capture leaves exploration
+ * out, that; else no capture has it yet.
+ */
+export function hideFoundBlock(
+  account: { latest?: { off?: readonly string[] } | null } | null,
+  progressKnown: boolean,
+): HideFoundBlock | null {
+  if (progressKnown) return null
+  if (!account) return 'signIn'
+  return account.latest?.off?.includes(EXPLORATION_SWITCH) ? 'notShared' : 'capture'
+}
+
 // ---- floors ---------------------------------------------------------------------------------
 
 /** One row of the floor picker: a floor (or null, the surface) and its level. */
@@ -240,4 +260,27 @@ export function placeParts(
   if (place?.region && place.region !== place.area) parts.push(place.region)
   if (!place?.area && !place?.region && mapName) parts.push(mapName)
   return parts
+}
+
+// ---- loading --------------------------------------------------------------------------------
+
+/**
+ * A load cached per key as its promise, so every caller shares one
+ * request. A failed load is dropped (only while it is still the one held),
+ * so the next call, a "Try again", fetches again.
+ */
+export function cachedLoad<K, V>(load: (key: K) => Promise<V>): (key: K) => Promise<V> {
+  const made = new Map<K, Promise<V>>()
+  return (key) => {
+    let found = made.get(key)
+    if (!found) {
+      const mine = load(key)
+      mine.catch(() => {
+        if (made.get(key) === mine) made.delete(key)
+      })
+      made.set(key, mine)
+      found = mine
+    }
+    return found
+  }
 }

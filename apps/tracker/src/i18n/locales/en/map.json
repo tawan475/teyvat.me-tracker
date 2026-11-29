@@ -13,7 +13,11 @@
   "unlockedTitle": "{have} of {total} unlocked",
   "hideFound": "Hide found",
   "hideFoundTitle": "Hide the points you have unlocked",
-  "hideFoundNone": "Needs your progress: sign in and upload a capture",
+  "hideFoundNone": {
+    "signIn": "Needs your progress: sign in and upload a capture",
+    "capture": "Needs your progress: upload a capture with Capture",
+    "notShared": "Capture leaves exploration out of your uploads"
+  },
   "zoomIn": "Zoom in",
   "zoomOut": "Zoom out",
   "zoomHint": "Zoom in to see more",

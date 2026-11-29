@@ -3,7 +3,7 @@ import { Search } from 'lucide-vue-next'
 import FilterChip from '@/components/ui/FilterChip.vue'
 import { mapMarkUrl } from '@/data/map-host'
 import { MAP_MARKS } from '@/data/map-model'
-import type { MenuGroup } from '@/data/map-page'
+import type { HideFoundBlock, MenuGroup } from '@/data/map-page'
 import type { PointKind } from '@/data/map-types'
 import { formatNumber } from '@/lib/format'
 
@@ -26,8 +26,8 @@ defineProps<{
   kinds: readonly PointKind[]
   kindName: (kind: PointKind) => string
   hideFound: boolean
-  /** Whether Hide found can do anything (the account's progress is known). */
-  canHide: boolean
+  /** What stops Hide found (its hint names it); null when the account's progress is known. */
+  block: HideFoundBlock | null
   results: readonly SearchResult[]
   /** Results beyond those listed. */
   more: number
@@ -129,8 +129,8 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
     <div class="flex items-center gap-2 border-t border-border-subtle pt-3">
       <FilterChip
         :pressed="hideFound"
-        :disabled="!canHide"
-        :title="canHide ? $t('map.hideFoundTitle') : $t('map.hideFoundNone')"
+        :disabled="!!block"
+        :title="block ? $t(`map.hideFoundNone.${block}`) : $t('map.hideFoundTitle')"
         @toggle="$emit('hide')"
       >
         {{ $t('map.hideFound') }}

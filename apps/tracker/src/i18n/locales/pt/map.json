@@ -13,7 +13,11 @@
   "unlockedTitle": "{have} de {total} desbloqueados",
   "hideFound": "Esconder desbloqueados",
   "hideFoundTitle": "Esconde os pontos já desbloqueados",
-  "hideFoundNone": "Requer seu progresso: entre e envie uma captura",
+  "hideFoundNone": {
+    "signIn": "Requer seu progresso: entre e envie uma captura",
+    "capture": "Requer seu progresso: envie uma captura com o Capture",
+    "notShared": "O Capture deixa o progresso da exploração fora dos seus envios"
+  },
   "zoomIn": "Ampliar",
   "zoomOut": "Diminuir",
   "zoomHint": "Amplie para ver mais",

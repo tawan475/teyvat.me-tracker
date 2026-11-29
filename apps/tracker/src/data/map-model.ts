@@ -10,6 +10,7 @@
  * of the game.
  */
 import type { GiExploration } from '@gdt/shared'
+import { MAX_MAP_KINDS, type SiteLanguage } from '@gdt/shared/settings'
 import { FLOOR_REV, MAP_HOST } from './map-host'
 import type {
   FloorPicture,
@@ -439,18 +440,49 @@ export function hoyolabCenter(
   return { hx: tenth(-h.s * z + h.a), hy: tenth(-h.s * x + h.b) }
 }
 
+/** HoYoLAB's `lang` code for each site language (their map speaks all 15). */
+export const HOYOLAB_LANGS: Readonly<Record<SiteLanguage, string>> = Object.freeze({
+  en: 'en-us',
+  'zh-CN': 'zh-cn',
+  'zh-TW': 'zh-tw',
+  ja: 'ja-jp',
+  ko: 'ko-kr',
+  es: 'es-es',
+  fr: 'fr-fr',
+  ru: 'ru-ru',
+  th: 'th-th',
+  vi: 'vi-vn',
+  de: 'de-de',
+  id: 'id-id',
+  pt: 'pt-pt',
+  it: 'it-it',
+  tr: 'tr-tr',
+})
+
+/** A site language's HoYoLAB code; en-us for anything else. */
+export function hoyolabLang(lang: string | null | undefined): string {
+  return (
+    (lang && Object.hasOwn(HOYOLAB_LANGS, lang) && HOYOLAB_LANGS[lang as SiteLanguage]) || 'en-us'
+  )
+}
+
 /**
- * "Open on HoYoLAB" for a spot; the one place that builds it. Their map is
- * Leaflet, and `center` is its lat,lng: hy first, then hx (checked in a
- * browser on 2026-11-30: with hx,hy the view landed ~120 units off; with
- * hy,hx the Statue of The Seven at Starfell Lake, point 300007, sat in the
- * middle of the screen).
+ * "Open on HoYoLAB" for a spot, in the site's language; the one place that
+ * builds it. Their map is Leaflet, and `center` is its lat,lng: hy first,
+ * then hx (checked in a browser on 2026-11-30: with hx,hy the view landed
+ * ~120 units off; with hy,hx the Statue of The Seven at Starfell Lake,
+ * point 300007, sat in the middle of the screen).
  */
-export function hoyolabLink(map: MapInfo, x: number, z: number): string | null {
+export function hoyolabLink(
+  map: MapInfo,
+  x: number,
+  z: number,
+  lang?: string | null,
+): string | null {
   const c = hoyolabCenter(map, x, z)
   if (!c || !map.hoyolab) return null
   return (
-    'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=en-us' +
+    `https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=${hoyolabLang(lang)}` +
     `#/map/${map.hoyolab.mapId}?center=${c.hy.toFixed(1)},${c.hx.toFixed(1)}&zoom=0`
   )
 }
@@ -548,20 +580,46 @@ export function normalizeMapViewSettings(
   return { map, kinds, hideFound }
 }
 
+/** A kind name the `mapView` setting takes (the server's own check, @gdt/shared api.ts). */
+const SAVED_KIND = /^[a-z][a-zA-Z0-9]{0,31}$/
+
+/**
+ * The value to save for `next` over what was stored (`raw`): kinds this
+ * build doesn't know stay saved after the known ones (a newer build turned
+ * them on; D27, L2), while `normalizeMapViewSettings` still leaves them out
+ * of use. Only names the server takes, each once, at most MAX_MAP_KINDS.
+ */
+export function mapViewToSave(
+  next: MapViewSettings,
+  raw: unknown,
+): { map: string; kinds: string[]; hideFound: boolean } {
+  const known = new Set<string>(POINT_KINDS)
+  const kinds: string[] = [...next.kinds]
+  const stored = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).kinds : null
+  if (Array.isArray(stored)) {
+    for (const kind of stored) {
+      if (typeof kind !== 'string' || known.has(kind) || !SAVED_KIND.test(kind)) continue
+      if (!kinds.includes(kind)) kinds.push(kind)
+    }
+  }
+  return { map: next.map, kinds: kinds.slice(0, MAX_MAP_KINDS), hideFound: next.hideFound }
+}
+
 // ---- the canvas renderer's pure parts (components/map/MapCanvas.vue) ------------------------
 
-/** A portrait box's unit never goes below this (D21): marks stay about 20 px, big enough to tap. */
-export const MIN_PORTRAIT_UNIT = 0.55
+/** No box's unit goes below this (D21, D26a): marks stay about 20 px, big enough to tap. */
+export const MIN_SCREEN_UNIT = 0.55
 
 /**
  * CSS px per UI unit for the map's box. A landscape box is the game's
  * stage (`uiUnit`). A portrait box is read as the game on a phone held
- * sideways (the short side is the stage's 900-unit height), and never
- * below `MIN_PORTRAIT_UNIT`, so marks and the zoom keep a usable size at
- * 390 px (the plain stage would make a waypoint 8 px wide there).
+ * sideways (the short side is the stage's 900-unit height). Either way it
+ * never goes below `MIN_SCREEN_UNIT`, so marks and the zoom keep a usable
+ * size at 390 px and in a narrow landscape box (the plain stage would make
+ * a waypoint 8-12 px wide there).
  */
 export function screenUnit(width: number, height: number): number {
-  return height > width ? Math.max(MIN_PORTRAIT_UNIT, uiUnit(height, width)) : uiUnit(width, height)
+  return Math.max(MIN_SCREEN_UNIT, height > width ? uiUnit(height, width) : uiUnit(width, height))
 }
 
 /** The game's map marks per kind: gi-cdn sprite names and their size in sprite px. */

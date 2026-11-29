@@ -1,7 +1,7 @@
 import { loadFloorShapes, loadMap, mapText } from '@gdt/game-data/map'
 import { collectionText, loadCollections } from '@gdt/game-data/collections'
 import { indexUrl, tileIndex, type TileIndex } from './map-model'
-import { areaPlaces, type AreaPlace } from './map-page'
+import { areaPlaces, cachedLoad as cached, type AreaPlace } from './map-page'
 import type { FloorShape, MapData, MapInfo, MapText } from './map-types'
 import type { SiteLanguage } from '@gdt/shared/settings'
 
@@ -12,19 +12,6 @@ import type { SiteLanguage } from '@gdt/shared/settings'
  * gi-cdn, and the area names for the detail card (the collections' world
  * topic).
  */
-function cached<K, V>(load: (key: K) => Promise<V>): (key: K) => Promise<V> {
-  const made = new Map<K, Promise<V>>()
-  return (key) => {
-    let found = made.get(key)
-    if (!found) {
-      found = load(key)
-      found.catch(() => made.delete(key))
-      made.set(key, found)
-    }
-    return found
-  }
-}
-
 const data = cached<'', MapData>(() => loadMap())
 export const loadMapData = (): Promise<MapData> => data('')
 

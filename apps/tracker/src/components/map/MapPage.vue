@@ -6,6 +6,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { Info, Layers, Minus, Plus } from 'lucide-vue-next'
 import NotSharedStrip from '@/components/not-shared/NotSharedStrip.vue'
 import FilterChip from '@/components/ui/FilterChip.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import UiError from '@/components/ui/UiError.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiModal from '@/components/ui/UiModal.vue'
@@ -36,6 +37,7 @@ import {
   entranceLines,
   floorChoices,
   hiddenByZoom,
+  hideFoundBlock,
   mapOfPoint,
   menuGroups,
   parsePointId,
@@ -100,6 +102,8 @@ const states = computed<ReadonlyMap<number, PointState>>(() =>
   pointStates(data.value?.points ?? [], props.account ? explorationRes.data.value : null),
 )
 const progressKnown = computed(() => [...states.value.values()].some((s) => s !== 'unknown'))
+/** Hide found's hint while it can't work: sign in, upload a capture, or exploration not shared. */
+const hideBlock = computed(() => hideFoundBlock(props.account, progressKnown.value))
 
 // ---- the map shown ------------------------------------------------------------------------
 
@@ -120,9 +124,10 @@ const mapList = computed(() =>
 )
 
 const NO_INDEX: TileIndex = { mapId: '', has: () => false }
+/** A failed index shows the error over the map; "Try again" asks again (the cache dropped it). */
 const indexRes = useResource(
   () => map.value,
-  (m) => (m ? loadTileIndex(m).catch(() => NO_INDEX) : Promise.resolve(NO_INDEX)),
+  (m) => (m ? loadTileIndex(m) : Promise.resolve(NO_INDEX)),
 )
 const index = computed(() => indexRes.data.value ?? NO_INDEX)
 
@@ -289,7 +294,7 @@ const detail = computed(() => {
     name: pointName(p, text.value),
     place: placeOf(p, false),
     state: states.value.get(p.id) ?? 'unknown',
-    hoyolab: on ? hoyolabLink(on, p.x, p.z) : null,
+    hoyolab: on ? hoyolabLink(on, p.x, p.z, locale.value) : null,
   }
 })
 
@@ -398,6 +403,14 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
             @floor-group="onFloorGroup"
           />
 
+          <UiError
+            v-if="indexRes.error.value"
+            class="absolute top-16 right-28 left-3 z-20 lg:top-4 lg:right-20 lg:left-[24rem] lg:max-w-md"
+            :error="indexRes.error.value"
+            :title="$t('map.loadFailed')"
+            @retry="indexRes.reload()"
+          />
+
           <!-- What the map shows: a floating panel from lg, behind the layers button below. -->
           <UiPanel
             v-if="wide"
@@ -412,7 +425,7 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
                 :kinds="settings.kinds"
                 :kind-name="kindName"
                 :hide-found="settings.hideFound"
-                :can-hide="progressKnown"
+                :block="hideBlock"
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
                 @kind="toggleKind"
@@ -515,14 +528,25 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
         :kinds="settings.kinds"
         :kind-name="kindName"
         :hide-found="settings.hideFound"
-        :can-hide="progressKnown"
+        :block="hideBlock"
         :results="results"
         :more="Math.max(0, found.length - results.length)"
         @kind="toggleKind"
         @hide="toggleHide"
         @pick="pickResult"
       />
-      <p v-if="!account" class="mt-4 text-sm text-text-secondary">{{ $t('map.savedHereTitle') }}</p>
+      <template v-if="!account">
+        <p class="mt-4 text-sm text-text-secondary">{{ $t('map.savedHereTitle') }}</p>
+        <!-- The public bar has no room for Sign in on a phone: it is here. -->
+        <UiButton
+          v-if="frame === 'public'"
+          :to="{ path: '/login', query: { next: route.fullPath } }"
+          variant="primary"
+          class="mt-3 sm:hidden"
+        >
+          {{ $t('common.signIn') }}
+        </UiButton>
+      </template>
     </UiModal>
   </div>
 </template>

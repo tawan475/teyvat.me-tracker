@@ -5,7 +5,8 @@ import { t } from '@/i18n'
 /**
  * D's floor picker (design E): shown while a layer group is in view, the
  * surface and the group's floors by level (B1, B2… below, 1F, 2F… above),
- * each floor's own name in its tooltip. Picking one sets the floor.
+ * each floor's full name from map text ("Araumi Ruins: B1") as its tooltip
+ * and accessible name (D26d). Picking one sets the floor.
  */
 const props = defineProps<{
   choices: readonly FloorChoice[]
@@ -56,6 +57,7 @@ function move(event: KeyboardEvent, index: number) {
       :aria-checked="model === choice.floor"
       :tabindex="model === choice.floor ? 0 : -1"
       :title="choice.name || label(choice)"
+      :aria-label="choice.name || undefined"
       class="inline-flex min-h-9 items-center justify-center rounded-md px-1.5 text-sm font-medium transition-[color,background-color,box-shadow] duration-150"
       :class="
         model === choice.floor

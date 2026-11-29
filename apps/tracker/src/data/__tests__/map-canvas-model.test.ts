@@ -6,7 +6,7 @@ import {
   kForLevel,
   markSize,
   MAP_MARKS,
-  MIN_PORTRAIT_UNIT,
+  MIN_SCREEN_UNIT,
   nearestHit,
   openView,
   POINT_FADE,
@@ -37,7 +37,7 @@ describe('screen unit', () => {
   it('reads a portrait box as the stage turned sideways', () => {
     // A tall tablet: the sideways stage is above the floor.
     expect(screenUnit(800, 1280)).toBe(uiUnit(1280, 800))
-    expect(screenUnit(800, 1280)).toBeGreaterThan(MIN_PORTRAIT_UNIT)
+    expect(screenUnit(800, 1280)).toBeGreaterThan(MIN_SCREEN_UNIT)
   })
 
   it('never goes below 0.55 UI px a unit in a portrait box (D21)', () => {
@@ -50,9 +50,28 @@ describe('screen unit', () => {
     expect(w).toBeLessThan(21)
   })
 
-  it('leaves a landscape box alone, even a small one', () => {
-    expect(screenUnit(600, 340)).toBe(uiUnit(600, 340))
-    expect(screenUnit(600, 340)).toBeLessThan(MIN_PORTRAIT_UNIT)
+  it('never goes below 0.55 in a landscape box either (D26a)', () => {
+    // 600 × 340: the stage alone gives 340 / 900 = 0.378.
+    expect(uiUnit(600, 340)).toBeLessThan(MIN_SCREEN_UNIT)
+    expect(screenUnit(600, 340)).toBe(MIN_SCREEN_UNIT)
+    // A narrow landscape map (1366 signed in, beside the sidebar): marks were 10-12 px.
+    expect(uiUnit(1000, 300)).toBeLessThan(MIN_SCREEN_UNIT)
+    expect(markSize('waypoint', screenUnit(1000, 300)).width).toBeGreaterThan(19)
+    // A big landscape box keeps the stage.
+    expect(screenUnit(1440, 900)).toBeGreaterThan(MIN_SCREEN_UNIT)
+  })
+
+  it('holds the floor for every box shape', () => {
+    for (const [w, h] of [
+      [320, 200],
+      [200, 320],
+      [390, 390],
+      [1000, 400],
+      [400, 1000],
+      [2560, 300],
+    ] as const) {
+      expect(screenUnit(w, h)).toBeGreaterThanOrEqual(MIN_SCREEN_UNIT)
+    }
   })
 })
 

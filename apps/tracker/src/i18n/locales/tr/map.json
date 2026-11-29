@@ -13,7 +13,11 @@
   "unlockedTitle": "{have}/{total} açıldı",
   "hideFound": "Açılanları gizle",
   "hideFoundTitle": "Açtığınız noktaları gizler",
-  "hideFoundNone": "İlerlemeniz gerekir: giriş yapıp bir kayıt yükleyin",
+  "hideFoundNone": {
+    "signIn": "İlerlemeniz gerekir: giriş yapıp bir kayıt yükleyin",
+    "capture": "İlerlemeniz gerekir: Capture ile bir kayıt yükleyin",
+    "notShared": "Capture keşif ilerlemesini yüklemelerinizin dışında bırakıyor"
+  },
   "zoomIn": "Yakınlaştır",
   "zoomOut": "Uzaklaştır",
   "zoomHint": "Daha fazlası için yakınlaştırın",

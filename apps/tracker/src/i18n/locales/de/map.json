@@ -13,7 +13,11 @@
   "unlockedTitle": "{have} von {total} freigeschaltet",
   "hideFound": "Freigeschaltete ausblenden",
   "hideFoundTitle": "Blendet die Punkte aus, die du freigeschaltet hast",
-  "hideFoundNone": "Braucht deinen Fortschritt: melde dich an und lade eine Aufnahme hoch",
+  "hideFoundNone": {
+    "signIn": "Braucht deinen Fortschritt: melde dich an und lade eine Aufnahme hoch",
+    "capture": "Braucht deinen Fortschritt: lade mit Capture eine Aufnahme hoch",
+    "notShared": "Capture lässt den Erkundungsfortschritt bei deinen Uploads weg"
+  },
   "zoomIn": "Vergrößern",
   "zoomOut": "Verkleinern",
   "zoomHint": "Vergrößere, um mehr zu sehen",

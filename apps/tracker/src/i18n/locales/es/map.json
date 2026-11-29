@@ -13,7 +13,11 @@
   "unlockedTitle": "{have} de {total} desbloqueados",
   "hideFound": "Ocultar desbloqueados",
   "hideFoundTitle": "Oculta los puntos que ya desbloqueaste",
-  "hideFoundNone": "Necesita tu progreso: inicia sesión y sube una captura",
+  "hideFoundNone": {
+    "signIn": "Necesita tu progreso: inicia sesión y sube una captura",
+    "capture": "Necesita tu progreso: sube una captura con Capture",
+    "notShared": "Capture deja el progreso de exploración fuera de tus subidas"
+  },
   "zoomIn": "Aumentar",
   "zoomOut": "Reducir",
   "zoomHint": "Acerca el mapa para ver más",

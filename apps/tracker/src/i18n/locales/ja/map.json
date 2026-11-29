@@ -13,7 +13,11 @@
   "unlockedTitle": "開放済み {have}/{total}",
   "hideFound": "開放済みを非表示",
   "hideFoundTitle": "開放済みのポイントを非表示にします",
-  "hideFoundNone": "進捗が必要です：ログインしてキャプチャをアップロードしてください",
+  "hideFoundNone": {
+    "signIn": "進捗が必要です：ログインしてキャプチャをアップロードしてください",
+    "capture": "進捗が必要です：Captureでキャプチャをアップロードしてください",
+    "notShared": "Captureは探索度をアップロードしていません"
+  },
   "zoomIn": "拡大",
   "zoomOut": "縮小",
   "zoomHint": "拡大するともっと表示されます",

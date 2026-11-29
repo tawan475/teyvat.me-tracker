@@ -13,7 +13,11 @@
   "unlockedTitle": "{have} sur {total} débloqués",
   "hideFound": "Masquer les débloqués",
   "hideFoundTitle": "Masque les points que vous avez débloqués",
-  "hideFoundNone": "Il faut votre progression : connectez-vous et envoyez une capture",
+  "hideFoundNone": {
+    "signIn": "Il faut votre progression : connectez-vous et envoyez une capture",
+    "capture": "Il faut votre progression : envoyez une capture avec Capture",
+    "notShared": "Capture n’envoie pas votre exploration"
+  },
   "zoomIn": "Agrandir",
   "zoomOut": "Réduire",
   "zoomHint": "Agrandissez pour en voir plus",

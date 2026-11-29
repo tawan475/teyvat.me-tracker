@@ -13,7 +13,11 @@
   "unlockedTitle": "{have} su {total} sbloccati",
   "hideFound": "Nascondi sbloccati",
   "hideFoundTitle": "Nasconde i punti che hai sbloccato",
-  "hideFoundNone": "Serve il tuo progresso: accedi e carica una cattura",
+  "hideFoundNone": {
+    "signIn": "Serve il tuo progresso: accedi e carica una cattura",
+    "capture": "Serve il tuo progresso: carica una cattura con Capture",
+    "notShared": "Capture esclude i progressi esplorazione dai tuoi caricamenti"
+  },
   "zoomIn": "Ingrandisci",
   "zoomOut": "Riduci",
   "zoomHint": "Ingrandisci per vedere di più",

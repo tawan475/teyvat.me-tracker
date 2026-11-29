@@ -4,11 +4,14 @@ import {
   DEFAULT_MAP_VIEW_SETTINGS,
   floorGroupInView,
   hoyolabCenter,
+  hoyolabLang,
   hoyolabLink,
+  HOYOLAB_LANGS,
   indexUrl,
   kForLevel,
   kindShownAt,
   levelForScale,
+  mapViewToSave,
   normalizeMapViewSettings,
   pointStates,
   pxToWorld,
@@ -23,6 +26,7 @@ import {
   worldToPx,
   type MapView,
 } from '../map-model'
+import { MAX_MAP_KINDS, SITE_LANGUAGES } from '@gdt/shared/settings'
 import type { LayerGroup, MapInfo, MapPoint, MapText } from '../map-types'
 import fixture from './fixtures/map-fixture.json'
 
@@ -289,6 +293,23 @@ describe('HoYoLAB', () => {
     )
   })
 
+  it("speaks the site's language, en-us by default", () => {
+    const lang = (site?: string | null) =>
+      new URL(hoyolabLink(teyvat, 0, 0, site)!).searchParams.get('lang')
+    expect(lang()).toBe('en-us')
+    expect(lang(null)).toBe('en-us')
+    expect(lang('xx')).toBe('en-us')
+    expect(lang('toString')).toBe('en-us')
+    expect(lang('ja')).toBe('ja-jp')
+    expect(lang('zh-TW')).toBe('zh-tw')
+    expect(lang('pt')).toBe('pt-pt')
+    expect(Object.keys(HOYOLAB_LANGS).sort()).toEqual([...SITE_LANGUAGES].sort())
+    for (const site of SITE_LANGUAGES) expect(hoyolabLang(site)).toMatch(/^[a-z]{2}-[a-z]{2}$/)
+    expect(hoyolabLink(teyvat, 1993.7, -874.2, 'ko')).toBe(
+      'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=ko-kr#/map/2?center=334.1,126.0&zoom=0',
+    )
+  })
+
   it('has no link for a map without a HoYoLAB twin', () => {
     expect(hoyolabCenter(enkanomiya, 0, 0)).toBeNull()
     expect(hoyolabLink(enkanomiya, 0, 0)).toBeNull()
@@ -358,6 +379,31 @@ describe('saved filters', () => {
       kinds: [],
       hideFound: false,
     })
+  })
+
+  it("keeps kinds this build doesn't know when saving (L2)", () => {
+    const raw = {
+      map: 'teyvat',
+      kinds: ['chest', 'waypoint', 'Bad kind', 'oculus', 7, 'chest'],
+      hideFound: false,
+    }
+    const read = normalizeMapViewSettings(raw)
+    expect(read.kinds).toEqual(['waypoint'])
+    expect(mapViewToSave({ ...read, kinds: ['waypoint', 'domain'], hideFound: true }, raw)).toEqual(
+      { map: 'teyvat', kinds: ['waypoint', 'domain', 'chest', 'oculus'], hideFound: true },
+    )
+    // Turning a known kind off still turns it off.
+    expect(mapViewToSave({ ...read, kinds: [] }, raw).kinds).toEqual(['chest', 'oculus'])
+    // Nothing stored, or nothing to keep.
+    expect(mapViewToSave(read, null)).toEqual({
+      map: 'teyvat',
+      kinds: ['waypoint'],
+      hideFound: false,
+    })
+    expect(mapViewToSave(read, { kinds: 'x' }).kinds).toEqual(['waypoint'])
+    // Never more than the server takes.
+    const many = { kinds: Array.from({ length: 80 }, (_, i) => `k${i}`) }
+    expect(mapViewToSave(read, many).kinds).toHaveLength(MAX_MAP_KINDS)
   })
 
   it('checks the map against the maps loaded', () => {

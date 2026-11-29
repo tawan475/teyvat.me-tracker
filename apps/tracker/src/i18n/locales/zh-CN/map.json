@@ -13,7 +13,11 @@
   "unlockedTitle": "已解锁 {have}/{total}",
   "hideFound": "隐藏已解锁",
   "hideFoundTitle": "隐藏你已解锁的点位",
-  "hideFoundNone": "需要你的进度：请登录并上传一次记录",
+  "hideFoundNone": {
+    "signIn": "需要你的进度：请登录并上传一次记录",
+    "capture": "需要你的进度：请用 Capture 上传一次记录",
+    "notShared": "Capture 未上传探索度"
+  },
   "zoomIn": "放大",
   "zoomOut": "缩小",
   "zoomHint": "放大以查看更多",

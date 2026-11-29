@@ -13,7 +13,11 @@
   "unlockedTitle": "Terbuka {have}/{total}",
   "hideFound": "Sembunyikan yang terbuka",
   "hideFoundTitle": "Sembunyikan titik yang sudah kamu buka",
-  "hideFoundNone": "Butuh progresmu: masuk dan unggah tangkapan",
+  "hideFoundNone": {
+    "signIn": "Butuh progresmu: masuk dan unggah tangkapan",
+    "capture": "Butuh progresmu: unggah tangkapan dengan Capture",
+    "notShared": "Capture tidak menyertakan Kemajuan Eksplorasi dalam unggahanmu"
+  },
   "zoomIn": "Perbesar",
   "zoomOut": "Perkecil",
   "zoomHint": "Perbesar untuk melihat lebih banyak",

@@ -17,7 +17,7 @@ import { useSession } from '@/stores/session'
  * design E), open signed out, built like the public Fun pages: signed out,
  * the whole window under one slim solid bar in the app's own look (brand,
  * "/ Map", the map switcher, "Saved in this browser", language, theme,
- * Sign in), the visitor's theme; signed in, the same address inside the
+ * Sign in; on a phone Sign in sits in the menu sheet), the visitor's theme; signed in, the same address inside the
  * app's frame over the account last opened (MapAppFrame, whose code loads
  * only then). Never the landing's look.
  */
@@ -52,7 +52,7 @@ const toggleTheme = () => applyTheme(theme.value === 'dark' ? 'light' : 'dark')
       <template #end>
         <button
           type="button"
-          class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary max-sm:hidden"
+          class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary"
           aria-haspopup="dialog"
           :aria-label="`${$t('settings.appearance.language')}: ${languageName}`"
           :title="$t('settings.appearance.language')"
@@ -61,14 +61,16 @@ const toggleTheme = () => applyTheme(theme.value === 'dark' ? 'light' : 'dark')
           <Globe class="size-5 shrink-0" aria-hidden="true" />
         </button>
         <UiIconButton
-          class="max-sm:hidden"
           :label="theme === 'dark' ? $t('shell.lightTheme') : $t('shell.darkTheme')"
           @click="toggleTheme"
         >
           <Moon v-if="theme === 'dark'" class="size-5" aria-hidden="true" />
           <Sun v-else class="size-5" aria-hidden="true" />
         </UiIconButton>
-        <UiButton :to="signIn" variant="primary" size="sm">{{ $t('common.signIn') }}</UiButton>
+        <!-- Below sm, Sign in moves into the menu sheet (MapPage), as on the Fun pages. -->
+        <UiButton :to="signIn" variant="primary" size="sm" class="max-sm:hidden">{{
+          $t('common.signIn')
+        }}</UiButton>
       </template>
     </MapPage>
 

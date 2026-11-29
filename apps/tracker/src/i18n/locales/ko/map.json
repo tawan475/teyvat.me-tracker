@@ -13,7 +13,11 @@
   "unlockedTitle": "해금 {have}/{total}",
   "hideFound": "해금 완료 숨기기",
   "hideFoundTitle": "해금한 지점을 숨깁니다",
-  "hideFoundNone": "진행도가 필요합니다: 로그인하고 캡처를 업로드하세요",
+  "hideFoundNone": {
+    "signIn": "진행도가 필요합니다: 로그인하고 캡처를 업로드하세요",
+    "capture": "진행도가 필요합니다: Capture로 캡처를 업로드하세요",
+    "notShared": "Capture가 탐사도를 업로드하지 않습니다"
+  },
   "zoomIn": "확대",
   "zoomOut": "축소",
   "zoomHint": "확대하면 더 보입니다",

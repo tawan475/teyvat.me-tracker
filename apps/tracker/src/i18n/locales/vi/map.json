@@ -13,7 +13,11 @@
   "unlockedTitle": "Đã mở {have}/{total}",
   "hideFound": "Ẩn đã mở",
   "hideFoundTitle": "Ẩn các điểm bạn đã mở",
-  "hideFoundNone": "Cần tiến độ của bạn: đăng nhập và tải lên một bản ghi",
+  "hideFoundNone": {
+    "signIn": "Cần tiến độ của bạn: đăng nhập và tải lên một bản ghi",
+    "capture": "Cần tiến độ của bạn: tải lên một bản ghi bằng Capture",
+    "notShared": "Capture không gửi độ thám hiểm lên"
+  },
   "zoomIn": "Phóng To",
   "zoomOut": "Thu Nhỏ",
   "zoomHint": "Phóng to để xem thêm",

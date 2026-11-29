@@ -1,5 +1,5 @@
 import { computed, ref, type ComputedRef } from 'vue'
-import { normalizeMapViewSettings, type MapViewSettings } from '@/data/map-model'
+import { mapViewToSave, normalizeMapViewSettings, type MapViewSettings } from '@/data/map-model'
 import { readJson, writeJson } from '@/lib/storage'
 import { t } from '@/i18n'
 import { useFeedback } from '@/stores/feedback'
@@ -23,12 +23,12 @@ export function useMapSettings(): {
   const signedIn = computed(() => session.status === 'signed-in')
   const local = ref<unknown>(readJson<unknown>(LOCAL_KEY, null))
 
-  const settings = computed(() =>
-    normalizeMapViewSettings(signedIn.value ? session.settings.mapView : local.value),
-  )
+  const raw = computed(() => (signedIn.value ? session.settings.mapView : local.value))
+  const settings = computed(() => normalizeMapViewSettings(raw.value))
 
   function save(next: MapViewSettings) {
-    const value = { map: next.map, kinds: [...next.kinds], hideFound: next.hideFound }
+    // Kinds a newer build saved stay saved (mapViewToSave).
+    const value = mapViewToSave(next, raw.value)
     if (!signedIn.value) {
       local.value = value
       writeJson(LOCAL_KEY, value)

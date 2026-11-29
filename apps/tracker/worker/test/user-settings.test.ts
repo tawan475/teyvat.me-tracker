@@ -18,6 +18,7 @@ import { signUp } from './client'
  */
 
 const GRAPHS = [{ figure: 'artifacts', from: 'zero', to: 'bag', delta: true }] as const
+const MAP_VIEW = { map: 'chasm', kinds: ['statue', 'waypoint'], hideFound: true }
 
 /** The row as stored (no defaults laid under it). */
 async function stored(userId: number): Promise<Record<string, unknown>> {
@@ -57,21 +58,23 @@ describe('PATCH /api/me/settings', () => {
     const { client, me } = await signUp()
     const patch = (json: UserSettingsPatch) =>
       client.fetch('/api/me/settings', { method: 'PATCH', json })
-    // Four tabs, each saving its own key, none waiting for another.
+    // Several tabs, each saving its own key, none waiting for another.
     const answers = await Promise.all([
       patch({ theme: 'dark' }),
       patch({ language: 'ja' }),
       patch({ tabBar: ['wishes', 'overview'] }),
       patch({ progressionGraphs: [...GRAPHS] }),
       patch({ use24Hour: true }),
+      patch({ mapView: MAP_VIEW }),
     ])
-    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 200, 200])
+    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200])
     const expected: UserSettings = {
       theme: 'dark',
       use24Hour: true,
       language: 'ja',
       tabBar: ['wishes', 'overview'],
       progressionGraphs: [...GRAPHS],
+      mapView: MAP_VIEW,
     }
     expect((await client.json<MeResponse>('/api/auth/me')).settings).toEqual(expected)
     expect(await stored(me.id)).toEqual(expected)
@@ -193,5 +196,27 @@ describe('PATCH /api/me/settings', () => {
       json: { theme: 'dark' },
     })
     expect(answer.status).toBe(401)
+  })
+})
+
+describe('the map view setting', () => {
+  it('takes a map id, kinds and Hide found, or null', () => {
+    expect(userSettingsPatch.safeParse({ mapView: MAP_VIEW }).success).toBe(true)
+    expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, kinds: [] } }).success).toBe(true)
+    expect(userSettingsPatch.safeParse({ mapView: null }).success).toBe(true)
+  })
+
+  it('refuses anything else', () => {
+    const bad = [
+      { ...MAP_VIEW, map: 'Teyvat' },
+      { ...MAP_VIEW, map: '' },
+      { ...MAP_VIEW, kinds: ['waypoint', 'waypoint'] },
+      { ...MAP_VIEW, kinds: ['not a kind'] },
+      { ...MAP_VIEW, kinds: Array.from({ length: 65 }, (_, i) => `k${i}`) },
+      { ...MAP_VIEW, hideFound: 'yes' },
+      { ...MAP_VIEW, extra: 1 },
+      { map: 'teyvat' },
+    ]
+    for (const mapView of bad) expect(userSettingsPatch.safeParse({ mapView }).success).toBe(false)
   })
 })

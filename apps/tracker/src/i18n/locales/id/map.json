@@ -1,0 +1,46 @@
+{
+  "pickMap": "Peta",
+  "menu": "Yang ditampilkan peta",
+  "search": "Cari",
+  "searchPlaceholder": "Cari tempat",
+  "results": "Hasil pencarian",
+  "noResults": "Tidak ditemukan",
+  "moreResults": "{n} lagi: ketik nama lebih lengkap",
+  "groups": {
+    "teleports": "Teleport"
+  },
+  "totalTitle": "{n} di peta ini",
+  "unlockedTitle": "Terbuka {have}/{total}",
+  "hideFound": "Sembunyikan yang terbuka",
+  "hideFoundTitle": "Sembunyikan titik yang sudah kamu buka",
+  "hideFoundNone": "Butuh progresmu: masuk dan unggah tangkapan",
+  "zoomIn": "Perbesar",
+  "zoomOut": "Perkecil",
+  "zoomHint": "Perbesar untuk melihat lebih banyak",
+  "canvas": "Peta {map}",
+  "floors": "Lantai",
+  "floorsOf": "Lantai {name}",
+  "surface": "Permukaan",
+  "floorBelow": "B{n}",
+  "floorAbove": "L{n}",
+  "selected": "Titik terpilih",
+  "state": {
+    "unlocked": "Terbuka",
+    "locked": "Belum Terbuka",
+    "unknown": "Tidak diketahui"
+  },
+  "stateTitle": {
+    "unlocked": "Terbuka di tangkapan terbarumu",
+    "locked": "Belum terbuka di tangkapan terbarumu",
+    "unknown": "Tidak ada tangkapanmu yang menyebut apakah ini terbuka"
+  },
+  "copyLink": "Salin tautan",
+  "linkCopied": "Tautan disalin",
+  "openHoyolab": "Buka di HoYoLAB",
+  "progressOf": "Progres",
+  "progressTitle": "Progres siapa yang ditampilkan peta: ganti dengan pengalih akun",
+  "savedHere": "Disimpan di peramban ini",
+  "savedHereTitle": "Pilihan petamu hanya disimpan di peramban ini. Masuk untuk menyimpannya di akun dan mengisi peta dari Capture.",
+  "loadFailed": "Peta tidak dapat dimuat",
+  "notSaved": "Tampilan peta tidak tersimpan"
+}

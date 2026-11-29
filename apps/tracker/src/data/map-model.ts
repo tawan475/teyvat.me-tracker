@@ -440,15 +440,18 @@ export function hoyolabCenter(
 }
 
 /**
- * "Open on HoYoLAB" for a spot. The URL format is UNVERIFIED (T3 checks it
- * in a browser); this is the one place that builds it.
+ * "Open on HoYoLAB" for a spot; the one place that builds it. Their map is
+ * Leaflet, and `center` is its lat,lng: hy first, then hx (checked in a
+ * browser on 2026-11-30: with hx,hy the view landed ~120 units off; with
+ * hy,hx the Statue of The Seven at Starfell Lake, point 300007, sat in the
+ * middle of the screen).
  */
 export function hoyolabLink(map: MapInfo, x: number, z: number): string | null {
   const c = hoyolabCenter(map, x, z)
   if (!c || !map.hoyolab) return null
   return (
     'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=en-us' +
-    `#/map/${map.hoyolab.mapId}?center=${c.hx.toFixed(1)},${c.hy.toFixed(1)}&zoom=0`
+    `#/map/${map.hoyolab.mapId}?center=${c.hy.toFixed(1)},${c.hx.toFixed(1)}&zoom=0`
   )
 }
 

@@ -99,7 +99,8 @@
     "randomizer": "Team randomizer",
     "bossRandomizer": "Boss randomizer",
     "challengeCards": "Challenge cards",
-    "wheel": "Wheel"
+    "wheel": "Wheel",
+    "map": "Map"
   },
   "notFound": {
     "title": "Page not found",
@@ -213,7 +214,8 @@
     "randomizer": "Free Genshin Impact team randomizer: roll two random teams from every released character, with filters, rules, locks and bans. No account needed.",
     "bossRandomizer": "Free Genshin Impact boss randomizer: let chance pick the next boss to fight, with filters and bans. No account needed.",
     "challengeCards": "Free Genshin Impact challenge cards: draw rules that make a run harder, for solo or co-op play. No account needed.",
-    "wheel": "A free wheel to spin: enter your own list, spin it and share it as a link. No account needed."
+    "wheel": "A free wheel to spin: enter your own list, spin it and share it as a link. No account needed.",
+    "map": "A free interactive map of Genshin Impact: every Teleport Waypoint, Statue of The Seven and Domain, with the ones your account has unlocked. No account needed."
   },
   "support": "Support Teyvat.me on Ko-fi",
   "timeTravel": {

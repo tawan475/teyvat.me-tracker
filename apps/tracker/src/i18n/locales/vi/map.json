@@ -1,0 +1,46 @@
+{
+  "pickMap": "Bản Đồ",
+  "menu": "Bản đồ hiển thị gì",
+  "search": "Tìm Kiếm",
+  "searchPlaceholder": "Tìm địa điểm",
+  "results": "Kết quả tìm kiếm",
+  "noResults": "Không tìm thấy",
+  "moreResults": "Còn {n}: nhập thêm tên",
+  "groups": {
+    "teleports": "Dịch Chuyển"
+  },
+  "totalTitle": "{n} trên bản đồ này",
+  "unlockedTitle": "Đã mở {have}/{total}",
+  "hideFound": "Ẩn đã mở",
+  "hideFoundTitle": "Ẩn các điểm bạn đã mở",
+  "hideFoundNone": "Cần tiến độ của bạn: đăng nhập và tải lên một bản ghi",
+  "zoomIn": "Phóng To",
+  "zoomOut": "Thu Nhỏ",
+  "zoomHint": "Phóng to để xem thêm",
+  "canvas": "Bản đồ {map}",
+  "floors": "Tầng",
+  "floorsOf": "Tầng của {name}",
+  "surface": "Mặt đất",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}F",
+  "selected": "Điểm đã chọn",
+  "state": {
+    "unlocked": "Đã Mở",
+    "locked": "Chưa Mở",
+    "unknown": "Không rõ"
+  },
+  "stateTitle": {
+    "unlocked": "Đã mở trong bản ghi mới nhất của bạn",
+    "locked": "Chưa mở trong bản ghi mới nhất của bạn",
+    "unknown": "Không bản ghi nào của bạn cho biết đã mở hay chưa"
+  },
+  "copyLink": "Sao chép liên kết",
+  "linkCopied": "Đã sao chép liên kết",
+  "openHoyolab": "Mở trên HoYoLAB",
+  "progressOf": "Tiến độ của",
+  "progressTitle": "Bản đồ hiển thị tiến độ của ai: đổi bằng nút chuyển tài khoản",
+  "savedHere": "Lưu trong trình duyệt này",
+  "savedHereTitle": "Lựa chọn bản đồ chỉ lưu trong trình duyệt này. Đăng nhập để lưu vào tài khoản và điền bản đồ từ Capture.",
+  "loadFailed": "Không tải được bản đồ",
+  "notSaved": "Chưa lưu được chế độ xem bản đồ"
+}

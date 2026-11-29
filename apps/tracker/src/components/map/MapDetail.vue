@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { CircleHelp, Link2, Lock, LockOpen, SquareArrowOutUpRight, X } from 'lucide-vue-next'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
+import { mapMarkUrl } from '@/data/map-host'
+import { MAP_MARKS, type PointState } from '@/data/map-model'
+import type { PointKind } from '@/data/map-types'
+
+/**
+ * C's detail sidebar (design E): the point's mark large, its name, where it
+ * is, whether the account unlocked it (a word and an icon, never colour
+ * alone), Copy link and Open on HoYoLAB. A side panel on desktop, a bottom
+ * sheet over the map on phones (`sheet`). No tips yet (phase 4).
+ */
+const props = defineProps<{
+  kind: PointKind
+  name: string
+  place: string
+  state: PointState
+  /** HoYoLAB's map at this spot, null when the map has no twin there. */
+  hoyolab: string | null
+  sheet?: boolean
+}>()
+defineEmits<{ close: []; copy: [event: MouseEvent] }>()
+
+const mark = computed(() => mapMarkUrl(MAP_MARKS[props.kind].sprite))
+const stateIcon = computed(
+  () => ({ unlocked: LockOpen, locked: Lock, unknown: CircleHelp })[props.state],
+)
+</script>
+
+<template>
+  <section
+    :aria-label="$t('map.selected')"
+    class="flex min-w-0 flex-col gap-3.5"
+    :class="sheet ? 'p-4 pt-2.5' : 'p-5'"
+  >
+    <span
+      v-if="sheet"
+      aria-hidden="true"
+      class="h-1 w-9 self-center rounded-full bg-border-strong"
+    />
+    <div class="flex min-w-0 items-start gap-3.5">
+      <div
+        class="grid shrink-0 place-items-center rounded-xl bg-surface-overlay"
+        :class="sheet ? 'size-13' : 'size-16'"
+      >
+        <img
+          :src="mark"
+          alt=""
+          class="object-contain"
+          :class="sheet ? 'size-10' : 'size-12'"
+          data-skeleton="off"
+        />
+      </div>
+      <div class="min-w-0 flex-1">
+        <h2 class="text-lg font-semibold break-words sm:text-xl">{{ name }}</h2>
+        <p v-if="place" class="text-sm break-words text-text-secondary">{{ place }}</p>
+      </div>
+      <UiIconButton :label="$t('common.close')" class="-mt-1 -mr-1.5" @click="$emit('close')">
+        <X class="size-5" aria-hidden="true" />
+      </UiIconButton>
+    </div>
+    <div class="flex flex-wrap gap-1.5">
+      <UiBadge
+        :tone="state === 'unlocked' ? 'success' : 'neutral'"
+        :title="$t(`map.stateTitle.${state}`)"
+      >
+        <span class="inline-flex items-center gap-1">
+          <component :is="stateIcon" class="size-3.5" aria-hidden="true" />
+          {{ $t(`map.state.${state}`) }}
+        </span>
+      </UiBadge>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <UiButton size="sm" variant="secondary" @click="$emit('copy', $event)">
+        <Link2 class="size-4" aria-hidden="true" />
+        {{ $t('map.copyLink') }}
+      </UiButton>
+      <UiButton v-if="hoyolab" size="sm" variant="ghost" :href="hoyolab">
+        <SquareArrowOutUpRight class="size-4" aria-hidden="true" />
+        {{ $t('map.openHoyolab') }}
+      </UiButton>
+    </div>
+  </section>
+</template>

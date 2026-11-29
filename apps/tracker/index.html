@@ -91,10 +91,10 @@
         var page = root.getAttribute('data-prerendered')
         var here = location.pathname.replace(/\/+$/, '') || '/'
         // Signed in (this device keeps its user: stores/boot-cache.ts), the Fun
-        // pages show inside the app's frame, not the page prerendered here.
+        // pages and the map show inside the app's frame, not the page prerendered here.
         var kept = null
         try {
-          kept = /^\/fun(\/|$)/.test(here) ? localStorage.getItem('gdt:boot-cache') : null
+          kept = /^\/(fun|map)(\/|$)/.test(here) ? localStorage.getItem('gdt:boot-cache') : null
         } catch (_) {}
         if (page !== null && (root.lang !== 'en' || here !== page || kept)) {
           root.setAttribute('data-prerender-hide', '')

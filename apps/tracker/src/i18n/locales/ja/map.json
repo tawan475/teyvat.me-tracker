@@ -1,0 +1,46 @@
+{
+  "pickMap": "マップ",
+  "menu": "マップの表示内容",
+  "search": "検索",
+  "searchPlaceholder": "場所を検索",
+  "results": "検索結果",
+  "noResults": "見つかりません",
+  "moreResults": "ほか {n} 件：名前をもっと入力してください",
+  "groups": {
+    "teleports": "ワープ"
+  },
+  "totalTitle": "このマップに {n} 個",
+  "unlockedTitle": "開放済み {have}/{total}",
+  "hideFound": "開放済みを非表示",
+  "hideFoundTitle": "開放済みのポイントを非表示にします",
+  "hideFoundNone": "進捗が必要です：ログインしてキャプチャをアップロードしてください",
+  "zoomIn": "拡大",
+  "zoomOut": "縮小",
+  "zoomHint": "拡大するともっと表示されます",
+  "canvas": "{map}のマップ",
+  "floors": "階層",
+  "floorsOf": "{name}の階層",
+  "surface": "地上",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}F",
+  "selected": "選択中のポイント",
+  "state": {
+    "unlocked": "開放済み",
+    "locked": "未開放",
+    "unknown": "不明"
+  },
+  "stateTitle": {
+    "unlocked": "最新のキャプチャで開放済み",
+    "locked": "最新のキャプチャでは未開放",
+    "unknown": "開放済みかどうかを示すキャプチャがありません"
+  },
+  "copyLink": "リンクをコピー",
+  "linkCopied": "リンクをコピーしました",
+  "openHoyolab": "HoYoLABで開く",
+  "progressOf": "進捗：",
+  "progressTitle": "マップに表示する進捗の持ち主：アカウント切り替えで変更できます",
+  "savedHere": "このブラウザに保存",
+  "savedHereTitle": "マップの選択はこのブラウザにのみ保存されます。ログインするとアカウントに保存され、Captureのデータでマップが埋まります。",
+  "loadFailed": "マップを読み込めませんでした",
+  "notSaved": "マップの表示を保存できませんでした"
+}

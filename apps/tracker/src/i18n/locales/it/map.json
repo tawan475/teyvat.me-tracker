@@ -1,0 +1,46 @@
+{
+  "pickMap": "Mappa",
+  "menu": "Cosa mostra la mappa",
+  "search": "Cerca",
+  "searchPlaceholder": "Cerca luoghi",
+  "results": "Risultati",
+  "noResults": "Nessun risultato",
+  "moreResults": "Altri {n}: scrivi più del nome",
+  "groups": {
+    "teleports": "Teletrasporto"
+  },
+  "totalTitle": "{n} su questa mappa",
+  "unlockedTitle": "{have} su {total} sbloccati",
+  "hideFound": "Nascondi sbloccati",
+  "hideFoundTitle": "Nasconde i punti che hai sbloccato",
+  "hideFoundNone": "Serve il tuo progresso: accedi e carica una cattura",
+  "zoomIn": "Ingrandisci",
+  "zoomOut": "Riduci",
+  "zoomHint": "Ingrandisci per vedere di più",
+  "canvas": "Mappa: {map}",
+  "floors": "Piani",
+  "floorsOf": "Piani: {name}",
+  "surface": "Superficie",
+  "floorBelow": "S{n}",
+  "floorAbove": "P{n}",
+  "selected": "Punto scelto",
+  "state": {
+    "unlocked": "Sbloccato",
+    "locked": "Bloccato",
+    "unknown": "Sconosciuto"
+  },
+  "stateTitle": {
+    "unlocked": "Sbloccato nella tua cattura più recente",
+    "locked": "Non sbloccato nella tua cattura più recente",
+    "unknown": "Nessuna tua cattura dice se è sbloccato"
+  },
+  "copyLink": "Copia link",
+  "linkCopied": "Link copiato",
+  "openHoyolab": "Apri su HoYoLAB",
+  "progressOf": "Progresso di",
+  "progressTitle": "Di chi è il progresso mostrato: cambialo con il selettore di account",
+  "savedHere": "Salvato in questo browser",
+  "savedHereTitle": "Le scelte sulla mappa restano solo in questo browser. Accedi per tenerle sull’account e riempire la mappa da Capture.",
+  "loadFailed": "Impossibile caricare la mappa",
+  "notSaved": "La vista della mappa non è stata salvata"
+}

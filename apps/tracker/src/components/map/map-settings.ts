@@ -1,0 +1,44 @@
+import { computed, ref, type ComputedRef } from 'vue'
+import { normalizeMapViewSettings, type MapViewSettings } from '@/data/map-model'
+import { readJson, writeJson } from '@/lib/storage'
+import { t } from '@/i18n'
+import { useFeedback } from '@/stores/feedback'
+import { useSession } from '@/stores/session'
+
+/** Where a signed-out visitor's map view lives (this browser only): `gdt:map:view`. */
+const LOCAL_KEY = 'map:view'
+
+/**
+ * The map's saved view (D11): the map shown, the kinds of points on and
+ * Hide found. Signed in, the user's settings (`mapView`, every device);
+ * signed out (guest mode too), this browser. Read through the normaliser,
+ * so a value saved by another build never breaks the page.
+ */
+export function useMapSettings(): {
+  settings: ComputedRef<MapViewSettings>
+  save: (next: MapViewSettings) => void
+} {
+  const session = useSession()
+  const feedback = useFeedback()
+  const signedIn = computed(() => session.status === 'signed-in')
+  const local = ref<unknown>(readJson<unknown>(LOCAL_KEY, null))
+
+  const settings = computed(() =>
+    normalizeMapViewSettings(signedIn.value ? session.settings.mapView : local.value),
+  )
+
+  function save(next: MapViewSettings) {
+    const value = { map: next.map, kinds: [...next.kinds], hideFound: next.hideFound }
+    if (!signedIn.value) {
+      local.value = value
+      writeJson(LOCAL_KEY, value)
+      return
+    }
+    // The session shows it at once and rolls back a refused save.
+    session.updateSettings({ mapView: value }).catch((error: unknown) => {
+      feedback.error(t('map.notSaved'), error)
+    })
+  }
+
+  return { settings, save }
+}

@@ -31,6 +31,7 @@ import endgame from './endgame.json'
 import demo from './demo.json'
 import guest from './guest.json'
 import fun from './fun.json'
+import map from './map.json'
 
 const messages: Record<string, unknown> = {
   common,
@@ -65,6 +66,7 @@ const messages: Record<string, unknown> = {
   demo,
   guest,
   fun,
+  map,
 }
 
 export default messages

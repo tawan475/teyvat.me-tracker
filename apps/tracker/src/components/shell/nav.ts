@@ -67,9 +67,11 @@ export const NAV_PARENT: Readonly<Record<string, string>> = {
   'fun-public-boss-randomizer': 'account-fun',
   'fun-public-challenge-cards': 'account-fun',
   'fun-public-wheel': 'account-fun',
+  // The map is `/map` for everyone (views/MapPublicView.vue); no section of its own, so none lit.
+  'map-public': 'map-public',
 }
 
-/** Whether the route is one of the `/fun` pages, which name no account. */
+/** Whether the route is one of the open pages (`/fun`, `/map`), which name no account. */
 export const isFunRoute = (name: unknown): boolean => String(name ?? '') in NAV_PARENT
 
 export interface StaffSection extends AccountSection {

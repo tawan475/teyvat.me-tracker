@@ -27,7 +27,7 @@
     "api:docs": "tsx scripts/api-docs.ts"
   },
   "dependencies": {
-    "@gdt/game-data": "github:tawan475/genshin-game-data#v7.2.9",
+    "@gdt/game-data": "git+file:///E:/gdt-playground/wt/map-p1/game-data#map-p1-preview",
     "@gdt/shared": "workspace:*",
     "@noble/hashes": "^2.4.0",
     "@tailwindcss/vite": "^4.3.1",

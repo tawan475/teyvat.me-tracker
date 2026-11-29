@@ -8,9 +8,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-import { GI_CDN_HOST, IMAGE_HOST } from '@gdt/game-data/image-url'
-// TODO(T4): MAP_HOST comes from '@gdt/game-data/image-url' once game data exports it.
-import { MAP_HOST } from './src/data/map-host.ts'
+import { GI_CDN_HOST, IMAGE_HOST, MAP_HOST } from '@gdt/game-data/image-url'
 import { prerender, sitemap } from './build/prerender.ts'
 import { scriptBundle } from './build/script-bundle.ts'
 import { noDevVars } from './build/no-dev-vars.ts'

@@ -20,7 +20,7 @@
  *   response (which would also count megabytes against the storage quota).
  *   Bump IMAGES' version to drop them.
  * - Map tiles and floor pictures (URLs under the map host, gi-cdn's /map/,
- *   src/data/map-host.ts) are kept cache-first in their own bounded cache, so
+ *   game data's MAP_HOST) are kept cache-first in their own bounded cache, so
  *   panning the map never pushes the icons out of IMAGES. They are matched
  *   before the image hosts (gi-cdn is one of those too). Their URLs carry a
  *   revision, so a kept tile never goes stale. Bump MAP's version to drop them.

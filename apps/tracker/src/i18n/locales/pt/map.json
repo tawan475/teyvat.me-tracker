@@ -1,0 +1,46 @@
+{
+  "pickMap": "Mapa",
+  "menu": "O que o mapa mostra",
+  "search": "Buscar",
+  "searchPlaceholder": "Buscar lugares",
+  "results": "Resultados",
+  "noResults": "Nada encontrado",
+  "moreResults": "Mais {n}: digite mais do nome",
+  "groups": {
+    "teleports": "Teleporte"
+  },
+  "totalTitle": "{n} neste mapa",
+  "unlockedTitle": "{have} de {total} desbloqueados",
+  "hideFound": "Esconder desbloqueados",
+  "hideFoundTitle": "Esconde os pontos já desbloqueados",
+  "hideFoundNone": "Requer seu progresso: entre e envie uma captura",
+  "zoomIn": "Ampliar",
+  "zoomOut": "Diminuir",
+  "zoomHint": "Amplie para ver mais",
+  "canvas": "Mapa de {map}",
+  "floors": "Andares",
+  "floorsOf": "Andares de {name}",
+  "surface": "Superfície",
+  "floorBelow": "S{n}",
+  "floorAbove": "{n}º",
+  "selected": "Ponto escolhido",
+  "state": {
+    "unlocked": "Desbloqueado",
+    "locked": "Bloqueado",
+    "unknown": "Desconhecido"
+  },
+  "stateTitle": {
+    "unlocked": "Desbloqueado na captura mais recente",
+    "locked": "Não desbloqueado na captura mais recente",
+    "unknown": "Nenhuma captura diz se está desbloqueado"
+  },
+  "copyLink": "Copiar link",
+  "linkCopied": "Link copiado",
+  "openHoyolab": "Abrir no HoYoLAB",
+  "progressOf": "Progresso de",
+  "progressTitle": "De quem é o progresso no mapa: troque no seletor de contas",
+  "savedHere": "Salvo neste navegador",
+  "savedHereTitle": "As escolhas no mapa ficam só neste navegador. Entre para guardá-las na conta e preencher o mapa com o Capture.",
+  "loadFailed": "Não foi possível carregar o mapa",
+  "notSaved": "A visualização do mapa não foi salva"
+}

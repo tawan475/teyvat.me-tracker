@@ -1,0 +1,46 @@
+{
+  "pickMap": "地圖",
+  "menu": "地圖顯示內容",
+  "search": "搜尋",
+  "searchPlaceholder": "搜尋地點",
+  "results": "搜尋結果",
+  "noResults": "找不到",
+  "moreResults": "還有 {n} 個：請輸入更完整的名稱",
+  "groups": {
+    "teleports": "傳送"
+  },
+  "totalTitle": "本地圖共 {n} 個",
+  "unlockedTitle": "已解鎖 {have}/{total}",
+  "hideFound": "隱藏已解鎖",
+  "hideFoundTitle": "隱藏你已解鎖的點位",
+  "hideFoundNone": "需要你的進度：請登入並上傳一次記錄",
+  "zoomIn": "放大",
+  "zoomOut": "縮小",
+  "zoomHint": "放大以查看更多",
+  "canvas": "{map}地圖",
+  "floors": "樓層",
+  "floorsOf": "{name}的樓層",
+  "surface": "地表",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}F",
+  "selected": "選取的點位",
+  "state": {
+    "unlocked": "已解鎖",
+    "locked": "未解鎖",
+    "unknown": "未知"
+  },
+  "stateTitle": {
+    "unlocked": "你最新的記錄中已解鎖",
+    "locked": "你最新的記錄中未解鎖",
+    "unknown": "你的記錄中沒有它是否解鎖的資訊"
+  },
+  "copyLink": "複製連結",
+  "linkCopied": "連結已複製",
+  "openHoyolab": "在 HoYoLAB 開啟",
+  "progressOf": "進度：",
+  "progressTitle": "地圖顯示誰的進度：用帳號切換器更改",
+  "savedHere": "儲存在此瀏覽器",
+  "savedHereTitle": "你的地圖選擇只儲存在此瀏覽器。登入後可存到帳號，並用 Capture 的記錄填入地圖。",
+  "loadFailed": "地圖無法載入",
+  "notSaved": "地圖檢視未能儲存"
+}

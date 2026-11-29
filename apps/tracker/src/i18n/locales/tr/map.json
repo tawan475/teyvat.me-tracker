@@ -1,0 +1,46 @@
+{
+  "pickMap": "Harita",
+  "menu": "Haritada gösterilenler",
+  "search": "Ara",
+  "searchPlaceholder": "Yer ara",
+  "results": "Arama sonuçları",
+  "noResults": "Bulunamadı",
+  "moreResults": "{n} tane daha: adın devamını yazın",
+  "groups": {
+    "teleports": "Işınlanma"
+  },
+  "totalTitle": "Bu haritada {n}",
+  "unlockedTitle": "{have}/{total} açıldı",
+  "hideFound": "Açılanları gizle",
+  "hideFoundTitle": "Açtığınız noktaları gizler",
+  "hideFoundNone": "İlerlemeniz gerekir: giriş yapıp bir kayıt yükleyin",
+  "zoomIn": "Yakınlaştır",
+  "zoomOut": "Uzaklaştır",
+  "zoomHint": "Daha fazlası için yakınlaştırın",
+  "canvas": "Harita: {map}",
+  "floors": "Katlar",
+  "floorsOf": "Katlar: {name}",
+  "surface": "Yüzey",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}. Kat",
+  "selected": "Seçilen nokta",
+  "state": {
+    "unlocked": "Açıldı",
+    "locked": "Kilitli",
+    "unknown": "Bilinmiyor"
+  },
+  "stateTitle": {
+    "unlocked": "En yeni kaydınızda açık",
+    "locked": "En yeni kaydınızda açık değil",
+    "unknown": "Hiçbir kaydınız açık olup olmadığını söylemiyor"
+  },
+  "copyLink": "Bağlantıyı kopyala",
+  "linkCopied": "Bağlantı kopyalandı",
+  "openHoyolab": "HoYoLAB’da aç",
+  "progressOf": "İlerleme:",
+  "progressTitle": "Haritanın gösterdiği ilerleme kimin: hesap değiştiriciden değiştirin",
+  "savedHere": "Bu tarayıcıda kayıtlı",
+  "savedHereTitle": "Harita seçimleriniz yalnızca bu tarayıcıda kalır. Hesabınızda tutmak ve haritayı Capture ile doldurmak için giriş yapın.",
+  "loadFailed": "Harita yüklenemedi",
+  "notSaved": "Harita görünümü kaydedilmedi"
+}

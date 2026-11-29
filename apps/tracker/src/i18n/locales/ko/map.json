@@ -1,0 +1,46 @@
+{
+  "pickMap": "맵",
+  "menu": "맵 표시 항목",
+  "search": "검색",
+  "searchPlaceholder": "장소 검색",
+  "results": "검색 결과",
+  "noResults": "찾을 수 없음",
+  "moreResults": "{n}개 더: 이름을 더 입력하세요",
+  "groups": {
+    "teleports": "워프"
+  },
+  "totalTitle": "이 맵에 {n}개",
+  "unlockedTitle": "해금 {have}/{total}",
+  "hideFound": "해금 완료 숨기기",
+  "hideFoundTitle": "해금한 지점을 숨깁니다",
+  "hideFoundNone": "진행도가 필요합니다: 로그인하고 캡처를 업로드하세요",
+  "zoomIn": "확대",
+  "zoomOut": "축소",
+  "zoomHint": "확대하면 더 보입니다",
+  "canvas": "{map} 맵",
+  "floors": "층",
+  "floorsOf": "{name}의 층",
+  "surface": "지상",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}F",
+  "selected": "선택한 지점",
+  "state": {
+    "unlocked": "해금 완료",
+    "locked": "미해금",
+    "unknown": "알 수 없음"
+  },
+  "stateTitle": {
+    "unlocked": "최신 캡처에서 해금 완료",
+    "locked": "최신 캡처에서 미해금",
+    "unknown": "해금 여부를 알려 주는 캡처가 없습니다"
+  },
+  "copyLink": "링크 복사",
+  "linkCopied": "링크를 복사했습니다",
+  "openHoyolab": "HoYoLAB에서 열기",
+  "progressOf": "진행도:",
+  "progressTitle": "맵에 표시되는 진행도의 계정: 계정 전환에서 바꿀 수 있습니다",
+  "savedHere": "이 브라우저에 저장",
+  "savedHereTitle": "맵 선택은 이 브라우저에만 저장됩니다. 로그인하면 계정에 저장되고 Capture 데이터로 맵이 채워집니다.",
+  "loadFailed": "맵을 불러올 수 없습니다",
+  "notSaved": "맵 보기를 저장하지 못했습니다"
+}

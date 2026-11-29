@@ -99,7 +99,8 @@
     "randomizer": "Equipes aleatórias",
     "bossRandomizer": "Chefe aleatório",
     "challengeCards": "Cartas de desafio",
-    "wheel": "Roleta"
+    "wheel": "Roleta",
+    "map": "Mapa"
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -213,7 +214,8 @@
     "randomizer": "Sorteio de equipes grátis para Genshin Impact: duas equipes aleatórias com todos os personagens lançados, com filtros, regras, travas e exclusões. Sem conta.",
     "bossRandomizer": "Chefe aleatório grátis para Genshin Impact: deixe o acaso escolher o próximo chefe, com filtros e exclusões. Sem conta.",
     "challengeCards": "Cartas de desafio grátis para Genshin Impact: tire regras que dificultam a partida, no solo ou no cooperativo. Sem conta.",
-    "wheel": "Uma roleta grátis: escreva a sua própria lista, gire e compartilhe por um link. Sem conta."
+    "wheel": "Uma roleta grátis: escreva a sua própria lista, gire e compartilhe por um link. Sem conta.",
+    "map": "Um mapa interativo gratuito de Genshin Impact: cada Ponto de Teleporte, Estátua dos Sete e Domínio, com os que a sua conta já desbloqueou. Sem conta."
   },
   "support": "Apoie o Teyvat.me no Ko-fi",
   "timeTravel": {

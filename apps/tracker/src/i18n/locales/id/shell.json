@@ -99,7 +99,8 @@
     "randomizer": "Pengacak party",
     "bossRandomizer": "Pengacak boss",
     "challengeCards": "Kartu tantangan",
-    "wheel": "Roda"
+    "wheel": "Roda",
+    "map": "Peta"
   },
   "notFound": {
     "title": "Halaman tidak ditemukan",
@@ -213,7 +214,8 @@
     "randomizer": "Pengacak party Genshin Impact gratis: dua party acak dari semua karakter yang sudah rilis, dengan filter, aturan, kunci, dan pengecualian. Tanpa akun.",
     "bossRandomizer": "Pengacak boss Genshin Impact gratis: biarkan acak memilih boss berikutnya, dengan filter dan pengecualian. Tanpa akun.",
     "challengeCards": "Kartu tantangan Genshin Impact gratis: ambil aturan yang membuat permainan lebih sulit, untuk solo atau Co-op. Tanpa akun.",
-    "wheel": "Roda putar gratis: tulis daftarmu sendiri, putar, dan bagikan sebagai tautan. Tanpa akun."
+    "wheel": "Roda putar gratis: tulis daftarmu sendiri, putar, dan bagikan sebagai tautan. Tanpa akun.",
+    "map": "Peta interaktif Genshin Impact gratis: setiap Teleport Waypoint, Statue of The Seven, dan Domain, beserta yang sudah dibuka akunmu. Tanpa akun."
   },
   "support": "Dukung Teyvat.me di Ko-fi",
   "timeTravel": {

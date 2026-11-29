@@ -1,0 +1,46 @@
+{
+  "pickMap": "Map",
+  "menu": "What the map shows",
+  "search": "Search",
+  "searchPlaceholder": "Search places",
+  "results": "Search results",
+  "noResults": "Nothing found",
+  "moreResults": "{n} more: type more of the name",
+  "groups": {
+    "teleports": "Teleports"
+  },
+  "totalTitle": "{n} on this map",
+  "unlockedTitle": "{have} of {total} unlocked",
+  "hideFound": "Hide found",
+  "hideFoundTitle": "Hide the points you have unlocked",
+  "hideFoundNone": "Needs your progress: sign in and upload a capture",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "zoomHint": "Zoom in to see more",
+  "canvas": "Map of {map}",
+  "floors": "Floors",
+  "floorsOf": "Floors of {name}",
+  "surface": "Surface",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}F",
+  "selected": "Selected point",
+  "state": {
+    "unlocked": "Unlocked",
+    "locked": "Locked",
+    "unknown": "Unknown"
+  },
+  "stateTitle": {
+    "unlocked": "Your newest capture has it unlocked",
+    "locked": "Not unlocked in your newest capture",
+    "unknown": "No capture of yours says whether it is unlocked"
+  },
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied",
+  "openHoyolab": "Open on HoYoLAB",
+  "progressOf": "Progress of",
+  "progressTitle": "Whose progress the map shows: change it with the account switcher",
+  "savedHere": "Saved in this browser",
+  "savedHereTitle": "Your map choices stay in this browser only. Sign in to keep them on your account and fill the map from Capture.",
+  "loadFailed": "The map could not load",
+  "notSaved": "The map view was not saved"
+}

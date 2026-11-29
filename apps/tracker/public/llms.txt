@@ -38,6 +38,7 @@ Teyvat.me is an unofficial fan project, not affiliated with or endorsed by HoYov
 - [Boss randomizer](https://teyvat.me/fun/boss-randomizer): picks a random boss to fight (weekly bosses, world bosses, Local Legends), with filters and bans.
 - [Challenge cards](https://teyvat.me/fun/challenge-cards): draws random rules that make a run harder, for solo or co-op.
 - [Wheel](https://teyvat.me/fun/wheel): a wheel of names to spin; lists can be saved on the device and shared as a link.
+- [Map](https://teyvat.me/map): an interactive map of Genshin Impact (Teyvat and its other world maps) with every Teleport Waypoint, Statue of The Seven and Domain, search, underground floors and a link per point; signed in, it marks what your account has unlocked. No account needed.
 - [Privacy](https://teyvat.me/privacy): what the site keeps about you, for how long, who can see it, and how to export or delete it.
 - [Create an account](https://teyvat.me/register)
 - [Sign in](https://teyvat.me/login)

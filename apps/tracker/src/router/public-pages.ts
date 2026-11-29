@@ -49,6 +49,7 @@ export const INDEXED_PAGES: readonly IndexedPage[] = [
     priority: 0.6,
   },
   { path: '/fun/wheel', file: 'fun/wheel.html', changefreq: 'monthly', priority: 0.6 },
+  { path: '/map', file: 'map.html', changefreq: 'weekly', priority: 0.7 },
 ]
 
 /** The page's canonical address, or null for a page crawlers shouldn't index. */

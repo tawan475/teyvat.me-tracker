@@ -285,7 +285,7 @@ describe('HoYoLAB', () => {
   it("puts a Teyvat spot on HoYoLAB's map", () => {
     expect(hoyolabCenter(teyvat, 1993.7, -874.2)).toEqual({ hx: 126, hy: 334.1 })
     expect(hoyolabLink(teyvat, 1993.7, -874.2)).toBe(
-      'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=en-us#/map/2?center=126.0,334.1&zoom=0',
+      'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=en-us#/map/2?center=334.1,126.0&zoom=0',
     )
   })
 

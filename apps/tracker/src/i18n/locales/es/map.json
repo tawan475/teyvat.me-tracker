@@ -1,0 +1,46 @@
+{
+  "pickMap": "Mapa",
+  "menu": "Qué muestra el mapa",
+  "search": "Buscar",
+  "searchPlaceholder": "Buscar lugares",
+  "results": "Resultados",
+  "noResults": "Sin resultados",
+  "moreResults": "{n} más: escribe más del nombre",
+  "groups": {
+    "teleports": "Teletransporte"
+  },
+  "totalTitle": "{n} en este mapa",
+  "unlockedTitle": "{have} de {total} desbloqueados",
+  "hideFound": "Ocultar desbloqueados",
+  "hideFoundTitle": "Oculta los puntos que ya desbloqueaste",
+  "hideFoundNone": "Necesita tu progreso: inicia sesión y sube una captura",
+  "zoomIn": "Aumentar",
+  "zoomOut": "Reducir",
+  "zoomHint": "Acerca el mapa para ver más",
+  "canvas": "Mapa de {map}",
+  "floors": "Plantas",
+  "floorsOf": "Plantas de {name}",
+  "surface": "Superficie",
+  "floorBelow": "S{n}",
+  "floorAbove": "P{n}",
+  "selected": "Punto seleccionado",
+  "state": {
+    "unlocked": "Desbloqueado",
+    "locked": "Bloqueado",
+    "unknown": "Desconocido"
+  },
+  "stateTitle": {
+    "unlocked": "Desbloqueado en tu captura más reciente",
+    "locked": "No desbloqueado en tu captura más reciente",
+    "unknown": "Ninguna captura tuya dice si está desbloqueado"
+  },
+  "copyLink": "Copiar enlace",
+  "linkCopied": "Enlace copiado",
+  "openHoyolab": "Abrir en HoYoLAB",
+  "progressOf": "Progreso de",
+  "progressTitle": "De quién es el progreso que muestra el mapa: cámbialo con el selector de cuentas",
+  "savedHere": "Guardado en este navegador",
+  "savedHereTitle": "Lo que eliges en el mapa se queda solo en este navegador. Inicia sesión para guardarlo en tu cuenta y rellenar el mapa con Capture.",
+  "loadFailed": "No se pudo cargar el mapa",
+  "notSaved": "No se guardó la vista del mapa"
+}

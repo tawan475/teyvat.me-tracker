@@ -1,0 +1,46 @@
+{
+  "pickMap": "地图",
+  "menu": "地图显示内容",
+  "search": "搜索",
+  "searchPlaceholder": "搜索地点",
+  "results": "搜索结果",
+  "noResults": "未找到",
+  "moreResults": "还有 {n} 个：请输入更完整的名称",
+  "groups": {
+    "teleports": "传送"
+  },
+  "totalTitle": "本地图共 {n} 个",
+  "unlockedTitle": "已解锁 {have}/{total}",
+  "hideFound": "隐藏已解锁",
+  "hideFoundTitle": "隐藏你已解锁的点位",
+  "hideFoundNone": "需要你的进度：请登录并上传一次记录",
+  "zoomIn": "放大",
+  "zoomOut": "缩小",
+  "zoomHint": "放大以查看更多",
+  "canvas": "{map}地图",
+  "floors": "楼层",
+  "floorsOf": "{name}的楼层",
+  "surface": "地表",
+  "floorBelow": "B{n}",
+  "floorAbove": "{n}F",
+  "selected": "选中的点位",
+  "state": {
+    "unlocked": "已解锁",
+    "locked": "未解锁",
+    "unknown": "未知"
+  },
+  "stateTitle": {
+    "unlocked": "你最新的记录中已解锁",
+    "locked": "你最新的记录中未解锁",
+    "unknown": "你的记录中没有它是否解锁的信息"
+  },
+  "copyLink": "复制链接",
+  "linkCopied": "链接已复制",
+  "openHoyolab": "在 HoYoLAB 中打开",
+  "progressOf": "进度：",
+  "progressTitle": "地图显示谁的进度：用账号切换器更改",
+  "savedHere": "保存在此浏览器",
+  "savedHereTitle": "你的地图选择只保存在此浏览器中。登录后可保存到账号，并用 Capture 的记录填充地图。",
+  "loadFailed": "地图无法加载",
+  "notSaved": "地图视图未能保存"
+}

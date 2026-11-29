@@ -1,0 +1,46 @@
+{
+  "pickMap": "Karte",
+  "menu": "Was die Karte zeigt",
+  "search": "Suchen",
+  "searchPlaceholder": "Orte suchen",
+  "results": "Suchergebnisse",
+  "noResults": "Nichts gefunden",
+  "moreResults": "{n} weitere: mehr vom Namen eingeben",
+  "groups": {
+    "teleports": "Teleportieren"
+  },
+  "totalTitle": "{n} auf dieser Karte",
+  "unlockedTitle": "{have} von {total} freigeschaltet",
+  "hideFound": "Freigeschaltete ausblenden",
+  "hideFoundTitle": "Blendet die Punkte aus, die du freigeschaltet hast",
+  "hideFoundNone": "Braucht deinen Fortschritt: melde dich an und lade eine Aufnahme hoch",
+  "zoomIn": "Vergrößern",
+  "zoomOut": "Verkleinern",
+  "zoomHint": "Vergrößere, um mehr zu sehen",
+  "canvas": "Karte: {map}",
+  "floors": "Ebenen",
+  "floorsOf": "Ebenen: {name}",
+  "surface": "Oberfläche",
+  "floorBelow": "U{n}",
+  "floorAbove": "{n}. OG",
+  "selected": "Gewählter Punkt",
+  "state": {
+    "unlocked": "Freigeschaltet",
+    "locked": "Gesperrt",
+    "unknown": "Unbekannt"
+  },
+  "stateTitle": {
+    "unlocked": "In deiner neuesten Aufnahme freigeschaltet",
+    "locked": "In deiner neuesten Aufnahme nicht freigeschaltet",
+    "unknown": "Keine deiner Aufnahmen sagt, ob er freigeschaltet ist"
+  },
+  "copyLink": "Link kopieren",
+  "linkCopied": "Link kopiert",
+  "openHoyolab": "Auf HoYoLAB öffnen",
+  "progressOf": "Fortschritt von",
+  "progressTitle": "Wessen Fortschritt die Karte zeigt: wechsle ihn mit dem Kontowechsler",
+  "savedHere": "In diesem Browser gespeichert",
+  "savedHereTitle": "Deine Auswahl auf der Karte bleibt nur in diesem Browser. Melde dich an, um sie im Konto zu behalten und die Karte aus Capture zu füllen.",
+  "loadFailed": "Die Karte konnte nicht laden",
+  "notSaved": "Die Kartenansicht wurde nicht gespeichert"
+}

@@ -99,7 +99,8 @@
     "randomizer": "Truppen-Zufallsgenerator",
     "bossRandomizer": "Boss-Zufallsgenerator",
     "challengeCards": "Herausforderungskarten",
-    "wheel": "Glücksrad"
+    "wheel": "Glücksrad",
+    "map": "Karte"
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -213,7 +214,8 @@
     "randomizer": "Kostenloser Truppen-Zufallsgenerator für Genshin Impact: zwei zufällige Truppen aus allen veröffentlichten Figuren, mit Filtern, Regeln, Sperren und Ausschlüssen. Ganz ohne Konto.",
     "bossRandomizer": "Kostenloser Boss-Zufallsgenerator für Genshin Impact: Der Zufall wählt den nächsten Boss, mit Filtern und Ausschlüssen. Ganz ohne Konto.",
     "challengeCards": "Kostenlose Herausforderungskarten für Genshin Impact: Zieh Regeln, die einen Durchlauf schwerer machen, für Solo oder Koop. Ganz ohne Konto.",
-    "wheel": "Ein kostenloses Glücksrad: Gib deine eigene Liste ein, dreh es und teile es als Link. Ganz ohne Konto."
+    "wheel": "Ein kostenloses Glücksrad: Gib deine eigene Liste ein, dreh es und teile es als Link. Ganz ohne Konto.",
+    "map": "Eine kostenlose interaktive Karte von Genshin Impact: jeder Teleportationspunkt, jede Statue der Sieben und jede Sphäre, mit denen, die dein Konto freigeschaltet hat. Ohne Konto."
   },
   "support": "Teyvat.me auf Ko-fi unterstützen",
   "timeTravel": {

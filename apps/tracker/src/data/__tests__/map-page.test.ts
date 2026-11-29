@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest'
+import type { PointState } from '../map-model'
+import {
+  areaPlaces,
+  entranceLines,
+  floorChoices,
+  floorTag,
+  hiddenByZoom,
+  KIND_GROUP,
+  MAX_ENTRANCE_LINES,
+  menuGroups,
+  parsePointId,
+  placeParts,
+  pointLink,
+  shownPoints,
+} from '../map-page'
+import type { LayerFloor, LayerGroup, MapInfo, MapPoint, MapText } from '../map-types'
+
+// Made-up data in the map section's shape.
+const teyvat: MapInfo = {
+  id: 'teyvat',
+  scene: 3,
+  rev: 'r1',
+  tile: 512,
+  maxZoom: 7,
+  ppu: 2,
+  xOrigin: 12288,
+  zOrigin: 16384,
+  width: 45056,
+  height: 38912,
+}
+const chasm: MapInfo = { ...teyvat, id: 'chasm', scene: 6 }
+
+const point = (over: Partial<MapPoint> & Pick<MapPoint, 'id'>): MapPoint => ({
+  scene: 3,
+  point: over.id % 100000,
+  kind: 'waypoint',
+  x: 0,
+  y: 0,
+  z: 0,
+  area: 0,
+  floor: 0,
+  flags: 0,
+  ...over,
+})
+
+const points: MapPoint[] = [
+  point({ id: 300001, kind: 'domain', x: 10, z: 10, area: 1 }),
+  point({ id: 300002, kind: 'statue', x: 20, z: 20, area: 1 }),
+  point({ id: 300003, x: 100, z: 100, area: 2 }),
+  point({ id: 300004, x: 150, z: 150, area: 2 }),
+  point({ id: 300005, x: 900, z: 900 }),
+  point({ id: 300006, x: 120, z: 130, floor: 801 }),
+  point({ id: 600001, scene: 6, x: 0, z: 0 }),
+]
+
+const text: MapText = {
+  maps: { teyvat: 'Teyvat' },
+  regions: {},
+  floors: { '801': 'Old Ruins: B1', '802': 'Old Ruins: B2', '811': 'Tower 2F' },
+  points: {},
+  labels: { waypoint: 'Teleport Waypoint', statue: 'Statue of The Seven', domain: 'Domain' },
+}
+
+describe('the menu', () => {
+  it('counts each kind on the map, with what is unlocked when progress is known', () => {
+    const states = new Map<number, PointState>([
+      [300001, 'unlocked'],
+      [300002, 'locked'],
+      [300003, 'unlocked'],
+      [300004, 'locked'],
+      [300005, 'locked'],
+      [300006, 'locked'],
+    ])
+    expect(menuGroups(teyvat, points, states)).toEqual([
+      {
+        id: 'teleports',
+        kinds: [
+          { kind: 'waypoint', total: 4, unlocked: 1 },
+          { kind: 'statue', total: 1, unlocked: 0 },
+          { kind: 'domain', total: 1, unlocked: 1 },
+        ],
+      },
+    ])
+  })
+
+  it('gives totals only without progress, and leaves out kinds and groups with no point', () => {
+    const unknown = new Map<number, PointState>(points.map((p) => [p.id, 'unknown']))
+    expect(menuGroups(chasm, points, unknown)).toEqual([
+      { id: 'teleports', kinds: [{ kind: 'waypoint', total: 1, unlocked: null }] },
+    ])
+    expect(menuGroups({ ...teyvat, scene: 99 }, points, unknown)).toEqual([])
+  })
+
+  it('puts every kind in a group', () => {
+    expect(Object.keys(KIND_GROUP).sort()).toEqual(['domain', 'statue', 'waypoint'])
+  })
+
+  it('hides found points but keeps the selected one', () => {
+    const states = new Map<number, PointState>([
+      [300001, 'unlocked'],
+      [300003, 'unlocked'],
+    ])
+    expect(shownPoints(points, states, false, null)).toBe(points)
+    const ids = shownPoints(points, states, true, 300003).map((p) => p.id)
+    expect(ids).not.toContain(300001)
+    expect(ids).toContain(300003)
+    expect(ids).toHaveLength(points.length - 1)
+  })
+
+  it('says when a kind that is on is hidden by the zoom', () => {
+    expect(hiddenByZoom(['waypoint', 'statue'], 5)).toBe(true)
+    expect(hiddenByZoom(['waypoint'], 3.5)).toBe(false)
+    expect(hiddenByZoom(['statue', 'domain'], 6)).toBe(false)
+    expect(hiddenByZoom([], 6)).toBe(false)
+  })
+})
+
+describe('floors', () => {
+  const group: LayerGroup = {
+    id: 8,
+    scene: 3,
+    defaultFloor: 801,
+    area: 2,
+    x0: 50,
+    z0: 50,
+    x1: 200,
+    z1: 200,
+    floors: [801, 802],
+  }
+  const floors: LayerFloor[] = [
+    { id: 801, group: 8, level: -1 },
+    { id: 802, group: 8, level: -2 },
+    { id: 811, group: 9, level: 2 },
+    { id: 810, group: 9, level: 0 },
+  ]
+
+  it('lists the surface over the basements, highest first', () => {
+    expect(floorChoices(group, floors, text)).toEqual([
+      { floor: null, level: 0, name: '' },
+      { floor: 801, level: -1, name: 'Old Ruins: B1' },
+      { floor: 802, level: -2, name: 'Old Ruins: B2' },
+    ])
+  })
+
+  it('puts upper floors and a level-0 floor above the surface', () => {
+    const tower = { ...group, id: 9, floors: [810, 811] }
+    expect(floorChoices(tower, floors, null).map((row) => row.floor)).toEqual([811, 810, null])
+  })
+
+  it('tags floors like the game (B1 below, 2F above)', () => {
+    expect(floorTag(-1)).toEqual({ below: true, n: 1 })
+    expect(floorTag(2)).toEqual({ below: false, n: 2 })
+  })
+
+  it('draws entrance lines from the nearest surface waypoints inside the group', () => {
+    const lines = entranceLines(points[5], points, [group], floors)
+    // 300003 (100,100) and 300004 (150,150) are inside; 300005 is outside, 300001/2 aren't waypoints.
+    expect(lines).toEqual([
+      { x0: 100, z0: 100, x1: 120, z1: 130 },
+      { x0: 150, z0: 150, x1: 120, z1: 130 },
+    ])
+  })
+
+  it('caps the lines, and draws none for a surface point or a group without bounds', () => {
+    const many = Array.from({ length: 6 }, (_, i) => point({ id: 300100 + i, x: 60 + i, z: 60 }))
+    expect(entranceLines(points[5], [...points, ...many], [group], floors)).toHaveLength(
+      MAX_ENTRANCE_LINES,
+    )
+    expect(entranceLines(points[2], points, [group], floors)).toEqual([])
+    const bare = { ...group, x0: 0, z0: 0, x1: 0, z1: 0 }
+    expect(entranceLines(points[5], points, [bare], floors)).toEqual([])
+    expect(entranceLines(null, points, [group], floors)).toEqual([])
+  })
+})
+
+describe('links', () => {
+  it('names the map and the point', () => {
+    expect(pointLink('https://teyvat.me', teyvat, 300001)).toBe(
+      'https://teyvat.me/map?m=teyvat&p=300001',
+    )
+  })
+
+  it('reads only a point id from ?p=', () => {
+    expect(parsePointId('300001')).toBe(300001)
+    expect(parsePointId(['300001'])).toBe(300001)
+    expect(parsePointId('0')).toBeNull()
+    expect(parsePointId('3:1')).toBeNull()
+    expect(parsePointId(undefined)).toBeNull()
+    expect(parsePointId('99999999999999')).toBeNull()
+  })
+})
+
+describe('the place line', () => {
+  const places = areaPlaces(
+    [
+      { id: 11, area1: 1, level: 1, city: 1 },
+      { id: 12, area1: 2, level: 1, city: 1 },
+      { id: 13, area1: 2, level: 2, city: 1 },
+      { id: 14, area1: 7, level: 1, city: 0 },
+    ],
+    (id) => ({ 11: 'Galesong Hill', 12: 'Starfell Valley', 14: '' })[id] ?? '',
+    (id) => (id === 1 ? 'Mondstadt' : ''),
+  )
+
+  it('reads level-1 areas with their region', () => {
+    expect(places.get(1)).toEqual({ area: 'Galesong Hill', region: 'Mondstadt' })
+    expect(places.get(2)).toEqual({ area: 'Starfell Valley', region: 'Mondstadt' })
+    expect(places.get(7)).toEqual({ area: '', region: '' })
+  })
+
+  it('is area · region, the floor first, the map when nothing is known', () => {
+    expect(placeParts(points[0]!, 'Teyvat', places, text)).toEqual(['Galesong Hill', 'Mondstadt'])
+    expect(placeParts({ ...points[5]!, area: 2 }, 'Teyvat', places, text)).toEqual([
+      'Old Ruins: B1',
+      'Starfell Valley',
+      'Mondstadt',
+    ])
+    expect(placeParts(points[4]!, 'Teyvat', places, text)).toEqual(['Teyvat'])
+    expect(placeParts(points[4]!, 'Teyvat', null, null)).toEqual(['Teyvat'])
+  })
+})

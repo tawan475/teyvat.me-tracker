@@ -1,0 +1,46 @@
+{
+  "pickMap": "Carte",
+  "menu": "Ce que montre la carte",
+  "search": "Rechercher",
+  "searchPlaceholder": "Rechercher un lieu",
+  "results": "Résultats",
+  "noResults": "Aucun résultat",
+  "moreResults": "{n} de plus : tapez plus du nom",
+  "groups": {
+    "teleports": "Téléportation"
+  },
+  "totalTitle": "{n} sur cette carte",
+  "unlockedTitle": "{have} sur {total} débloqués",
+  "hideFound": "Masquer les débloqués",
+  "hideFoundTitle": "Masque les points que vous avez débloqués",
+  "hideFoundNone": "Il faut votre progression : connectez-vous et envoyez une capture",
+  "zoomIn": "Agrandir",
+  "zoomOut": "Réduire",
+  "zoomHint": "Agrandissez pour en voir plus",
+  "canvas": "Carte : {map}",
+  "floors": "Étages",
+  "floorsOf": "Étages : {name}",
+  "surface": "Surface",
+  "floorBelow": "S{n}",
+  "floorAbove": "É{n}",
+  "selected": "Point choisi",
+  "state": {
+    "unlocked": "Débloqué",
+    "locked": "Verrouillé",
+    "unknown": "Inconnu"
+  },
+  "stateTitle": {
+    "unlocked": "Débloqué dans votre capture la plus récente",
+    "locked": "Pas débloqué dans votre capture la plus récente",
+    "unknown": "Aucune de vos captures ne dit s’il est débloqué"
+  },
+  "copyLink": "Copier le lien",
+  "linkCopied": "Lien copié",
+  "openHoyolab": "Ouvrir sur HoYoLAB",
+  "progressOf": "Progression de",
+  "progressTitle": "La progression que montre la carte : changez-la avec le sélecteur de compte",
+  "savedHere": "Enregistré dans ce navigateur",
+  "savedHereTitle": "Vos choix sur la carte restent dans ce navigateur. Connectez-vous pour les garder sur votre compte et remplir la carte avec Capture.",
+  "loadFailed": "La carte n’a pas pu se charger",
+  "notSaved": "La vue de la carte n’a pas été enregistrée"
+}

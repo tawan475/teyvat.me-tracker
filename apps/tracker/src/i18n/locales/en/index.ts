@@ -32,6 +32,7 @@ import endgame from './endgame.json'
 import demo from './demo.json'
 import guest from './guest.json'
 import fun from './fun.json'
+import map from './map.json'
 
 const messages = {
   common,
@@ -66,6 +67,7 @@ const messages = {
   demo,
   guest,
   fun,
+  map,
 }
 
 export default messages

@@ -162,8 +162,9 @@ const travelHere = computed(() => {
 const canTravel = computed(
   () =>
     !staffMode.value &&
-    // The `/fun` pages read no history.
+    // The `/fun` pages read no history; the map shows the newest capture only.
     !isFunRoute(route.name) &&
+    !route.meta.fill &&
     !!current.value &&
     (current.value.snapshotCount ?? 0) > 1,
 )
@@ -701,7 +702,12 @@ const footButton =
       <main
         class="min-w-0 flex-1 overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0"
       >
+        <!-- A page that fills the window under the bar (the map) gets no content column. -->
+        <div v-if="route.meta.fill" class="w-full min-w-0">
+          <slot />
+        </div>
         <div
+          v-else
           class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 lg:py-8"
           :class="longPage && 'pb-[30vh] lg:pb-[30vh]'"
         >

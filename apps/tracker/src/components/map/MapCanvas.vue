@@ -21,7 +21,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { giCdnArt } from '@/lib/assets'
+import { mapMarkUrl } from '@/data/map-host'
 import {
   clampLevel,
   floorDrawPlan,
@@ -60,6 +60,7 @@ import type {
   MapPoint,
   PointKind,
 } from '@/data/map-types'
+import type { MapLine } from '@/data/map-page'
 
 const props = defineProps<{
   map: MapInfo
@@ -73,6 +74,8 @@ const props = defineProps<{
   floor: number | null
   selected: number | null
   kinds: readonly PointKind[]
+  /** Dotted lines in game units (the entrance lines to a selected point on a floor). */
+  lines?: readonly MapLine[]
   /** The canvas's accessible name (translated by the page). */
   label: string
 }>()
@@ -211,7 +214,7 @@ for (const kind of POINT_KINDS) {
     mark.bad = true
     dirty()
   }
-  img.src = giCdnArt(MAP_MARKS[kind].sprite)
+  img.src = mapMarkUrl(MAP_MARKS[kind].sprite)
   marks[kind] = mark
 }
 
@@ -367,6 +370,7 @@ function draw() {
   const sy = (py: number) => (py - cy) * k + H / 2
   const picked = props.floor != null ? floorById.value.get(props.floor) : undefined
   if (props.floor != null) drawFloor(g, picked, k, sx, sy)
+  if (props.lines?.length) drawLines(g, props.lines, sx, sy)
   drawPoints(g, sx, sy)
   prune()
 }
@@ -423,6 +427,34 @@ function drawFloor(
   g.fill('nonzero')
   g.lineWidth = 1.5 * unit
   g.strokeStyle = 'rgba(255, 238, 190, .9)'
+  g.stroke()
+  g.restore()
+}
+
+/** Design E's entrance lines: white dashes over a dark edge, so they read on any picture. */
+function drawLines(
+  g: CanvasRenderingContext2D,
+  lines: readonly MapLine[],
+  sx: (px: number) => number,
+  sy: (py: number) => number,
+) {
+  g.save()
+  g.globalAlpha = 1
+  g.lineCap = 'round'
+  g.beginPath()
+  for (const line of lines) {
+    const a = worldToPx(props.map, line.x0, line.z0)
+    const b = worldToPx(props.map, line.x1, line.z1)
+    g.moveTo(sx(a.px), sy(a.py))
+    g.lineTo(sx(b.px), sy(b.py))
+  }
+  g.setLineDash([])
+  g.lineWidth = 4.5
+  g.strokeStyle = 'rgba(15, 23, 42, .55)'
+  g.stroke()
+  g.setLineDash([5, 6])
+  g.lineWidth = 2.5
+  g.strokeStyle = '#ffffff'
   g.stroke()
   g.restore()
 }
@@ -650,6 +682,7 @@ watch(
     props.floorShapes,
     props.floor,
     props.kinds,
+    props.lines,
   ],
   () => dirty(),
 )

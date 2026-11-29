@@ -45,6 +45,8 @@ declare module 'vue-router' {
      * when the route has a param of that name (Collections' tabs, not its hub).
      */
     long?: true | { param: string }
+    /** A page that fills the window under the app bar (the map): no content column, no time travel. */
+    fill?: true
   }
 }
 
@@ -211,6 +213,15 @@ const router = createRouter({
     { path: '/fun/:page(.*)', redirect: '/fun' },
     // The old public randomizer's address.
     { path: '/randomizer', redirect: '/fun/team-randomizer' },
+    // The interactive map for anyone, signed out too (docs/plans/interactive-map.md,
+    // phase 1; design E): built like Fun, inside the app's frame when signed in.
+    // `?m=<map id>` picks the map, `?p=<point id>` opens a point.
+    {
+      path: '/map',
+      name: 'map-public',
+      component: () => import('@/views/MapPublicView.vue'),
+      meta: { public: true, themed: true, title: 'map', fill: true },
+    },
     {
       path: '/login',
       name: 'login',
@@ -692,6 +703,11 @@ const router = createRouter({
         guestPage('fun/:page?', 'fun', 'fun', () => import('@/views/account/FunView.vue'), {
           param: 'page',
         }),
+        // The map over the guest account (everyone else's is `/map`).
+        {
+          ...guestPage('map', 'map', 'map', () => import('@/views/account/MapGuestView.vue')),
+          meta: { local: true as const, title: 'map' as const, fill: true as const },
+        },
         guestPage(
           'wishes',
           'wishes',
@@ -756,9 +772,9 @@ router.beforeEach(async (to) => {
     if (session.status === 'unknown') startLoadingAhead(to)
   }
   // The demo too: its bar offers sign-up, or the user's own accounts.
-  // Fun too: signed in, its pages show inside the app's frame.
+  // Fun and the map too: signed in, their pages show inside the app's frame.
   // (By name: the nav module is not startup code.)
-  const fun = String(to.name ?? '').startsWith('fun-public')
+  const fun = String(to.name ?? '').startsWith('fun-public') || to.name === 'map-public'
   if (
     to.meta.auth ||
     to.meta.guest ||

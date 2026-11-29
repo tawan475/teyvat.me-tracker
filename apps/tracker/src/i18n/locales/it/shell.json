@@ -99,7 +99,8 @@
     "randomizer": "Gruppi casuali",
     "bossRandomizer": "Boss casuale",
     "challengeCards": "Carte sfida",
-    "wheel": "Ruota"
+    "wheel": "Ruota",
+    "map": "Mappa"
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -213,7 +214,8 @@
     "randomizer": "Gruppi casuali gratis per Genshin Impact: due gruppi casuali tra tutti i personaggi usciti, con filtri, regole, blocchi ed esclusioni. Senza account.",
     "bossRandomizer": "Boss casuale gratis per Genshin Impact: lascia al caso il prossimo boss da affrontare, con filtri ed esclusioni. Senza account.",
     "challengeCards": "Carte sfida gratis per Genshin Impact: pesca regole che rendono la partita più dura, in solitaria o in co-op. Senza account.",
-    "wheel": "Una ruota gratis: scrivi la tua lista, falla girare e condividila con un link. Senza account."
+    "wheel": "Una ruota gratis: scrivi la tua lista, falla girare e condividila con un link. Senza account.",
+    "map": "Una mappa interattiva gratuita di Genshin Impact: ogni portale di teletrasporto, Statua dei Sette e dominio, con quelli sbloccati dal tuo account. Senza account."
   },
   "support": "Sostieni Teyvat.me su Ko-fi",
   "timeTravel": {

@@ -132,7 +132,25 @@ export interface UserSettings {
    * dialog); null: the defaults (mora and primogems).
    */
   progressionGraphs: ProgressionGraph[] | null
+  /**
+   * The public map's view (/map, docs/plans/interactive-map.md): the map
+   * shown, the kinds of points on and Hide found. A preference of the
+   * person, so every Genshin account shares it; null: the defaults. The
+   * tracker reads it through its own normaliser (unknown maps and kinds
+   * dropped), so what an older or newer build saved never breaks the page.
+   */
+  mapView: MapViewPreference | null
 }
+
+/** What /map remembers (UserSettings `mapView`): map id, point kinds shown, Hide found. */
+export interface MapViewPreference {
+  map: string
+  kinds: string[]
+  hideFound: boolean
+}
+
+/** Point kinds a saved map view holds at most (phase 1 has 3; later phases add more). */
+export const MAX_MAP_KINDS = 64
 
 /** Pages the phone tab bar holds besides "More". */
 export const TAB_BAR_MAX = 4
@@ -183,6 +201,7 @@ export const USER_SETTINGS_DEFAULTS: UserSettings = {
   language: 'system',
   tabBar: ['overview', 'characters', 'materials', 'planner'],
   progressionGraphs: null,
+  mapView: null,
 }
 
 export const MATERIALS_GRAPH_DEFAULTS: MaterialsGraphSettings = {

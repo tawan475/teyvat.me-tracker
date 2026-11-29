@@ -83,6 +83,13 @@ self.addEventListener('activate', (event) => {
       for (const request of await assets.keys()) {
         if (!BUILT.has(new URL(request.url).pathname)) await assets.delete(request)
       }
+      // Map tiles an older worker kept in IMAGES (gi-cdn is an image host too): they live in MAP now.
+      const images = await caches.open(IMAGES)
+      for (const request of await images.keys()) {
+        if (MAP_PREFIXES.some((prefix) => request.url.startsWith(prefix))) {
+          await images.delete(request)
+        }
+      }
       await self.registration.navigationPreload?.enable()
       await self.clients.claim()
     })(),

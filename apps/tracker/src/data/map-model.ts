@@ -11,7 +11,15 @@
  */
 import type { GiExploration } from '@gdt/shared'
 import { FLOOR_REV, MAP_HOST } from './map-host'
-import type { LayerFloor, LayerGroup, MapInfo, MapPoint, MapText, PointKind } from './map-types'
+import type {
+  FloorPicture,
+  LayerFloor,
+  LayerGroup,
+  MapInfo,
+  MapPoint,
+  MapText,
+  PointKind,
+} from './map-types'
 
 // ---- projection -----------------------------------------------------------------------------
 
@@ -132,6 +140,8 @@ export function tileLevel(map: MapInfo, k: number, dpr: number): number {
 
 /** The map's `index.json`: which tiles exist, at every level. */
 export interface TileIndex {
+  /** The map it was built for: a renderer ignores an index of another map. */
+  readonly mapId: string
   has(z: number, x: number, y: number): boolean
 }
 
@@ -163,6 +173,7 @@ export function tileIndex(map: MapInfo, keys: Iterable<string>): TileIndex {
     levels[z] = set
   }
   return {
+    mapId: map.id,
     has: (z, x, y) =>
       Number.isInteger(z) &&
       z >= 0 &&
@@ -197,10 +208,76 @@ export interface TileFallback extends TileRef {
 }
 
 export interface DrawTile extends PlacedTile {
-  /** Nearest first: draw the first one loaded. */
-  fallbacks: TileFallback[]
-  /** The next level's tiles under this one that exist: drawn on top if already loaded. */
-  children: PlacedTile[]
+  /** Nearest first: draw the first one loaded. Built on first read (only tiles not loaded need it). */
+  readonly fallbacks: TileFallback[]
+  /** The next level's tiles under this one that exist: drawn on top if already loaded. Built on first read. */
+  readonly children: PlacedTile[]
+}
+
+/** A visible tile whose fallbacks and children are worked out only when read (once). */
+class LazyTile implements DrawTile {
+  private f?: TileFallback[]
+  private ch?: PlacedTile[]
+  constructor(
+    readonly z: number,
+    readonly x: number,
+    readonly y: number,
+    readonly dx: number,
+    readonly dy: number,
+    readonly size: number,
+    private readonly map: MapInfo,
+    private readonly index: TileIndex,
+    private readonly pad: number,
+  ) {}
+
+  get fallbacks(): TileFallback[] {
+    if (this.f) return this.f
+    const { z, x: c, y: r, map, index } = this
+    const fallbacks: TileFallback[] = []
+    for (let up = 1; up <= z; up++) {
+      const pz = z - up
+      const ax = c >> up
+      const ay = r >> up
+      if (!index.has(pz, ax, ay)) continue
+      const part = map.tile / (1 << up)
+      fallbacks.push({
+        z: pz,
+        x: ax,
+        y: ay,
+        load: up <= 2 || pz <= 2,
+        sx: (c - (ax << up)) * part,
+        sy: (r - (ay << up)) * part,
+        sw: part,
+      })
+    }
+    return (this.f = fallbacks)
+  }
+
+  get children(): PlacedTile[] {
+    if (this.ch) return this.ch
+    const { z, x: c, y: r, map, index, pad } = this
+    // The tile's own box, without its overlap.
+    const dx = this.dx + pad
+    const dy = this.dy + pad
+    const ds = this.size - 2 * pad
+    const children: PlacedTile[] = []
+    if (z < map.maxZoom) {
+      for (let i = 0; i < 2; i++) {
+        for (let j = 0; j < 2; j++) {
+          if (!index.has(z + 1, c * 2 + i, r * 2 + j)) continue
+          children.push({
+            z: z + 1,
+            x: c * 2 + i,
+            y: r * 2 + j,
+            dx: dx + (i * ds) / 2 - pad,
+            dy: dy + (j * ds) / 2 - pad,
+            size: ds / 2 + 2 * pad,
+          })
+        }
+      }
+    }
+    return (this.ch = children)
+  }
 }
 
 /**
@@ -232,52 +309,20 @@ export function visibleTiles(
   for (let c = c0; c <= c1; c++) {
     for (let r = r0; r <= r1; r++) {
       if (!index.has(z, c, r)) continue
-      const dx = sx(c * span)
-      const dy = sy(r * span)
       const ds = span * k
-      const fallbacks: TileFallback[] = []
-      for (let up = 1; up <= z; up++) {
-        const pz = z - up
-        const ax = c >> up
-        const ay = r >> up
-        if (!index.has(pz, ax, ay)) continue
-        const part = map.tile / (1 << up)
-        fallbacks.push({
-          z: pz,
-          x: ax,
-          y: ay,
-          load: up <= 2 || pz <= 2,
-          sx: (c - (ax << up)) * part,
-          sy: (r - (ay << up)) * part,
-          sw: part,
-        })
-      }
-      const children: PlacedTile[] = []
-      if (z < map.maxZoom) {
-        for (let i = 0; i < 2; i++) {
-          for (let j = 0; j < 2; j++) {
-            if (!index.has(z + 1, c * 2 + i, r * 2 + j)) continue
-            children.push({
-              z: z + 1,
-              x: c * 2 + i,
-              y: r * 2 + j,
-              dx: dx + (i * ds) / 2 - pad,
-              dy: dy + (j * ds) / 2 - pad,
-              size: ds / 2 + 2 * pad,
-            })
-          }
-        }
-      }
-      tiles.push({
-        z,
-        x: c,
-        y: r,
-        dx: dx - pad,
-        dy: dy - pad,
-        size: ds + 2 * pad,
-        fallbacks,
-        children,
-      })
+      tiles.push(
+        new LazyTile(
+          z,
+          c,
+          r,
+          sx(c * span) - pad,
+          sy(r * span) - pad,
+          ds + 2 * pad,
+          map,
+          index,
+          pad,
+        ),
+      )
     }
   }
   return { z, tiles }
@@ -286,6 +331,24 @@ export function visibleTiles(
 /** A tile's picture on gi-cdn. */
 export function tileUrl(map: MapInfo, z: number, x: number, y: number, host = MAP_HOST): string {
   return `${host}${map.id}/${map.rev}/tiles/${z}/${x}/${y}.webp`
+}
+
+/**
+ * `tileUrl` memoised per (z, x, y) for one map: the renderer asks for the
+ * same tiles every frame. Make a new one per map.
+ */
+export function tileUrls(
+  map: MapInfo,
+  host = MAP_HOST,
+): (z: number, x: number, y: number) => string {
+  const made = new Map<number, string>()
+  return (z, x, y) => {
+    // x and y stay below 2^20 (a level 2^20 tiles wide is far past any map).
+    const key = (z * 1048576 + x) * 1048576 + y
+    let url = made.get(key)
+    if (url === undefined) made.set(key, (url = tileUrl(map, z, x, y, host)))
+    return url
+  }
 }
 
 /** The map's list of top-zoom tiles that exist. */
@@ -484,15 +547,18 @@ export function normalizeMapViewSettings(
 
 // ---- the canvas renderer's pure parts (components/map/MapCanvas.vue) ------------------------
 
+/** A portrait box's unit never goes below this (D21): marks stay about 20 px, big enough to tap. */
+export const MIN_PORTRAIT_UNIT = 0.55
+
 /**
  * CSS px per UI unit for the map's box. A landscape box is the game's
  * stage (`uiUnit`). A portrait box is read as the game on a phone held
- * sideways: the short side is the stage's 900-unit height, so marks and the
- * zoom keep a usable size at 390 px (the plain stage would make a waypoint
- * 8 px wide there).
+ * sideways (the short side is the stage's 900-unit height), and never
+ * below `MIN_PORTRAIT_UNIT`, so marks and the zoom keep a usable size at
+ * 390 px (the plain stage would make a waypoint 8 px wide there).
  */
 export function screenUnit(width: number, height: number): number {
-  return height > width ? uiUnit(height, width) : uiUnit(width, height)
+  return height > width ? Math.max(MIN_PORTRAIT_UNIT, uiUnit(height, width)) : uiUnit(width, height)
 }
 
 /** The game's map marks per kind: gi-cdn sprite names and their size in sprite px. */
@@ -590,13 +656,37 @@ export function floorPictureUrl(layer: number, host = MAP_HOST, rev = FLOOR_REV)
   return `${host}floors/${rev}/${layer}.webp`
 }
 
+/** How far a floor picture got: still loading, loaded, or failed. */
+export type PictureLoad = 'loading' | 'ok' | 'bad'
+
+/**
+ * What to draw for a picked floor: its loaded pictures in layer order (the
+ * list's order), and whether its outline stands in. The outline shows only
+ * when the floor has no picture at all or every one of them failed; while
+ * some still load, the loaded ones are drawn and the outline waits.
+ */
+export function floorDrawPlan(
+  floor: LayerFloor | undefined,
+  load: (picture: FloorPicture) => PictureLoad,
+): { pictures: FloorPicture[]; outline: boolean } {
+  const list = floor?.pictures ?? []
+  const pictures: FloorPicture[] = []
+  let bad = 0
+  for (const p of list) {
+    const state = load(p)
+    if (state === 'ok') pictures.push(p)
+    else if (state === 'bad') bad++
+  }
+  return { pictures, outline: bad === list.length }
+}
+
 /**
  * Where a floor picture lies on the maxZoom picture: `picture` gives its
  * centre in game units and its size in game units (screen-wide w, tall h).
  */
 export function floorPictureBox(
   map: MapInfo,
-  picture: NonNullable<LayerFloor['picture']>,
+  picture: FloorPicture,
 ): { px: number; py: number; width: number; height: number } {
   const c = worldToPx(map, picture.x, picture.z)
   const width = picture.w * map.ppu
@@ -632,6 +722,53 @@ export function nearestHit(
     }
   }
   return best
+}
+
+/** Where the view opens on a map, and at which zoom level. */
+export interface OpenView {
+  cx: number
+  cy: number
+  level: number
+}
+
+/** A centre asked for on a map that is not open yet (`centreOn` with another map's id). */
+export interface PendingCentre {
+  mapId: string
+  x: number
+  z: number
+  level?: number
+}
+
+/**
+ * The view a newly opened map starts at. A pending centre for this map wins,
+ * at its level if it gave one; else the middle of the map's points (px, py
+ * in maxZoom px), or the map's middle when it has none. The level otherwise
+ * is `startLevel` (the parent's v-model), clamped.
+ */
+export function openView(
+  map: MapInfo,
+  px: ArrayLike<number>,
+  py: ArrayLike<number>,
+  startLevel: number,
+  pending?: PendingCentre | null,
+): OpenView {
+  if (pending && pending.mapId === map.id) {
+    const at = worldToPx(map, pending.x, pending.z)
+    return { cx: at.px, cy: at.py, level: clampLevel(pending.level ?? startLevel) }
+  }
+  const level = clampLevel(startLevel)
+  if (!px.length) return { cx: map.width / 2, cy: map.height / 2, level }
+  let x0 = Infinity
+  let x1 = -Infinity
+  let y0 = Infinity
+  let y1 = -Infinity
+  for (let i = 0; i < px.length; i++) {
+    x0 = Math.min(x0, px[i]!)
+    x1 = Math.max(x1, px[i]!)
+    y0 = Math.min(y0, py[i]!)
+    y1 = Math.max(y1, py[i]!)
+  }
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, level }
 }
 
 /** What the canvas reports once the view settles. */

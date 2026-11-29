@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import {
+  floorDrawPlan,
   floorPictureBox,
   floorPictureUrl,
   kForLevel,
   markSize,
   MAP_MARKS,
+  MIN_PORTRAIT_UNIT,
   nearestHit,
+  openView,
   POINT_FADE,
   screenUnit,
   stepFade,
+  tileIndex,
+  tileUrl,
+  tileUrls,
   uiUnit,
+  visibleTiles,
   wheelNotches,
   worldToPx,
   zoomAround,
   type KindFade,
+  type PictureLoad,
 } from '../map-model'
-import type { MapInfo } from '../map-types'
+import type { FloorPicture, LayerFloor, MapInfo } from '../map-types'
 import fixture from './fixtures/map-fixture.json'
 
 const teyvat = (fixture.maps as MapInfo[]).find((m) => m.id === 'teyvat')!
@@ -27,10 +35,24 @@ describe('screen unit', () => {
   })
 
   it('reads a portrait box as the stage turned sideways', () => {
-    expect(screenUnit(390, 792)).toBeCloseTo(390 / 900, 9)
-    expect(screenUnit(390, 792)).toBe(uiUnit(792, 390))
-    // A waypoint stays usable at phone width (the plain stage gives ~8.5 px).
-    expect(markSize('waypoint', screenUnit(390, 792)).width).toBeGreaterThan(14)
+    // A tall tablet: the sideways stage is above the floor.
+    expect(screenUnit(800, 1280)).toBe(uiUnit(1280, 800))
+    expect(screenUnit(800, 1280)).toBeGreaterThan(MIN_PORTRAIT_UNIT)
+  })
+
+  it('never goes below 0.55 UI px a unit in a portrait box (D21)', () => {
+    // 390 × 792: the sideways stage alone gives 390 / 900 = 0.433.
+    expect(uiUnit(792, 390)).toBeCloseTo(390 / 900, 9)
+    expect(screenUnit(390, 792)).toBe(0.55)
+    // A waypoint is about 20 px there (the plain stage gives ~8.5 px).
+    const w = markSize('waypoint', screenUnit(390, 792)).width
+    expect(w).toBeGreaterThan(19)
+    expect(w).toBeLessThan(21)
+  })
+
+  it('leaves a landscape box alone, even a small one', () => {
+    expect(screenUnit(600, 340)).toBe(uiUnit(600, 340))
+    expect(screenUnit(600, 340)).toBeLessThan(MIN_PORTRAIT_UNIT)
   })
 })
 
@@ -115,13 +137,116 @@ describe('floor pictures', () => {
   })
 
   it('places the picture centred on its spot, sized in game units', () => {
-    const picture = fixture.floors[0]!.picture!
+    const picture = fixture.floors[0]!.pictures![0]!
     const box = floorPictureBox(teyvat, picture)
     const c = worldToPx(teyvat, picture.x, picture.z)
     expect(box.width).toBe(290 * teyvat.ppu)
     expect(box.height).toBe(301 * teyvat.ppu)
     expect(box.px + box.width / 2).toBeCloseTo(c.px, 9)
     expect(box.py + box.height / 2).toBeCloseTo(c.py, 9)
+  })
+})
+
+describe('floor draw plan', () => {
+  const pic = (layer: number): FloorPicture => ({ layer, x: 0, z: 0, w: 10, h: 10 })
+  const floor: LayerFloor = { id: 1, group: 1, level: -1, pictures: [pic(11), pic(12), pic(13)] }
+  const states =
+    (m: Record<number, PictureLoad>) =>
+    (p: FloorPicture): PictureLoad =>
+      m[p.layer] ?? 'loading'
+
+  it('draws every loaded picture in layer order, without the outline', () => {
+    const plan = floorDrawPlan(floor, states({ 11: 'ok', 12: 'ok', 13: 'ok' }))
+    expect(plan.pictures.map((p) => p.layer)).toEqual([11, 12, 13])
+    expect(plan.outline).toBe(false)
+  })
+
+  it('keeps the outline away while some still load or only some failed', () => {
+    expect(floorDrawPlan(floor, states({ 12: 'ok' }))).toEqual({
+      pictures: [pic(12)],
+      outline: false,
+    })
+    expect(floorDrawPlan(floor, states({}))).toEqual({ pictures: [], outline: false })
+    expect(floorDrawPlan(floor, states({ 11: 'bad', 12: 'bad' })).outline).toBe(false)
+    expect(floorDrawPlan(floor, states({ 11: 'bad', 12: 'bad', 13: 'ok' })).pictures).toEqual([
+      pic(13),
+    ])
+  })
+
+  it('shows the outline when every picture failed, or there is none', () => {
+    expect(floorDrawPlan(floor, states({ 11: 'bad', 12: 'bad', 13: 'bad' }))).toEqual({
+      pictures: [],
+      outline: true,
+    })
+    expect(floorDrawPlan({ id: 2, group: 1, level: -2 }, states({})).outline).toBe(true)
+    expect(floorDrawPlan({ ...floor, pictures: [] }, states({})).outline).toBe(true)
+    expect(floorDrawPlan(undefined, states({})).outline).toBe(true)
+  })
+
+  it('reads the fixture: a floor with pictures and one without', () => {
+    const [withPics, without] = fixture.floors as LayerFloor[]
+    expect(floorDrawPlan(withPics, () => 'ok').pictures).toHaveLength(1)
+    expect(floorDrawPlan(without, () => 'ok')).toEqual({ pictures: [], outline: true })
+  })
+})
+
+describe('open view', () => {
+  const enkanomiya = (fixture.maps as MapInfo[]).find((m) => m.id === 'enkanomiya')!
+
+  it("starts at the parent's level (clamped), the middle of the points", () => {
+    expect(openView(teyvat, [100, 300], [50, 250], 2)).toEqual({ cx: 200, cy: 150, level: 2 })
+    expect(openView(teyvat, [100], [50], 9).level).toBe(6)
+    expect(openView(teyvat, [], [], 3.5)).toEqual({
+      cx: teyvat.width / 2,
+      cy: teyvat.height / 2,
+      level: 3.5,
+    })
+  })
+
+  it('lands on a pending centre for this map, at its level', () => {
+    const at = worldToPx(teyvat, -2300, -4300)
+    const v = openView(teyvat, [100], [50], 3.5, {
+      mapId: 'teyvat',
+      x: -2300,
+      z: -4300,
+      level: 1.5,
+    })
+    expect(v).toEqual({ cx: at.px, cy: at.py, level: 1.5 })
+    expect(openView(teyvat, [100], [50], 3, { mapId: 'teyvat', x: -2300, z: -4300 }).level).toBe(3)
+  })
+
+  it('ignores a pending centre of another map', () => {
+    const v = openView(enkanomiya, [10, 30], [10, 30], 3.5, {
+      mapId: 'teyvat',
+      x: 0,
+      z: 0,
+      level: 1,
+    })
+    expect(v).toEqual({ cx: 20, cy: 20, level: 3.5 })
+  })
+})
+
+describe('tile caches', () => {
+  it('memoises tile URLs per map, equal to tileUrl', () => {
+    const urlOf = tileUrls(teyvat)
+    const a = urlOf(7, 40, 30)
+    expect(a).toBe(tileUrl(teyvat, 7, 40, 30))
+    expect(urlOf(7, 40, 30)).toBe(a)
+    expect(urlOf(7, 30, 40)).toBe(tileUrl(teyvat, 7, 30, 40))
+    expect(urlOf(6, 40, 30)).toBe(tileUrl(teyvat, 6, 40, 30))
+  })
+
+  it('names the map an index was built for', () => {
+    expect(tileIndex(teyvat, []).mapId).toBe('teyvat')
+  })
+
+  it('builds fallbacks and children once, when first read', () => {
+    const index = tileIndex(teyvat, ['40,30', '41,30'])
+    const view = { cx: 40 * 512 + 256, cy: 30 * 512 + 256, k: 1, width: 100, height: 100, dpr: 1 }
+    const [t] = visibleTiles(teyvat, view, index).tiles
+    expect(t!.fallbacks).toBe(t!.fallbacks)
+    expect(t!.children).toBe(t!.children)
+    expect(t!.fallbacks.length).toBe(7)
   })
 })
 

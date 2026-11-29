@@ -24,6 +24,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { giCdnArt } from '@/lib/assets'
 import {
   clampLevel,
+  floorDrawPlan,
   floorGroupInView,
   floorPictureBox,
   floorPictureUrl,
@@ -34,17 +35,20 @@ import {
   MAP_MARKS,
   markSize,
   nearestHit,
+  openView,
   POINT_KINDS,
   pxToWorld,
   screenUnit,
   stepFade,
-  tileUrl,
+  tileUrls,
   visibleTiles,
   wheelNotches,
   worldToPx,
   zoomAround,
   type KindFade,
   type MapViewChange,
+  type PendingCentre,
+  type PictureLoad,
   type PointState,
   type TileIndex,
 } from '@/data/map-model'
@@ -110,6 +114,23 @@ let accent = '#6366f1'
 
 const kNow = () => kForLevel(props.map, level, unit)
 
+/** The index is used only when it belongs to the map shown (it arrives after a map switch). */
+const indexReady = () => props.index.mapId === props.map.id
+
+/** Tile URLs, memoised for the map shown (remade on a map switch). */
+let urlOf = tileUrls(props.map)
+
+/** Each kind's mark size at the current unit (worked out again when the unit changes). */
+const sizes = {} as Record<PointKind, { width: number; height: number }>
+let sizesUnit = Number.NaN
+function sizeOf(kind: PointKind): { width: number; height: number } {
+  if (sizesUnit !== unit) {
+    for (const k of POINT_KINDS) sizes[k] = markSize(k, unit)
+    sizesUnit = unit
+  }
+  return sizes[kind]
+}
+
 // ---- images ---------------------------------------------------------------------------------
 
 interface CachedImage {
@@ -151,8 +172,13 @@ function image(url: string, load: boolean): CachedImage | undefined {
   return entry
 }
 
+/** Prune at most once every this many frames (it sorts the cache). */
+const PRUNE_EVERY = 30
+let prunedAt = Number.NEGATIVE_INFINITY
+
 function prune() {
-  if (images.size < 900) return
+  if (images.size < 900 || frameNo - prunedAt < PRUNE_EVERY) return
+  prunedAt = frameNo
   const old = [...images.entries()]
     .filter(([, t]) => t.used < frameNo - 2)
     .sort((a, b) => a[1].used - b[1].used)
@@ -167,16 +193,22 @@ function prune() {
 interface Mark {
   img: HTMLImageElement
   ok: boolean
+  /** The sprite failed: its points get a fallback dot. */
+  bad: boolean
   grey: CanvasImageSource | null
 }
 const marks = {} as Record<PointKind, Mark>
 for (const kind of POINT_KINDS) {
   const img = new Image()
   img.crossOrigin = 'anonymous'
-  const mark: Mark = { img, ok: false, grey: null }
+  const mark: Mark = { img, ok: false, bad: false, grey: null }
   img.onload = () => {
     mark.ok = true
     mark.grey = greyCopy(img)
+    dirty()
+  }
+  img.onerror = () => {
+    mark.bad = true
     dirty()
   }
   img.src = giCdnArt(MAP_MARKS[kind].sprite)
@@ -307,23 +339,26 @@ function draw() {
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = 'high'
 
-  const { tiles } = visibleTiles(map, { cx, cy, k, width: W, height: H, dpr }, props.index)
+  // An index of another map (the new map's is still on its way) draws no tiles: wait for it.
+  const tiles = indexReady()
+    ? visibleTiles(map, { cx, cy, k, width: W, height: H, dpr }, props.index).tiles
+    : []
   for (const t of tiles) {
-    const own = image(tileUrl(map, t.z, t.x, t.y), true)
+    const own = image(urlOf(t.z, t.x, t.y), true)
     if (own?.ok) {
       g.drawImage(own.img, t.dx, t.dy, t.size, t.size)
       continue
     }
     // Not here yet: the nearest loaded ancestor's piece, then any loaded children on top.
     for (const f of t.fallbacks) {
-      const a = image(tileUrl(map, f.z, f.x, f.y), f.load)
+      const a = image(urlOf(f.z, f.x, f.y), f.load)
       if (a?.ok) {
         g.drawImage(a.img, f.sx, f.sy, f.sw, f.sw, t.dx, t.dy, t.size, t.size)
         break
       }
     }
     for (const c of t.children) {
-      const child = image(tileUrl(map, c.z, c.x, c.y), false)
+      const child = image(urlOf(c.z, c.x, c.y), false)
       if (child?.ok) g.drawImage(child.img, c.dx, c.dy, c.size, c.size)
     }
   }
@@ -334,6 +369,19 @@ function draw() {
   if (props.floor != null) drawFloor(g, picked, k, sx, sy)
   drawPoints(g, sx, sy)
   prune()
+}
+
+const floorUrls = new Map<number, string>()
+function floorUrl(layer: number): string {
+  let url = floorUrls.get(layer)
+  if (url === undefined) floorUrls.set(layer, (url = floorPictureUrl(layer)))
+  return url
+}
+
+/** Starts loading a floor picture if it isn't, and says how far it got. */
+function pictureLoad(pic: { layer: number }): PictureLoad {
+  const entry = image(floorUrl(pic.layer), true)
+  return entry?.ok ? 'ok' : entry?.bad ? 'bad' : 'loading'
 }
 
 function drawFloor(
@@ -349,17 +397,16 @@ function drawFloor(
   g.fillStyle = FLOOR_DIM.color
   g.fillRect(0, 0, W, H)
   g.restore()
-  // The floor's picture where it has one (three floors have none, and a
-  // picture that fails to load counts as none): else its outline.
-  if (floor?.picture) {
-    const pic = image(floorPictureUrl(floor.picture.layer), true)
-    if (pic?.ok) {
-      const b = floorPictureBox(props.map, floor.picture)
-      g.drawImage(pic.img, sx(b.px), sy(b.py), b.width * k, b.height * k)
-      return
-    }
-    if (!pic?.bad) return // still loading
+  // Every picture of the floor in layer order; its outline only when it has
+  // no picture at all or every one failed (a few floors have none).
+  const plan = floorDrawPlan(floor, pictureLoad)
+  for (const pic of plan.pictures) {
+    const loaded = images.get(floorUrl(pic.layer))
+    if (!loaded?.ok) continue
+    const b = floorPictureBox(props.map, pic)
+    g.drawImage(loaded.img, sx(b.px), sy(b.py), b.width * k, b.height * k)
   }
+  if (!plan.outline) return
   const shape = props.floor != null ? shapeByFloor.value.get(props.floor) : undefined
   if (!shape) return
   g.save()
@@ -402,9 +449,8 @@ function drawPoints(
     const p = list[selectedAt]!
     const x = sx(px[selectedAt]!)
     const y = sy(py[selectedAt]!)
-    if (drawPoint(g, p, x, y, selectedAt, floor)) {
-      const { width, height } = markSize(p.kind, unit)
-      const r = Math.max(width, height) * 0.62
+    const r = drawPoint(g, p, x, y, selectedAt, floor)
+    if (r > 0) {
       g.globalAlpha = 1
       g.beginPath()
       g.arc(x, y, r, 0, 2 * Math.PI)
@@ -419,7 +465,11 @@ function drawPoints(
   g.globalAlpha = 1
 }
 
-/** One mark; returns false when it was not drawn (faded out or off screen). */
+/**
+ * One mark. Returns the selection ring's radius, or 0 when nothing was drawn
+ * (faded out, off screen, or its sprite still loading): only drawn points
+ * can be hit. A point whose sprite failed gets a fallback dot.
+ */
 function drawPoint(
   g: CanvasRenderingContext2D,
   p: MapPoint,
@@ -427,25 +477,64 @@ function drawPoint(
   y: number,
   i: number,
   floor: number | null,
-): boolean {
+): number {
   const alpha = fades[p.kind].alpha
-  if (alpha <= 0) return false
-  const { width: w, height: h } = markSize(p.kind, unit)
-  if (x < -w || y < -h || x > W + w || y > H + h) return false
+  if (alpha <= 0) return 0
+  const { width: w, height: h } = sizeOf(p.kind)
+  if (x < -w || y < -h || x > W + w || y > H + h) return 0
   const mark = marks[p.kind]
+  if (!mark.ok && !mark.bad) return 0
   const locked = props.states.get(p.id) === 'locked'
   g.globalAlpha = alpha * (floor != null && p.floor !== floor ? OFF_FLOOR_ALPHA : 1)
+  let hit: number
+  let ring: number
   if (mark.ok) {
     const source = locked ? (mark.grey ?? mark.img) : mark.img
     g.drawImage(source, x - w / 2, y - h / 2, w, h)
+    if (locked) drawLock(g, x + w * 0.32, y + h * 0.36, w * 0.29)
+    hit = Math.max(w, h) / 2
+    ring = Math.max(w, h) * 0.62
+  } else {
+    const r = Math.min(w, h) * 0.28
+    drawFallbackDot(g, p.kind, x, y, r, locked)
+    if (locked) drawLock(g, x + r, y + r, r * 0.8)
+    hit = r
+    ring = r + 5
   }
-  if (locked) drawLock(g, x + w * 0.32, y + h * 0.36, w * 0.29)
   hitX[hitN] = x
   hitY[hitN] = y
-  hitR[hitN] = Math.max(w, h) / 2
+  hitR[hitN] = hit
   hitI[hitN] = i
   hitN++
-  return true
+  return ring
+}
+
+/** A small white mark with a dark ring in the kind's shape (circle, diamond, square), grey when locked. */
+function drawFallbackDot(
+  g: CanvasRenderingContext2D,
+  kind: PointKind,
+  x: number,
+  y: number,
+  r: number,
+  locked: boolean,
+) {
+  g.beginPath()
+  if (kind === 'statue') {
+    g.moveTo(x, y - r * 1.25)
+    g.lineTo(x + r, y)
+    g.lineTo(x, y + r * 1.25)
+    g.lineTo(x - r, y)
+    g.closePath()
+  } else if (kind === 'domain') {
+    g.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7)
+  } else {
+    g.arc(x, y, r, 0, 2 * Math.PI)
+  }
+  g.fillStyle = locked ? '#cbd5e1' : '#ffffff'
+  g.fill()
+  g.lineWidth = 2
+  g.strokeStyle = '#1e293b'
+  g.stroke()
 }
 
 /** Design E's lock badge: a dark disc with a white padlock. */
@@ -483,8 +572,20 @@ watch(zoomLevel, (next) => {
   if (next !== level) setLevel(next)
 })
 
-/** Centres the view on game units (x, z), optionally at a zoom level. */
-function centreOn(x: number, z: number, atLevel?: number) {
+/** A centre asked for on a map not open yet: `openMap` uses it when that map opens. */
+let pending: PendingCentre | null = null
+
+/**
+ * Centres the view on game units (x, z), optionally at a zoom level. With
+ * the id of a map not shown yet (search across maps), the centre waits
+ * until the parent switches to that map.
+ */
+function centreOn(x: number, z: number, atLevel?: number, mapId?: string) {
+  if (mapId != null && mapId !== props.map.id) {
+    pending = { mapId, x, z, level: atLevel }
+    return
+  }
+  pending = null
   const at = worldToPx(props.map, x, z)
   cx = at.px
   cy = at.py
@@ -494,50 +595,54 @@ function centreOn(x: number, z: number, atLevel?: number) {
   dirty()
 }
 
-/** A newly opened map: the middle of its points at the game's opening zoom. */
+/**
+ * A newly opened map: a pending `centreOn` for it, else the middle of its
+ * points; at the parent's zoom level (v-model), which is emitted back only
+ * when it really changes (clamped, or the pending centre's level).
+ */
 function openMap() {
+  urlOf = tileUrls(props.map)
   const { px, py } = scene.value
-  if (px.length) {
-    let x0 = Infinity
-    let x1 = -Infinity
-    let y0 = Infinity
-    let y1 = -Infinity
-    for (let i = 0; i < px.length; i++) {
-      x0 = Math.min(x0, px[i]!)
-      x1 = Math.max(x1, px[i]!)
-      y0 = Math.min(y0, py[i]!)
-      y1 = Math.max(y1, py[i]!)
-    }
-    cx = (x0 + x1) / 2
-    cy = (y0 + y1) / 2
-  } else {
-    cx = props.map.width / 2
-    cy = props.map.height / 2
-  }
+  const v = openView(props.map, px, py, zoomLevel.value, pending)
+  pending = null
+  cx = v.cx
+  cy = v.cy
+  level = v.level
   glide = null
   shownGroup = undefined
-  level = GAME_ZOOM.openLevel
   if (zoomLevel.value !== level) zoomLevel.value = level
   viewMoved = true
-  // The coarse levels first: the fallback under everything.
+  preloadCoarse()
+  dirty()
+}
+
+/** The coarse levels first: the fallback under everything. Only with the map's own index. */
+function preloadCoarse() {
+  if (!indexReady()) return
   for (let z = 0; z <= Math.min(2, props.map.maxZoom); z++) {
     const n = 2 ** z
     for (let c = 0; c < n; c++) {
       for (let r = 0; r < n; r++) {
-        if (props.index.has(z, c, r)) image(tileUrl(props.map, z, c, r), true)
+        if (props.index.has(z, c, r)) image(urlOf(z, c, r), true)
       }
     }
   }
-  dirty()
 }
 
 watch(
   () => props.map.id,
   () => openMap(),
 )
+// The matching index often arrives after the map: preload then.
+watch(
+  () => props.index,
+  () => {
+    preloadCoarse()
+    dirty()
+  },
+)
 watch(
   () => [
-    props.index,
     props.points,
     props.states,
     props.groups,
@@ -579,6 +684,24 @@ function resize() {
 }
 useResizeObserver(box, resize)
 
+/** A pixel ratio change alone (browser zoom, another screen) resizes no box: listen for it. */
+let dprQuery: MediaQueryList | null = null
+function watchDpr() {
+  dprQuery?.removeEventListener('change', onDprChange)
+  dprQuery =
+    typeof matchMedia === 'function'
+      ? matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+      : null
+  dprQuery?.addEventListener('change', onDprChange)
+}
+function onDprChange() {
+  resize()
+  watchDpr()
+}
+
+/** The accent follows the theme. */
+let themeWatch: MutationObserver | null = null
+
 // ---- input ----------------------------------------------------------------------------------
 
 const pointers = new Map<number, { x: number; y: number }>()
@@ -608,9 +731,16 @@ function onWheel(e: WheelEvent) {
   setLevel(level + step.notches * GAME_ZOOM.wheelLevelPerNotch, at.x, at.y)
 }
 
+/** This gesture has had two pointers down at once: it never selects. */
+let multi = false
+
 function onPointerDown(e: PointerEvent) {
+  // Only the primary button (a touch or pen contact is 0 too).
+  if (e.button !== 0) return
   canvasRef.value!.setPointerCapture(e.pointerId)
+  if (!pointers.size) multi = false
   pointers.set(e.pointerId, local(e))
+  if (pointers.size >= 2) multi = true
   moved = 0
   glide = null
   trail.length = 0
@@ -652,7 +782,7 @@ function onPointerUp(e: PointerEvent) {
   pointers.delete(e.pointerId)
   if (pointers.size < 2) pinch = null
   if (!pointers.size) dragging.value = false
-  if (e.type === 'pointerup' && moved < 4 && !pointers.size) {
+  if (e.type === 'pointerup' && moved < 4 && !pointers.size && !multi) {
     emit('select', hitAt(p.x, p.y, e.pointerType !== 'mouse')?.id ?? null)
   }
   // Let go while moving: glide on at the drag's speed over its last ~60 ms (CSS px per second).
@@ -710,14 +840,26 @@ onMounted(() => {
   canvasRef.value!.addEventListener('wheel', onWheel, { passive: false })
   readAccent()
   resize()
-  const start = zoomLevel.value
+  watchDpr()
+  themeWatch = new MutationObserver(() => {
+    readAccent()
+    dirty()
+  })
+  themeWatch.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  // The start level is the parent's v-model, emitted back only if clamped.
   openMap()
-  if (start !== level) setLevel(start)
 })
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   canvasRef.value?.removeEventListener('wheel', onWheel)
+  dprQuery?.removeEventListener('change', onDprChange)
+  dprQuery = null
+  themeWatch?.disconnect()
+  themeWatch = null
   ctx = null
   for (const t of images.values()) {
     t.img.onload = null
@@ -736,7 +878,7 @@ defineExpose({ centreOn })
       role="img"
       :aria-label="label"
       tabindex="0"
-      class="absolute inset-0 block h-full w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+      class="absolute inset-0 block h-full w-full touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid"
       :class="dragging ? 'cursor-grabbing' : hot ? 'cursor-pointer' : 'cursor-grab'"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"

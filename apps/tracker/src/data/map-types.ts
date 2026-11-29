@@ -41,7 +41,7 @@ export interface MapPoint {
   x: number
   y: number
   z: number
-  /** WorldArea LEVEL_2 id, 0 if none. */
+  /** WorldArea LEVEL_1 id (areaID1, same as collections' scenePoints.area), 0 if none. */
   area: number
   /** MapLayerFloor id, 0 = surface. */
   floor: number
@@ -71,11 +71,21 @@ export interface LayerGroup {
   floors: number[]
 }
 
+/** One built picture layer of a floor: its centre and size in game units. */
+export interface FloorPicture {
+  layer: number
+  x: number
+  z: number
+  w: number
+  h: number
+}
+
 export interface LayerFloor {
   id: number
   group: number
   level: number
-  picture?: { layer: number; x: number; z: number; w: number; h: number }
+  /** Every built picture layer of the floor, in layer order (drawn in that order). */
+  pictures?: FloorPicture[]
 }
 
 export interface FloorShape {

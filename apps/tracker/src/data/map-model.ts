@@ -1,0 +1,469 @@
+/**
+ * The interactive map's pure model (docs/plans/interactive-map.md, phase 1):
+ * projection, the game's zoom, which tiles to draw, the account's point
+ * states, the floor group in view, the HoYoLAB link, search and the saved
+ * filters. No Vue, no fetch: the renderer and the page build on this.
+ *
+ * The zoom and tile logic is ported from the playground's renderer
+ * (E:/gdt-playground/map/site/index.html, `GAME`, `scaleFor`/`kFor`, `draw`,
+ * `tileExists`, `updateLayers`), whose numbers were measured on recordings
+ * of the game.
+ */
+import type { GiExploration } from '@gdt/shared'
+import { MAP_HOST } from './map-host'
+import type { LayerGroup, MapInfo, MapPoint, MapText, PointKind } from './map-types'
+
+// ---- projection -----------------------------------------------------------------------------
+
+/**
+ * Game units to picture px at the map's finest zoom (maxZoom). Screen right
+ * is −z, up is +x: px = (zOrigin − z)·ppu, py = (xOrigin − x)·ppu.
+ */
+export function worldToPx(map: MapInfo, x: number, z: number): { px: number; py: number } {
+  return { px: (map.zOrigin - z) * map.ppu, py: (map.xOrigin - x) * map.ppu }
+}
+
+/** Picture px at maxZoom back to game units. */
+export function pxToWorld(map: MapInfo, px: number, py: number): { x: number; z: number } {
+  return { x: map.xOrigin - py / map.ppu, z: map.zOrigin - px / map.ppu }
+}
+
+// ---- the game's zoom ------------------------------------------------------------------------
+
+/**
+ * How the game's big map zooms. Lengths are the game's UI units (its canvas
+ * is 1600 × 900). Measured on a 2560×1440 recording: the zoom sits on levels
+ * 1 (in) .. 6 (out), screen px per game unit = 3.118 / level at 1440p; it
+ * opens at 3.5; the wheel moves 1/12 level a notch, the +/− buttons one
+ * level; the screen centre stays put. scale = 2 / level.
+ */
+export const GAME_ZOOM = {
+  ui: { width: 1600, height: 900 },
+  /** UI units per game unit at scale 1 (level 2). */
+  pxPerUnitAtScale1: 3.118 / 1.6 / 2,
+  /** Scale range [far, near]: levels 6 .. 1 (measured on Teyvat; other maps assumed alike). */
+  scale: [2 / 6, 2.0] as const,
+  openLevel: 3.5,
+  minLevel: 1,
+  maxLevel: 6,
+  wheelLevelPerNotch: 1 / 12,
+  buttonLevelStep: 1,
+  /** After a drag the map glides on, speed ×0.84 per 1/30 s. */
+  panGlideTau: 0.194,
+} as const
+
+/**
+ * The most zoomed-out level each kind is shown at: waypoints up to 4.4,
+ * Statues and domains at every level (measured).
+ */
+export const SHOW_POINTS_UP_TO_LEVEL: Record<PointKind, number> = {
+  waypoint: 4.4,
+  statue: Infinity,
+  domain: Infinity,
+}
+
+/** Whether a kind is drawn at a zoom level. */
+export function kindShownAt(kind: PointKind, level: number): boolean {
+  return level <= SHOW_POINTS_UP_TO_LEVEL[kind] + 1e-6
+}
+
+/** The slider (0 = far, 1 = near) moves 1 / scale linearly between the map's limits. */
+export function scaleFor(slider: number): number {
+  const [lo, hi] = GAME_ZOOM.scale
+  return 1 / (1 / hi + (1 / lo - 1 / hi) * (1 - slider))
+}
+
+export function sliderFor(scale: number): number {
+  const [lo, hi] = GAME_ZOOM.scale
+  return 1 - (1 / scale - 1 / hi) / (1 / lo - 1 / hi)
+}
+
+export const levelForScale = (scale: number): number => 2 / scale
+export const scaleForLevel = (level: number): number => 2 / level
+
+export function clampLevel(level: number): number {
+  return Math.min(GAME_ZOOM.maxLevel, Math.max(GAME_ZOOM.minLevel, level))
+}
+
+/**
+ * CSS px per UI unit for a stage of this size: the game lays its 1600 × 900
+ * canvas into the largest 16:9 box that fits.
+ */
+export function uiUnit(width: number, height: number): number {
+  const stageWidth = Math.min(width, (height * 16) / 9)
+  return (stageWidth * 9) / 16 / GAME_ZOOM.ui.height
+}
+
+/** CSS px per maxZoom picture px at a map scale (`kFor`), for `unit` CSS px per UI unit. */
+export function kFor(map: MapInfo, scale: number, unit: number): number {
+  return (GAME_ZOOM.pxPerUnitAtScale1 * scale * unit) / map.ppu
+}
+
+/** `kFor` at a zoom level (1 in .. 6 out). */
+export function kForLevel(map: MapInfo, level: number, unit: number): number {
+  return kFor(map, scaleForLevel(level), unit)
+}
+
+// ---- tiles ----------------------------------------------------------------------------------
+
+/** What the renderer looks at: the centre in maxZoom px, the box in CSS px. */
+export interface MapView {
+  cx: number
+  cy: number
+  /** CSS px per maxZoom px. */
+  k: number
+  width: number
+  height: number
+  dpr: number
+}
+
+/** The level whose pixels are at least as fine as the screen's, clamped to 0..maxZoom. */
+export function tileLevel(map: MapInfo, k: number, dpr: number): number {
+  const z = map.maxZoom + Math.ceil(Math.log2(k * dpr) - 0.2)
+  return Math.max(0, Math.min(map.maxZoom, z))
+}
+
+/** The map's `index.json`: which tiles exist, at every level. */
+export interface TileIndex {
+  has(z: number, x: number, y: number): boolean
+}
+
+/**
+ * Builds the index from `index.json`'s top-zoom tiles (`"c,r"`). A tile at
+ * a coarser level exists when any top tile under it does.
+ */
+export function tileIndex(map: MapInfo, keys: Iterable<string>): TileIndex {
+  const levels: Set<string>[] = []
+  const top = new Set<string>()
+  for (const key of keys) {
+    const m = /^(\d+),(\d+)$/.exec(key)
+    if (m) top.add(`${Number(m[1])},${Number(m[2])}`)
+  }
+  levels[map.maxZoom] = top
+  for (let z = map.maxZoom - 1; z >= 0; z--) {
+    const set = new Set<string>()
+    for (const key of levels[z + 1]!) {
+      const [c, r] = key.split(',').map(Number) as [number, number]
+      set.add(`${c >> 1},${r >> 1}`)
+    }
+    levels[z] = set
+  }
+  return {
+    has: (z, x, y) =>
+      Number.isInteger(z) &&
+      z >= 0 &&
+      z <= map.maxZoom &&
+      x >= 0 &&
+      y >= 0 &&
+      levels[z]!.has(`${x},${y}`),
+  }
+}
+
+const indexes = new WeakMap<ReadonlySet<string>, Map<MapInfo, TileIndex>>()
+function asIndex(map: MapInfo, existing: TileIndex | ReadonlySet<string>): TileIndex {
+  if (!(existing instanceof Set)) return existing as TileIndex
+  const set = existing as ReadonlySet<string>
+  let perMap = indexes.get(set)
+  if (!perMap) indexes.set(set, (perMap = new Map()))
+  let index = perMap.get(map)
+  if (!index) perMap.set(map, (index = tileIndex(map, set)))
+  return index
+}
+
+export interface TileRef {
+  z: number
+  x: number
+  y: number
+}
+
+/** Where a tile lands on screen (CSS px; already overlapped a hair so seams never show). */
+export interface PlacedTile extends TileRef {
+  dx: number
+  dy: number
+  size: number
+}
+
+/** A piece of an ancestor tile to draw while the tile itself is not loaded. */
+export interface TileFallback extends TileRef {
+  /** Start loading it if it isn't (the two nearest ancestors and levels 0..2). */
+  load: boolean
+  /** The piece of the ancestor's picture, in its own px. */
+  sx: number
+  sy: number
+  sw: number
+}
+
+export interface DrawTile extends PlacedTile {
+  /** Nearest first: draw the first one loaded. */
+  fallbacks: TileFallback[]
+  /** The next level's tiles under this one that exist: drawn on top if already loaded. */
+  children: PlacedTile[]
+}
+
+/**
+ * The tiles to draw for a view, each with its ancestor fallback list. Never
+ * lists a tile the index lacks.
+ */
+export function visibleTiles(
+  map: MapInfo,
+  view: MapView,
+  existing: TileIndex | ReadonlySet<string>,
+): { z: number; tiles: DrawTile[] } {
+  const index = asIndex(map, existing)
+  const { cx, cy, k, width, height, dpr } = view
+  const z = tileLevel(map, k, dpr)
+  const span = map.tile * 2 ** (map.maxZoom - z) // maxZoom px per tile at z
+  const x0 = cx - width / 2 / k
+  const y0 = cy - height / 2 / k
+  const x1 = cx + width / 2 / k
+  const y1 = cy + height / 2 / k
+  const sx = (x: number) => (x - cx) * k + width / 2
+  const sy = (y: number) => (y - cy) * k + height / 2
+  const cols = Math.ceil(map.width / span)
+  const rows = Math.ceil(map.height / span)
+  const c0 = Math.max(0, Math.floor(x0 / span))
+  const c1 = Math.min(cols - 1, Math.floor(x1 / span))
+  const r0 = Math.max(0, Math.floor(y0 / span))
+  const r1 = Math.min(rows - 1, Math.floor(y1 / span))
+  const pad = 0.5 / dpr
+  const tiles: DrawTile[] = []
+  for (let c = c0; c <= c1; c++) {
+    for (let r = r0; r <= r1; r++) {
+      if (!index.has(z, c, r)) continue
+      const dx = sx(c * span)
+      const dy = sy(r * span)
+      const ds = span * k
+      const fallbacks: TileFallback[] = []
+      for (let up = 1; up <= z; up++) {
+        const pz = z - up
+        const ax = c >> up
+        const ay = r >> up
+        if (!index.has(pz, ax, ay)) continue
+        const part = map.tile / (1 << up)
+        fallbacks.push({
+          z: pz,
+          x: ax,
+          y: ay,
+          load: up <= 2 || pz <= 2,
+          sx: (c - (ax << up)) * part,
+          sy: (r - (ay << up)) * part,
+          sw: part,
+        })
+      }
+      const children: PlacedTile[] = []
+      if (z < map.maxZoom) {
+        for (let i = 0; i < 2; i++) {
+          for (let j = 0; j < 2; j++) {
+            if (!index.has(z + 1, c * 2 + i, r * 2 + j)) continue
+            children.push({
+              z: z + 1,
+              x: c * 2 + i,
+              y: r * 2 + j,
+              dx: dx + (i * ds) / 2 - pad,
+              dy: dy + (j * ds) / 2 - pad,
+              size: ds / 2 + 2 * pad,
+            })
+          }
+        }
+      }
+      tiles.push({
+        z,
+        x: c,
+        y: r,
+        dx: dx - pad,
+        dy: dy - pad,
+        size: ds + 2 * pad,
+        fallbacks,
+        children,
+      })
+    }
+  }
+  return { z, tiles }
+}
+
+/** A tile's picture on gi-cdn. */
+export function tileUrl(map: MapInfo, z: number, x: number, y: number, host = MAP_HOST): string {
+  return `${host}${map.id}/${map.rev}/tiles/${z}/${x}/${y}.webp`
+}
+
+/** The map's list of top-zoom tiles that exist. */
+export function indexUrl(map: MapInfo, host = MAP_HOST): string {
+  return `${host}${map.id}/${map.rev}/index.json`
+}
+
+// ---- the account's points -------------------------------------------------------------------
+
+/** unknown = no account, or the capture has no exploration for that scene. */
+export type PointState = 'unlocked' | 'locked' | 'unknown'
+
+/**
+ * Each point's state from the newest capture's `gi_exploration`, whose
+ * `scenes[scene].points` holds the unlocked point numbers (as the World
+ * page reads them). Pass null when there is no account or the capture left
+ * exploration out (gi_off): every point is then unknown.
+ */
+export function pointStates(
+  points: readonly MapPoint[],
+  exploration?: GiExploration | null,
+): Map<number, PointState> {
+  const scenes = exploration?.scenes
+  const unlocked = new Map<number, Set<number>>()
+  const states = new Map<number, PointState>()
+  for (const p of points) {
+    const got = scenes?.[String(p.scene)]
+    if (!got || !Array.isArray(got.points)) {
+      states.set(p.id, 'unknown')
+      continue
+    }
+    let set = unlocked.get(p.scene)
+    if (!set) unlocked.set(p.scene, (set = new Set(got.points)))
+    states.set(p.id, set.has(p.point) ? 'unlocked' : 'locked')
+  }
+  return states
+}
+
+// ---- floors ---------------------------------------------------------------------------------
+
+/** The floor list shows within this many game units of a group's bounds (the game's 300). */
+export const FLOOR_GROUP_NEAR = 300
+
+/** The smallest layer group of the map's scene whose bounds (plus 300 units) hold the view centre. */
+export function floorGroupInView(
+  map: MapInfo,
+  groups: readonly LayerGroup[],
+  view: Pick<MapView, 'cx' | 'cy'>,
+): LayerGroup | null {
+  const { x, z } = pxToWorld(map, view.cx, view.cy)
+  const n = FLOOR_GROUP_NEAR
+  let best: LayerGroup | null = null
+  let bestArea = Infinity
+  for (const g of groups) {
+    if (g.scene !== map.scene) continue
+    const lx = Math.min(g.x0, g.x1)
+    const hx = Math.max(g.x0, g.x1)
+    const lz = Math.min(g.z0, g.z1)
+    const hz = Math.max(g.z0, g.z1)
+    if (x < lx - n || x > hx + n || z < lz - n || z > hz + n) continue
+    const area = (hx - lx) * (hz - lz)
+    if (area < bestArea) {
+      best = g
+      bestArea = area
+    }
+  }
+  return best
+}
+
+// ---- HoYoLAB --------------------------------------------------------------------------------
+
+const tenth = (v: number) => Math.round(v * 10) / 10 + 0 // + 0 turns −0 into 0
+
+/** A spot on HoYoLAB's map: hx = −s·z + a, hy = −s·x + b. Null when the map has no HoYoLAB twin. */
+export function hoyolabCenter(
+  map: MapInfo,
+  x: number,
+  z: number,
+): { hx: number; hy: number } | null {
+  const h = map.hoyolab
+  if (!h) return null
+  return { hx: tenth(-h.s * z + h.a), hy: tenth(-h.s * x + h.b) }
+}
+
+/**
+ * "Open on HoYoLAB" for a spot. The URL format is UNVERIFIED (T3 checks it
+ * in a browser); this is the one place that builds it.
+ */
+export function hoyolabLink(map: MapInfo, x: number, z: number): string | null {
+  const c = hoyolabCenter(map, x, z)
+  if (!c || !map.hoyolab) return null
+  return (
+    'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=en-us' +
+    `#/map/${map.hoyolab.mapId}?center=${c.hx.toFixed(1)},${c.hy.toFixed(1)}&zoom=0`
+  )
+}
+
+// ---- search ---------------------------------------------------------------------------------
+
+/** Case and accent folding (like lib/search.ts, without its locale import). */
+export function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** A point's shown name: its own (domains, Statues), else its kind's label (waypoints). */
+export function pointName(point: MapPoint, text: MapText): string {
+  return text.points[String(point.id)] || text.labels[point.kind] || ''
+}
+
+/** Points whose name holds the query, names starting with it first; nothing for an empty query. */
+export function searchPoints(
+  points: readonly MapPoint[],
+  text: MapText,
+  query: string,
+): MapPoint[] {
+  const q = foldText(query)
+  if (!q) return []
+  const starts: MapPoint[] = []
+  const inside: MapPoint[] = []
+  for (const p of points) {
+    const name = foldText(pointName(p, text))
+    const at = name.indexOf(q)
+    if (at === 0) starts.push(p)
+    else if (at > 0) inside.push(p)
+  }
+  return [...starts, ...inside]
+}
+
+// ---- saved filters --------------------------------------------------------------------------
+
+/** Every kind, in the menu's order. Append-only like `PointKind`. */
+export const POINT_KINDS: readonly PointKind[] = ['waypoint', 'statue', 'domain']
+
+/** Phase 1's maps (Tea Time's world maps, D9). */
+export const MAP_IDS: readonly string[] = [
+  'teyvat',
+  'enkanomiya',
+  'chasm',
+  'sea-of-bygone-eras',
+  'ancient-sacred-mountain',
+  'frost-moon',
+  'temple-of-space',
+]
+
+export interface MapViewSettings {
+  map: string
+  kinds: PointKind[]
+  hideFound: boolean
+}
+
+export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<MapViewSettings> = Object.freeze({
+  map: 'teyvat',
+  kinds: [...POINT_KINDS],
+  hideFound: false,
+})
+
+/**
+ * Reads saved filters of any age: unknown maps fall back to the default,
+ * unknown kinds are dropped (kinds keep the menu's order, no repeats; an
+ * empty list stays empty: the visitor turned every kind off).
+ */
+export function normalizeMapViewSettings(
+  raw: unknown,
+  maps: readonly string[] = MAP_IDS,
+): MapViewSettings {
+  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const fallbackMap = maps.includes(DEFAULT_MAP_VIEW_SETTINGS.map)
+    ? DEFAULT_MAP_VIEW_SETTINGS.map
+    : (maps[0] ?? DEFAULT_MAP_VIEW_SETTINGS.map)
+  const map = typeof value.map === 'string' && maps.includes(value.map) ? value.map : fallbackMap
+  const kinds = Array.isArray(value.kinds)
+    ? POINT_KINDS.filter((kind) => (value.kinds as unknown[]).includes(kind))
+    : [...DEFAULT_MAP_VIEW_SETTINGS.kinds]
+  const hideFound =
+    typeof value.hideFound === 'boolean' ? value.hideFound : DEFAULT_MAP_VIEW_SETTINGS.hideFound
+  return { map, kinds, hideFound }
+}

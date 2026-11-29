@@ -1,0 +1,256 @@
+# Interactive map
+
+Status: plan, revised 2026-11-30 after a research swarm. Nothing built. **No UI is built before the design phase (step 0) is approved.**
+
+- Research notes (local, private): `E:/gdt-playground/refs/map/`. Files:
+  - `recommendation.md`
+  - the two critiques
+  - four lane reports
+  - `appsample-features.md`
+  - `scratch/transforms.json`
+- Open decisions are marked **[user]**.
+
+## Goal
+
+A map of Teyvat on teyvat.me that looks like the in-game map, drawn from the game's own map art. On top of it goes the account's own progress:
+- which waypoints, Statues and domains are unlocked;
+- which areas are revealed and how explored they are;
+- later, the chests Capture saw.
+
+The map works signed out. A signed-in account (or guest) sees its own state.
+
+## What we have
+
+- **Map art and geometry, from the game client:** `E:/gdt-playground/map`, built 2026-10-19.
+  - Tiles: 512 px WebP pyramids for 18 maps (Teyvat, Enkanomiya, the Chasm, Sea of Bygone Eras, Simulanka, Ancient Sacred Mountain, Lunar Highlands, Temple of Space, Golden Apple, teapots…). That is 9,284 files, 80 MB.
+  - Geometry: one map square is 1,024 game units; screen right = −z, up = +x.
+  - Canvas renderer that matches the game's zoom within 0.02%.
+  - Underground: `layers.js` has every layer group, floor outline and floor point. The floor pictures (253, placed from the client's `Floor_<id>` prefabs) are in the auto-macro-builder copy. **No floor switch was ever finished.**
+- **Points, newer set:** Tea Time's `assets/points.json` (7.2, 2026-11-23).
+  - Teyvat: 1,031 points over 7 maps: 681 waypoints, 65 Statues, 77 domains, 65 other teleports. Then the Frost Moon's waypoints and transits, plus Enkanomiya, the Chasm, the Sea, Ancient Sacred Mountain and Temple of Space.
+  - Ours is 7.1, Teyvat only: 641 / 63 / 77.
+  - The builder moves into genshin-game-data and is rebuilt per patch, so neither copy stays the source.
+- **The account's map state, already uploaded** as `gi_exploration`:
+  - unlocked points per scene;
+  - revealed areas;
+  - exploration per area;
+  - Statue levels, domains cleared, offerings, reputation.
+
+  Shown today on Collections → World.
+- **HoYoLAB's official map.** Facts checked 2026-11-30:
+  - **Contents:** 90,360 points on Teyvat under 719 labels. Chests: 3,600 on Teyvat (Common 1,485 / Exquisite 1,131 / Precious 392 / Luxurious 176 / Remarkable 416); about 4,000 over 7 maps.
+  - **Coordinates:** already game units. Our own fit over 818 shared points gives `map = (−z − 748.2, −x + 2327.8)`, scale 1.000, median error 4 units. Six other maps fit too, each with its own scale.
+  - **CORS:** the API allows only `act.hoyolab.com`, so teyvat.me pages cannot read it.
+  - **Terms:** the COGNOSPHERE terms forbid copying, republishing or scraping service content.
+- **Packets (7.2):**
+  - Entity-appear is command 4469, list on field 2. The gadget fields are unchanged from 7.1: gadget_id, group, config, state, position.
+  - Gadget states: 0 = closed, **101 = locked** (a puzzle chest), 102 = opened, which is never sent.
+  - Real tiered chests are an allow-list of 136 gadget ids (`SceneObj_*Chest_<kind>_Lv1-5`), not GadgetExcel `type == Chest` (321 ids, which include investigation spots and props).
+  - Positions repeat exactly between sightings.
+  - The 7.2 opening message (7.1's `WorldChestOpenNotify`) is **not yet proven** on a real trace.
+
+## Phases
+
+### The user's direction from the first design round (2026-11-30)
+
+- **A public page like `/fun`**, open signed out.
+  - Signed in: marks are stored with us and Capture fills them.
+  - Signed out: everything is stored in this browser only (the Fun pattern).
+- **It shows everything**, not just what can be collected: teleports, chests, puzzles, oculi, enemies, local specialties, ores…
+- **Icons are the game's own, from our datamine:** the chest icon (closed / opened), oculus item icons, enemy portraits (`UI_MonsterIcon_*`), item icons, waypoint, statue, domain marks.
+- **Layout:**
+  - A's floating top-left menu, like appsample and the official map;
+  - C's detailed sidebar;
+  - D's floor picker;
+  - not B.
+- That combination is option E on the design canvas: https://claude.ai/artifact/W3HEqFL9T3SipmARDV2RBB.
+- **Approved by the user on 2026-11-30, after three rounds of polish.** The marker rules agreed in those rounds:
+  - Waypoints, Statues of The Seven and domains use the game's own map marks, with no pin.
+  - Everything else is a standard round pin with a point, with the game's icon inside, sized per icon from its measured empty margin so the visible art fills about 80% of the head. All pins are one size.
+  - Chests use the game's generic chest icon (`UI_Icon_Chest_Normal` / `_Open`) on a pin filled by tier: grey Common, blue Exquisite, purple Precious, gold Luxurious. Tier dots sit on top of the pin: 1 dot, 2 side by side, 3 as a triangle, 4 as a 2×2 square.
+  - Enemies show their portrait cropped to a circle, with "×N" for a group.
+  - Not yet seen: a dashed ring and "?". Opened or found: 30% opacity plus a ✓ (opened chests use the open-chest icon).
+  - Zoomed out: only waypoints, Statues and domains, with a "Zoom in to see chests, enemies and more" note.
+  - Signed out: "Saved in this browser" plus Sign in in the bar.
+
+### 0. Design phase (before any UI)
+
+A/B/C/D options in Claude Design on the Tracker Design System, asked with the question tool. Cover:
+- where the map lives (its own section, Collections → World, or a public `/map` like `/fun`);
+- the full-screen layout at 390 / 1366 / 1920 px;
+- the filter panel and category groups;
+- point states (unlocked / locked / opened / seen), never by hue alone;
+- the floor panel;
+- the point card;
+- the account switcher on the public page.
+
+### 1. The map, the account's unlocked points, underground floors
+
+- **Game data:** a new `@gdt/game-data/map` section, built from the dump plus the client decoder and rebuilt per patch (a `patch-checklist.md` step). It holds:
+  - maps, regions, layers and floors;
+  - points per scene (id, kind, position, floor, name text key in 15 languages).
+- **Tiles:**
+  - On gi-cdn (workers.dev), never teyvat.me.
+  - Static, about 9.3k files.
+  - Their own service-worker cache.
+  - Per patch, rebuild only the maps that changed.
+- **Viewer:** the canvas renderer as a Vue component (no new dependency), with:
+  - map switcher and region list;
+  - search;
+  - filters by kind;
+  - a link per point (`?p=<scene>:<id>`).
+- **Underground floors:**
+  - A floor panel opens when a point on a floor is picked, and a "show layers" toggle draws every floor.
+  - The floor art goes over the base map, which dims.
+  - Dotted lines run from a floor's entrances to the picked point.
+  - Floor pictures come from the `Floor_<id>` prefabs.
+- **Personal layer:** from the newest capture that shared `gi_exploration`; it follows gi_off and time travel.
+  - Unlocked vs locked waypoints, Statues and domains.
+  - Revealed areas.
+  - A "left to explore" list of areas under 100%, most left first.
+  - Statue levels in the region panel.
+- **"Open on HoYoLAB"** on every point: a link to their map at the same spot, with our transform turning game units into their coordinates. Their chests, puzzles and guides stay one click away. It carries none of their data.
+  - Verify the link format in a browser first.
+- **Not in phase 1:** shading areas at 100% as "all chests done". The area table has no outlines (WorldAreaConfigData rows carry none), and it would tell the player nothing the game's own % doesn't.
+- **Modes:** guest and demo through the route emulation; staff Inspect read-only.
+- **Cost:** tiles static ($0). The personal layer reads data the account already loads; no new D1 rows.
+
+### 2. Our own marker dataset (the user's decision, 2026-11-30)
+
+**Decision:** we build our own data for every marker kind (chests, oculi, Seelies, puzzles, specialties, enemies…), so every position is in game units and consistent with our tiles and points. We copy no one's markers.
+
+Chest and collectible positions are not in the client data, so the dataset grows from three sources:
+1. **The game's own points** (phase 1): waypoints, Statues, domains, and anything else the client data places.
+2. **Capture sightings** (option B below, now the chosen source):
+   - Each opted-in Capture reports the collectible gadgets it saw: scene, group, config, gadget id, exact position.
+   - A marker enters the public set only once k ≥ 3 distinct accounts agree on the exact position.
+   - Privacy design from the sightings lane:
+     - opt-in;
+     - only gadgets not yet public;
+     - one batch a day with no times;
+     - own world only, never as a co-op guest;
+     - unlinkable per-marker tokens, deleted once the marker is promoted.
+   - Defences against fake reports (Capture is open source):
+     - k-agreement;
+     - group-neighbour and map-bounds checks;
+     - caps per user;
+     - a review queue for conflicts.
+   - Published as a static file through the daily game-data release (about $0 at the baseline).
+   - The 7.2 shape is known: entity-appear command 4469, list on field 2. A gadget allow-list per kind goes in game data (chests: 136 ids).
+3. **Community submissions** (phase 4): signed-in users place missing markers with a note, screenshot or video. A marker is checked against Capture sightings where they exist, else by votes and staff review.
+
+What this means for launch:
+- It fills slowly. New patch areas take about 50 opted-in users; the old map takes 300–1,000 over months.
+- So the map launches with the game's points, the account's own chests and the HoYoLAB link, and the markers grow from there.
+- Show per region how complete our data is, never a false "all found".
+
+**Seed and score (the user, 2026-11-30, second answer):**
+- **No integrations for now.** We build ours first; asking appsample or anyone else waits.
+- **Seed from existing data: HoYoLAB's official positions.**
+  - We use HoYoLAB rather than appsample because appsample's chest counts equal HoYoLAB's exactly, so it is a copy of the same data, and its own additions carry no licence.
+  - Only id, kind/tier, position, floor and difficulty are taken: no contributor text, screenshots, videos or names.
+  - Converted to game units with our own fit.
+  - The user's call (2026-11-30, revised): copy the positions once, convert them to our format and scale, and host them as our own data. appsample is acceptable as the source too, since it is reformatted the same way.
+  - The user accepts the terms risk (COGNOSPHERE §7(c)) and overrides the Enka-style rule for this source.
+  - Recorded so it isn't forgotten: a coordinate transform is reversible, so the copied positions stay recognisable as theirs. Rescaling or reformatting does not change that; only Capture-confirmed positions replacing them over time does.
+  - Recommended still: keep this set out of the public MIT `teyvat.me-game-data` copy, so we don't relicense someone else's data as MIT.
+- **Every marker has a score** = the number of distinct accounts whose Capture saw it at that position.
+  - Seed markers show from the start, marked as unconfirmed.
+  - A Capture sighting that matches a seed marker raises its score and moves it to the exact game position, so the dataset becomes ours over time.
+  - Packet-only markers (no seed) show once the score reaches k = 3.
+  - The point card shows the score ("seen by N players").
+  - A seed marker never confirmed after its area is well covered is flagged for review, not deleted.
+
+Line kept: markers appear on the website only after the daily batch, never live. A known risk the user should weigh: publishing positions learned from packets is more exposed than what a hand-placed community map shows.
+
+#### Options considered before the decision
+
+- **A-link (decided, phase 1):** the "Open on HoYoLAB" link above. $0, low risk.
+- **A-snap: a positions-only copy** of HoYoLAB's chests, oculi and puzzles. That is `[id, tier, x, y, floor, difficulty]`, 74 KB gzipped, refreshed daily.
+  - About $0 at the baseline.
+  - It needs the user to **override the Enka-style rule** (if a third party's API can't be called from the browser, drop it rather than relay it) and to accept a **medium terms risk** (COGNOSPHERE terms §7(c)).
+  - If chosen, it must:
+    - stay out of `@gdt/game-data`, out of the public `teyvat.me-game-data` copy and out of teyvat.me's assets;
+    - live on its own host (not gi-cdn, so a notice can't take the game art down with it);
+    - load only in the browser and never be indexed;
+    - never copy contributor text, screenshots, videos or names.
+  - Removing it later removes only the live file; copies already served stay.
+- **B: crowd sightings from Capture.** Not now.
+  - Privacy: it is new location data.
+  - Poisoning: Capture is open source, so anyone can send fake reports.
+  - Slow: a well-explored account sees 0–7 real chests an hour; the old map needs 300–1,000 opted-in users over months.
+  - It also publishes chests seen only through packets.
+  - Revisit only if A-snap is refused and Capture is large.
+- **C: no copied markers:** the map shows the game's own points, the account's Capture chests (phase 3) where Capture saw them, and A-link.
+
+### 3. The account's own chests from Capture (the user: yes, 2026-11-30)
+
+The server never sends opened chests. In 92k entity-appear messages over ~69 h of 7.2 logs, no state 102 appeared; opened chests are simply absent. So:
+- chests opened before Capture ran can't be seen (only hand marks reach them);
+- Capture can report the chests it saw still closed, and the ones opened while it ran.
+
+- **New optional key `gi_chests`** (additive), per scene:
+  - `seen`: chests Capture saw still closed (`group:config`, tier, exact position);
+  - `opened`: chests opened while Capture ran.
+- What `seen` answers: "where are the chests I walked past and left", from the account's own evidence, with no third-party data and no crowd.
+- Opened chests drop out of `seen`.
+- **Times (the user: keep them, 2026-11-30):**
+  - The server sends no opening time: 7.1's `WorldChestOpenNotify` holds only scene, group and config. So Capture stamps the opening with its own clock when it sees it.
+  - Stored with the account's own data only: it is cheap, and it never goes into the shared marker set, whose batches carry no times.
+  - `gi_chests` gets its own gi_off switch and an entry on the privacy page (it is a timed record of where the player was).
+- **Delivery:** in snapshots only, never in live batches; shown after the session.
+- **Before building:**
+  - one real recording near chests to prove the 7.2 opening and appear shapes (Capture finds them by shape);
+  - the chest allow-list built into game data.
+- **Matching to A-snap ids** (if it exists): same tier, mutual nearest within 12 units, the second-nearest at least 2× as far, same floor underground. The rate is unknown until real sightings are tested.
+- **Never:**
+  - "probably opened", the absence guess: 19–47% of chests spawn only on a trigger, and send ranges are 20–80 m;
+  - any live "unopened chests near you" view, or sorting by the player's live position. That is the map-hack line, and it would put Capture users' accounts at risk.
+- **Hand marks:**
+  - On our own markers (they have stable ids).
+  - Stored as one blob per account and scene, never one row per chest (that is ~10× the cost and over D1's 10 GB cap).
+  - Synced lazily (page hide, or once a minute): about $20/month at the baseline.
+  - Includes "mark all in this area".
+
+### 4. Community layer (in the plan: the user, 2026-11-30)
+
+It also feeds the marker dataset (phase 2, source 3).
+
+Ideas from community maps (we take no data from them; their markers, comments and screenshots carry no licence):
+- **Comments on a point:** screenshots, a YouTube link played in place, votes, ordered by votes plus the reader's language. Moderation goes through staff tools; reports; a sign-in is needed to post.
+- **User pins and routes:**
+  - private by default;
+  - routes snap to real points;
+  - "show related kinds" in one tap;
+  - publishing one is a one-way lock, so it can't be edited into bait later;
+  - the share quota grows with likes.
+
+Its detailed plan still needs research and costing:
+- moderation load;
+- storage of user images (R2);
+- abuse;
+- cost at the baseline;
+- legal handling of user content.
+
+Out of scope on the website:
+- an overlay over the game window;
+- reading the screen or minimap;
+- anything that drives the game.
+
+## Rules that apply
+
+- Colour-blind safe point states.
+- Layouts survive real data.
+- The map chunk and data load only on the map page.
+- No unreleased content.
+- Phase 1 is a y bump of the tracker; one push per phase.
+
+## Open questions for the user
+
+Decided 2026-11-30:
+- own marker data for every kind (phase 2), seeded from HoYoLAB's positions, with a score from Capture sightings;
+- no integrations for now;
+- `gi_chests` yes, with Capture's own opening times;
+- the community layer in the plan.
+
+Still open: where the map lives (decided in the design phase).

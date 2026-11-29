@@ -1,0 +1,330 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_MAP_VIEW_SETTINGS,
+  floorGroupInView,
+  hoyolabCenter,
+  hoyolabLink,
+  indexUrl,
+  kForLevel,
+  kindShownAt,
+  levelForScale,
+  normalizeMapViewSettings,
+  pointStates,
+  pxToWorld,
+  scaleFor,
+  searchPoints,
+  sliderFor,
+  tileIndex,
+  tileLevel,
+  tileUrl,
+  uiUnit,
+  visibleTiles,
+  worldToPx,
+  type MapView,
+} from '../map-model'
+import type { LayerGroup, MapInfo, MapPoint, MapText } from '../map-types'
+import fixture from './fixtures/map-fixture.json'
+
+const maps = fixture.maps as MapInfo[]
+const teyvat = maps.find((m) => m.id === 'teyvat')!
+const enkanomiya = maps.find((m) => m.id === 'enkanomiya')!
+const points = fixture.points as MapPoint[]
+const groups = fixture.groups as LayerGroup[]
+const text = fixture.text as MapText
+
+const view = (over: Partial<MapView>): MapView => ({
+  cx: 0,
+  cy: 0,
+  k: 1,
+  width: 1000,
+  height: 600,
+  dpr: 1,
+  ...over,
+})
+
+describe('projection', () => {
+  it('puts game units on the maxZoom picture (right = −z, up = +x)', () => {
+    const { px, py } = worldToPx(teyvat, 1993.7, -874.2)
+    expect(px).toBeCloseTo(34516.4, 6)
+    expect(py).toBeCloseTo(20588.6, 6)
+  })
+
+  it('round-trips', () => {
+    for (const p of points) {
+      const map = maps.find((m) => m.scene === p.scene)!
+      const { px, py } = worldToPx(map, p.x, p.z)
+      const back = pxToWorld(map, px, py)
+      expect(back.x).toBeCloseTo(p.x, 9)
+      expect(back.z).toBeCloseTo(p.z, 9)
+    }
+  })
+})
+
+describe('the game zoom', () => {
+  it('runs from level 6 (slider 0) to level 1 (slider 1), opening at 3.5', () => {
+    expect(levelForScale(scaleFor(0))).toBeCloseTo(6, 9)
+    expect(levelForScale(scaleFor(1))).toBeCloseTo(1, 9)
+    expect(levelForScale(scaleFor(0.5))).toBeCloseTo(3.5, 9)
+    expect(sliderFor(scaleFor(0.3))).toBeCloseTo(0.3, 9)
+  })
+
+  it('hides waypoints past level 4.4, never Statues or domains', () => {
+    expect(kindShownAt('waypoint', 4.4)).toBe(true)
+    expect(kindShownAt('waypoint', 4.5)).toBe(false)
+    expect(kindShownAt('statue', 6)).toBe(true)
+    expect(kindShownAt('domain', 6)).toBe(true)
+  })
+
+  it('measures the screen like the game (1.2 px a UI unit at 1080p)', () => {
+    expect(uiUnit(1920, 1080)).toBeCloseTo(1.2, 9)
+    expect(uiUnit(1080, 1920)).toBeCloseTo(1080 / 1600, 9)
+    // 3.118 / 1.6 / 2 UI units a game unit at level 2, two picture px a unit on Teyvat
+    expect(kForLevel(teyvat, 2, 1.2)).toBeCloseTo(0.584625, 9)
+  })
+})
+
+describe('tile level', () => {
+  it('picks the level whose pixels are at least as fine as the screen', () => {
+    expect(tileLevel(teyvat, 1, 1)).toBe(7)
+    expect(tileLevel(teyvat, 0.6, 1)).toBe(7)
+    expect(tileLevel(teyvat, 0.57, 1)).toBe(6)
+    expect(tileLevel(teyvat, 0.5, 1)).toBe(6)
+    expect(tileLevel(teyvat, 0.5, 2)).toBe(7)
+    expect(tileLevel(teyvat, 0.1, 1)).toBe(4)
+    expect(tileLevel(teyvat, 0.1, 3)).toBe(6)
+  })
+
+  it('clamps to 0..maxZoom', () => {
+    expect(tileLevel(teyvat, 4, 2)).toBe(7)
+    expect(tileLevel(teyvat, 0.001, 1)).toBe(0)
+    expect(tileLevel(enkanomiya, 2, 1)).toBe(3)
+  })
+})
+
+describe('tiles', () => {
+  const keys = ['0,0', '1,0', '2,3', '5,5']
+  const index = tileIndex(enkanomiya, keys)
+
+  it('knows which tiles exist at every level', () => {
+    expect(index.has(3, 2, 3)).toBe(true)
+    expect(index.has(3, 1, 1)).toBe(false)
+    expect(index.has(2, 1, 1)).toBe(true)
+    expect(index.has(1, 0, 0)).toBe(true)
+    expect(index.has(1, 1, 1)).toBe(true)
+    expect(index.has(0, 0, 0)).toBe(true)
+    expect(index.has(4, 0, 0)).toBe(false)
+    expect(index.has(3, -1, 0)).toBe(false)
+  })
+
+  it('lists only tiles the index has', () => {
+    const { z, tiles } = visibleTiles(
+      enkanomiya,
+      view({ cx: 1024, cy: 1024, width: 2048, height: 2048 }),
+      index,
+    )
+    expect(z).toBe(3)
+    expect(tiles.map((t) => `${t.x},${t.y}`).sort()).toEqual(['0,0', '1,0', '2,3'])
+    for (const t of tiles) {
+      expect(index.has(t.z, t.x, t.y)).toBe(true)
+      for (const f of t.fallbacks) expect(index.has(f.z, f.x, f.y)).toBe(true)
+      for (const c of t.children) expect(index.has(c.z, c.x, c.y)).toBe(true)
+    }
+  })
+
+  it('takes the index.json set as it is, and never lists anything for an empty one', () => {
+    const v = view({ cx: 1024, cy: 1024, width: 2048, height: 2048 })
+    expect(visibleTiles(enkanomiya, v, new Set(keys)).tiles).toHaveLength(3)
+    expect(visibleTiles(enkanomiya, v, new Set()).tiles).toEqual([])
+  })
+
+  it('places a tile on screen', () => {
+    const { tiles } = visibleTiles(
+      enkanomiya,
+      view({ cx: 1024, cy: 1024, width: 2048, height: 2048 }),
+      index,
+    )
+    const t = tiles.find((t) => t.x === 1 && t.y === 0)!
+    expect(t.dx).toBeCloseTo(512 - 0.5, 9)
+    expect(t.dy).toBeCloseTo(-0.5, 9)
+    expect(t.size).toBeCloseTo(513, 9)
+  })
+
+  it('falls back to the nearest ancestors, with the piece of each to draw', () => {
+    const { tiles } = visibleTiles(
+      enkanomiya,
+      view({ cx: 1024, cy: 1536, width: 2048, height: 2048 }),
+      index,
+    )
+    const t = tiles.find((t) => t.x === 2 && t.y === 3)!
+    expect(t.fallbacks).toEqual([
+      { z: 2, x: 1, y: 1, load: true, sx: 0, sy: 256, sw: 256 },
+      { z: 1, x: 0, y: 0, load: true, sx: 256, sy: 384, sw: 128 },
+      { z: 0, x: 0, y: 0, load: true, sx: 128, sy: 192, sw: 64 },
+    ])
+  })
+
+  it('loads only the two nearest ancestors and levels 0..2', () => {
+    const top = tileIndex(teyvat, ['40,30'])
+    const { px, py } = { px: 40 * 512 + 256, py: 30 * 512 + 256 }
+    const { z, tiles } = visibleTiles(
+      teyvat,
+      view({ cx: px, cy: py, width: 100, height: 100 }),
+      top,
+    )
+    expect(z).toBe(7)
+    expect(tiles).toHaveLength(1)
+    expect(tiles[0]!.fallbacks.map((f) => [f.z, f.load])).toEqual([
+      [6, true],
+      [5, true],
+      [4, false],
+      [3, false],
+      [2, true],
+      [1, true],
+      [0, true],
+    ])
+  })
+
+  it('lists the existing children to draw over a coarse tile', () => {
+    const { z, tiles } = visibleTiles(
+      enkanomiya,
+      view({ cx: 1536, cy: 1536, width: 1536, height: 1536, k: 0.5 }),
+      index,
+    )
+    expect(z).toBe(2)
+    const first = tiles.find((t) => t.x === 0 && t.y === 0)!
+    expect(first.children.map((c) => `${c.z}/${c.x},${c.y}`)).toEqual(['3/0,0', '3/1,0'])
+    expect(tiles.find((t) => t.x === 1 && t.y === 1)!.children.map((c) => `${c.x},${c.y}`)).toEqual(
+      ['2,3'],
+    )
+  })
+
+  it('builds gi-cdn addresses', () => {
+    expect(tileUrl(teyvat, 7, 40, 30)).toBe(
+      'https://gi-cdn.ley-courier.workers.dev/map/teyvat/7.2/tiles/7/40/30.webp',
+    )
+    expect(indexUrl(teyvat, 'https://example.test/map/')).toBe(
+      'https://example.test/map/teyvat/7.2/index.json',
+    )
+  })
+})
+
+describe('point states', () => {
+  it('marks unlocked and locked points of a captured scene, unknown elsewhere', () => {
+    const states = pointStates(points, { scenes: { '3': { points: [5, 1], areas: [] } } })
+    expect(Object.fromEntries(states)).toEqual({
+      300005: 'unlocked',
+      300001: 'unlocked',
+      300003: 'locked',
+      300900: 'locked',
+      500010: 'unknown',
+    })
+  })
+
+  it('gives unknown without an account or when gi_off left exploration out', () => {
+    for (const exploration of [undefined, null, {}, { statues: {} }]) {
+      const states = pointStates(points, exploration)
+      expect([...states.values()].every((s) => s === 'unknown')).toBe(true)
+      expect(states.size).toBe(points.length)
+    }
+  })
+})
+
+describe('floor group in view', () => {
+  const centreAt = (x: number, z: number) => {
+    const { px, py } = worldToPx(teyvat, x, z)
+    return { cx: px, cy: py }
+  }
+
+  it('finds the group within 300 units of the centre', () => {
+    expect(floorGroupInView(teyvat, groups, centreAt(-2300, -4280))?.id).toBe(31101)
+    expect(floorGroupInView(teyvat, groups, centreAt(-2060.1 + 250, -4280))?.id).toBe(31101)
+    expect(floorGroupInView(teyvat, groups, centreAt(-2060.1 + 350, -4280))).toBeNull()
+  })
+
+  it("picks the smallest, of this map's scene only", () => {
+    const big: LayerGroup = { ...groups[0]!, id: 1, x0: -3000, z0: -5000, x1: -1000, z1: -3000 }
+    const other: LayerGroup = {
+      ...groups[0]!,
+      id: 2,
+      scene: 5,
+      x0: -2310,
+      x1: -2290,
+      z0: -4290,
+      z1: -4270,
+    }
+    expect(floorGroupInView(teyvat, [big, ...groups, other], centreAt(-2300, -4280))?.id).toBe(
+      31101,
+    )
+    expect(floorGroupInView(teyvat, [big, other], centreAt(-2300, -4280))?.id).toBe(1)
+  })
+})
+
+describe('HoYoLAB', () => {
+  it("puts a Teyvat spot on HoYoLAB's map", () => {
+    expect(hoyolabCenter(teyvat, 1993.7, -874.2)).toEqual({ hx: 126, hy: 334.1 })
+    expect(hoyolabLink(teyvat, 1993.7, -874.2)).toBe(
+      'https://act.hoyolab.com/ys/app/interactive-map/index.html?lang=en-us#/map/2?center=126.0,334.1&zoom=0',
+    )
+  })
+
+  it('has no link for a map without a HoYoLAB twin', () => {
+    expect(hoyolabCenter(enkanomiya, 0, 0)).toBeNull()
+    expect(hoyolabLink(enkanomiya, 0, 0)).toBeNull()
+  })
+})
+
+describe('search', () => {
+  const ids = (query: string) => searchPoints(points, text, query).map((p) => p.id)
+
+  it('finds names whatever the case and accents, waypoints by their label', () => {
+    expect(ids('temple')).toEqual([300001])
+    expect(ids('TEMPLÉ  of')).toEqual([300001])
+    expect(ids('wolf')).toEqual([300001])
+    expect(ids('waypoint')).toEqual([300005, 300900, 500010])
+    expect(ids('Statue')).toEqual([300003])
+  })
+
+  it('lists names that start with the query first', () => {
+    expect(ids('t')).toEqual([300005, 300001, 300900, 500010, 300003])
+  })
+
+  it('finds nothing for an empty query', () => {
+    expect(ids('')).toEqual([])
+    expect(ids('  ')).toEqual([])
+    expect(ids('no such place')).toEqual([])
+  })
+})
+
+describe('saved filters', () => {
+  it('fills defaults', () => {
+    expect(normalizeMapViewSettings(undefined)).toEqual(DEFAULT_MAP_VIEW_SETTINGS)
+    expect(normalizeMapViewSettings('x')).toEqual(DEFAULT_MAP_VIEW_SETTINGS)
+    expect(DEFAULT_MAP_VIEW_SETTINGS).toEqual({
+      map: 'teyvat',
+      kinds: ['waypoint', 'statue', 'domain'],
+      hideFound: false,
+    })
+  })
+
+  it('drops unknown maps and kinds', () => {
+    expect(
+      normalizeMapViewSettings({
+        map: 'simulanka',
+        kinds: ['domain', 'chest', 'waypoint', 'domain'],
+        hideFound: true,
+      }),
+    ).toEqual({ map: 'teyvat', kinds: ['waypoint', 'domain'], hideFound: true })
+    expect(normalizeMapViewSettings({ map: 'frost-moon', kinds: [], hideFound: 'yes' })).toEqual({
+      map: 'frost-moon',
+      kinds: [],
+      hideFound: false,
+    })
+  })
+
+  it('checks the map against the maps loaded', () => {
+    expect(normalizeMapViewSettings({ map: 'chasm' }, ['enkanomiya']).map).toBe('enkanomiya')
+    expect(normalizeMapViewSettings({ map: 'enkanomiya' }, ['teyvat', 'enkanomiya']).map).toBe(
+      'enkanomiya',
+    )
+  })
+})

@@ -1,0 +1,34 @@
+{
+  "maps": [
+    { "id": "teyvat", "scene": 3, "rev": "7.2", "tile": 512, "maxZoom": 7, "ppu": 2, "xOrigin": 12288, "zOrigin": 16384, "width": 45056, "height": 38912,
+      "hoyolab": { "mapId": 2, "a": -748.2, "b": 2327.8, "s": 1 } },
+    { "id": "enkanomiya", "scene": 5, "rev": "7.2", "tile": 512, "maxZoom": 3, "ppu": 1, "xOrigin": 2048, "zOrigin": 2048, "width": 3072, "height": 3072 }
+  ],
+  "points": [
+    { "id": 300005, "scene": 3, "point": 5, "kind": "waypoint", "x": 1993.7, "y": 212.2, "z": -874.2, "area": 6, "floor": 0, "flags": 0 },
+    { "id": 300003, "scene": 3, "point": 3, "kind": "statue", "x": 1859.3, "y": 258.0, "z": -575.6, "area": 6, "floor": 0, "flags": 0 },
+    { "id": 300001, "scene": 3, "point": 1, "kind": "domain", "x": 2163.7, "y": 235.4, "z": -1642.4, "area": 2, "floor": 0, "flags": 0 },
+    { "id": 300900, "scene": 3, "point": 900, "kind": "waypoint", "x": -2300.0, "y": 180.0, "z": -4280.0, "area": 300, "floor": 3110101, "flags": 1 },
+    { "id": 500010, "scene": 5, "point": 10, "kind": "waypoint", "x": 120.0, "y": 50.0, "z": -300.0, "area": 0, "floor": 0, "flags": 2 }
+  ],
+  "regions": [
+    { "id": 1, "group": 10, "sort": 100, "scenes": [3], "x": 1993.7, "z": -874.2, "point": 5 }
+  ],
+  "groups": [
+    { "id": 31101, "scene": 3, "defaultFloor": 3110101, "area": 300, "x0": -2444.6, "z0": -4544.1, "x1": -2060.1, "z1": -4196.8, "floors": [3110101, 3110102] }
+  ],
+  "floors": [
+    { "id": 3110101, "group": 31101, "level": -1, "picture": { "layer": 3110101, "x": -2300.0, "z": -4300.0, "w": 290, "h": 301 } },
+    { "id": 3110102, "group": 31101, "level": -2 }
+  ],
+  "floorShapes": [
+    { "floor": 3110101, "polys": [ { "y0": 200.9, "y1": 216.8, "pts": [[-2376.6, -4286.6], [-2304.2, -4330.1], [-2238.9, -4298.1], [-2311.0, -4196.8]] } ] }
+  ],
+  "text": {
+    "maps": { "teyvat": "Teyvat", "enkanomiya": "Enkanomiya" },
+    "regions": { "1": "Mondstadt" },
+    "floors": { "3110101": "Araumi Ruins: B1", "3110102": "Araumi Ruins: B2" },
+    "points": { "300001": "Temple of the Wolf", "300003": "Statue of The Seven" },
+    "labels": { "waypoint": "Teleport Waypoint", "statue": "Statue of The Seven", "domain": "Domain" }
+  }
+}

@@ -123,7 +123,7 @@
       "3": "Difficile",
       "4": "Ⓜ️"
     },
-    "hardestHint": "Le carte più difficili. Ogni pescata ne contiene al massimo una.",
+    "hardestHint": "Le carte più difficili.",
     "categoryTitle": "Categoria",
     "category": {
       "all": "Tutte",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "Niente audio",
         "text": "Il gioco è senza audio."
+      },
+      "teamRandomizer": {
+        "title": "Gruppi casuali",
+        "text": "Estrai la squadra a caso e gioca con quello che esce."
       },
       "protagonist": {
         "title": "Protagonista",

@@ -123,7 +123,7 @@
       "3": "ハード",
       "4": "Ⓜ️"
     },
-    "hardestHint": "最も難しいカードです。1回に引かれるのは1枚までです。",
+    "hardestHint": "最も難しいカードです。",
     "categoryTitle": "カテゴリ",
     "category": {
       "all": "すべて",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "音なし",
         "text": "ゲームをミュートにします。"
+      },
+      "teamRandomizer": {
+        "title": "チームランダマイザー",
+        "text": "チームをランダムに決めて、出た編成で挑みます。"
       },
       "protagonist": {
         "title": "主人公",

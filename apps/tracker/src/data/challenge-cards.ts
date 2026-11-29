@@ -14,7 +14,7 @@
 /** 0 trivial, 1 easy, 2 medium, 3 hard, 4 the hardest (shown as Ⓜ️). 1-3 are what devices stored before 0 and 4 existed. */
 export const CARD_LEVELS = [0, 1, 2, 3, 4] as const
 export type CardLevel = (typeof CARD_LEVELS)[number]
-/** The hardest level: its cards are in the deck only when asked for, one per draw. */
+/** The hardest level: its cards are in the deck only when asked for. */
 export const HARDEST: CardLevel = 4
 /** The levels the level chips narrow by; the hardest has its own switch. */
 export const PLAIN_LEVELS: readonly CardLevel[] = [0, 1, 2, 3]
@@ -65,7 +65,7 @@ interface Extra {
 const pool =
   (category: CardCategory) =>
   (id: string, level: CardLevel, icon: CardIcon, extra: Extra = {}): ChallengeCard => {
-    const groups = [...(extra.groups ?? []), ...(level === HARDEST ? ['hardest'] : [])]
+    const groups = extra.groups ?? []
     return {
       id,
       category,
@@ -99,6 +99,10 @@ export const CHALLENGE_CARDS: readonly ChallengeCard[] = [
   team('fourStarCharacters', 4, 'team', { groups: ['rarity', 'traveler'] }),
   team('twoCharacters', 3, 'team', { ...solo, groups: ['size'] }),
   team('oneCharacter', 4, 'team', { ...solo, groups: ['size', 'swaps', 'allBursts'] }),
+  // The Team randomizer page picks the team, so no other card may say who comes.
+  team('teamRandomizer', 3, 'team', {
+    groups: ['elements', 'regions', 'rarity', 'weaponType', 'size', 'traveler', 'picks'],
+  }),
 
   // Gear: weapons, artifacts and sets.
   gear('refinementOne', 2, 'sword'),

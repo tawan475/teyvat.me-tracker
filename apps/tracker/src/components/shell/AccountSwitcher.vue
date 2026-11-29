@@ -6,7 +6,8 @@ import { onClickOutside } from '@vueuse/core'
 import { Check, ChevronsUpDown, Mail, Plus, UserRound } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import { t } from '@/i18n'
-import { useAccounts } from '@/stores/accounts'
+import { rememberLast, useAccounts } from '@/stores/accounts'
+import { isFunRoute } from './nav'
 
 /**
  * The current account and the way to switch. In the full sidebar the list
@@ -61,13 +62,31 @@ function initial(account: AccountResponse): string {
   return account.uid?.charAt(0) || '#'
 }
 
-/** Keep the same section when switching accounts. */
+/**
+ * Keep the same section when switching accounts. The `/fun` pages name no
+ * account: the link stays there and `pick` makes the account the one they show.
+ */
 function targetFor(id: number) {
+  if (isFunRoute(route.name)) return route.fullPath
   const name =
     typeof route.name === 'string' && route.name.startsWith('account-')
       ? route.name
       : 'account-overview'
   return { name, params: { accountId: id } }
+}
+
+function pick(id: number) {
+  if (isFunRoute(route.name)) rememberLast(id)
+}
+
+function pickInList(id: number) {
+  pick(id)
+  open.value = false
+}
+
+function pickInDialog(id: number) {
+  pick(id)
+  dialog.value = false
 }
 
 function onButton() {
@@ -133,7 +152,7 @@ function onButton() {
           :aria-selected="account.id === currentId"
           class="flex min-h-9 items-center gap-2 px-3 text-sm hover:bg-surface-overlay"
           :title="sharedTitle(account)"
-          @click="open = false"
+          @click="pickInList(account.id)"
         >
           <span class="min-w-0 flex-1 truncate">{{ accounts.displayName(account) }}</span>
           <span v-if="account.owner" class="max-w-24 shrink-0 truncate text-xs text-text-muted">{{
@@ -181,7 +200,7 @@ function onButton() {
               :class="account.id === currentId ? 'bg-surface-overlay' : ''"
               :aria-current="account.id === currentId ? 'true' : undefined"
               :autofocus="account.id === currentId || undefined"
-              @click="dialog = false"
+              @click="pickInDialog(account.id)"
             >
               <span
                 class="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent/15 text-sm font-bold text-accent-text"

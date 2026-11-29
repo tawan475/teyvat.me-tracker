@@ -123,7 +123,7 @@
       "3": "Sulit",
       "4": "Ⓜ️"
     },
-    "hardestHint": "Kartu tersulit. Sekali ambil paling banyak berisi satu.",
+    "hardestHint": "Kartu tersulit.",
     "categoryTitle": "Kategori",
     "category": {
       "all": "Semua",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "Tanpa suara",
         "text": "Suara game dimatikan."
+      },
+      "teamRandomizer": {
+        "title": "Pengacak party",
+        "text": "Acak timnya dan mainkan apa pun yang keluar."
       },
       "protagonist": {
         "title": "Tokoh utama",

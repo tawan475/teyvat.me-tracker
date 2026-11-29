@@ -123,7 +123,7 @@
       "3": "Difficile",
       "4": "Ⓜ️"
     },
-    "hardestHint": "Les cartes les plus difficiles. Un tirage en contient une au plus.",
+    "hardestHint": "Les cartes les plus difficiles.",
     "categoryTitle": "Catégorie",
     "category": {
       "all": "Toutes",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "Sans son",
         "text": "Le son du jeu est coupé."
+      },
+      "teamRandomizer": {
+        "title": "Équipes aléatoires",
+        "text": "Tirez l'équipe au hasard et jouez avec ce qui sort."
       },
       "protagonist": {
         "title": "Protagoniste",

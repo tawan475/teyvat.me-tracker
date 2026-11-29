@@ -123,7 +123,7 @@
       "3": "困难",
       "4": "Ⓜ️"
     },
-    "hardestHint": "最难的卡牌。每次抽取至多出现一张。",
+    "hardestHint": "最难的卡牌。",
     "categoryTitle": "分类",
     "category": {
       "all": "全部",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "静音",
         "text": "游戏全程静音。"
+      },
+      "teamRandomizer": {
+        "title": "队伍随机器",
+        "text": "随机抽取队伍，抽到什么就用什么。"
       },
       "protagonist": {
         "title": "主角",

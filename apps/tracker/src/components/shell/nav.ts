@@ -60,7 +60,17 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
 ]
 
 /** Pages without a nav entry of their own, lit as the section they open from. */
-export const NAV_PARENT: Readonly<Record<string, string>> = {}
+export const NAV_PARENT: Readonly<Record<string, string>> = {
+  // Fun is `/fun` for everyone (views/FunPublicView.vue), inside the app's frame when signed in.
+  'fun-public': 'account-fun',
+  'fun-public-team-randomizer': 'account-fun',
+  'fun-public-boss-randomizer': 'account-fun',
+  'fun-public-challenge-cards': 'account-fun',
+  'fun-public-wheel': 'account-fun',
+}
+
+/** Whether the route is one of the `/fun` pages, which name no account. */
+export const isFunRoute = (name: unknown): boolean => String(name ?? '') in NAV_PARENT
 
 export interface StaffSection extends AccountSection {
   /** The node the page needs (the Worker checks it again). */

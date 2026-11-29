@@ -450,6 +450,26 @@ cards nobody can check (No Melt no Vaporize, No main DPS), cards for one
 place only, and Starter team / Random team (neither enters the Theater).
 The ideas list and the deck draft are session notes, not in the repo.
 
+### Built 2026-11-29: one address for Fun (1.19.16)
+
+The owner's call: Fun is `/fun` and `/fun/<slug>` for everyone, so a link
+copied from the app opens for someone signed out. `views/FunPublicView.vue`
+is still the routes' component; signed in it shows `views/FunAppFrame.vue`
+instead: the app's own frame (AppShell, live updates) around
+`components/fun/FunPages.vue`, over the account last opened on the device
+(`lastAccountId`, the one the frame's switcher shows). Picking another
+account there stays on the page and changes that account
+(`AccountSwitcher` `pick`). With no Genshin account the pages run as signed
+out. `/app/a/<id>/fun/...` redirects there and makes `<id>` the account
+shown; `/demo/fun/...` redirects too (the demo's sidebar links `/fun`).
+Guest mode keeps `/guest/fun` (`views/account/FunView.vue`). The prerendered
+Fun pages stay hidden while the device keeps a signed-in user (index.html's
+head script reads `gdt:boot-cache`). No time travel clock on `/fun`.
+
+Also: a draw may hold several of the hardest cards (the shared `hardest`
+group is gone, the owner called the limit a bug), a Hard card "Team
+randomizer" (62 cards), and Fun in the landing page's top bar.
+
 ### Built (2026-11-24, local commits)
 
 - **Phase 0**, genshin-game-data 773f0ea + a13482c: catalog columns `body`,

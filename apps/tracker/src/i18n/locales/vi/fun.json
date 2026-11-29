@@ -123,7 +123,7 @@
       "3": "Khó",
       "4": "Ⓜ️"
     },
-    "hardestHint": "Những thẻ khó nhất. Mỗi lần rút có tối đa một thẻ.",
+    "hardestHint": "Những thẻ khó nhất.",
     "categoryTitle": "Nhóm",
     "category": {
       "all": "Tất cả",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "Không âm thanh",
         "text": "Tắt tiếng trò chơi."
+      },
+      "teamRandomizer": {
+        "title": "Xếp đội ngẫu nhiên",
+        "text": "Chọn đội ngẫu nhiên và chơi với đội được chọn."
       },
       "protagonist": {
         "title": "Nhân vật chính",

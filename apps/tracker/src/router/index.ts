@@ -11,7 +11,7 @@ import { loadSignInOptions } from '@/components/oauth/oauth'
 import { keepPast, takeLeaving } from '@/data/time-travel'
 import type { PageKey } from '@/components/shell/nav'
 import { setPublicPage } from '@/lib/theme'
-import { useAccounts } from '@/stores/accounts'
+import { rememberLast, useAccounts } from '@/stores/accounts'
 import { useSession } from '@/stores/session'
 import { installDocumentMeta } from './document-meta'
 import { setAppRouter } from './instance'
@@ -54,6 +54,12 @@ const COLLECTION_TAB_PATTERN =
 const WISH_BANNER_PATTERN = 'character|weapon|standard|chronicled|beginners'
 // data/endgame.ts ENDGAME_MODES (kept here: the router is startup code, the data module isn't).
 const ENDGAME_MODE_PATTERN = 'abyss|theater|stygian'
+
+/** The account an old in-app Fun link named: `/fun` shows it once the list is in (the guard below). */
+let funAccount: number | null = null
+
+/** `/fun`, or one of its pages; a slug no page has ends on the hub (the `/fun/:page(.*)` redirect). */
+const funPath = (page: unknown) => (typeof page === 'string' && page ? `/fun/${page}` : '/fun')
 
 const account = (
   path: string,
@@ -492,16 +498,16 @@ const router = createRouter({
               () => import('@/views/account/EndgameView.vue'),
               true,
             ),
-            // Any slug: FunView shows the hub for one no page has (components/fun/pages.ts).
-            account(
-              'fun/:page?',
-              'account-fun',
-              'fun',
-              () => import('@/views/account/FunView.vue'),
-              {
-                param: 'page',
+            // Fun moved to `/fun` (one address for everyone, 2026-11-29): old links
+            // land there, over the account they named.
+            {
+              path: 'fun/:page?',
+              name: 'account-fun',
+              redirect: (to) => {
+                funAccount = Number(to.params.accountId)
+                return { path: funPath(to.params.page), hash: to.hash, query: {} }
               },
-            ),
+            },
             account(
               'wishes',
               'account-wishes',
@@ -597,9 +603,12 @@ const router = createRouter({
           () => import('@/views/account/EndgameView.vue'),
           true,
         ),
-        demoPage('fun/:page?', 'fun', 'fun', () => import('@/views/account/FunView.vue'), {
-          param: 'page',
-        }),
+        // The demo's Fun is `/fun` too.
+        {
+          path: 'fun/:page?',
+          name: 'demo-fun',
+          redirect: (to) => ({ path: funPath(to.params.page), hash: to.hash, query: {} }),
+        },
         demoPage(
           'wishes',
           'wishes',
@@ -747,7 +756,17 @@ router.beforeEach(async (to) => {
     if (session.status === 'unknown') startLoadingAhead(to)
   }
   // The demo too: its bar offers sign-up, or the user's own accounts.
-  if (to.meta.auth || to.meta.guest || to.meta.demo || to.meta.local || to.name === 'landing') {
+  // Fun too: signed in, its pages show inside the app's frame.
+  // (By name: the nav module is not startup code.)
+  const fun = String(to.name ?? '').startsWith('fun-public')
+  if (
+    to.meta.auth ||
+    to.meta.guest ||
+    to.meta.demo ||
+    to.meta.local ||
+    fun ||
+    to.name === 'landing'
+  ) {
     await session.ensureLoaded()
   }
 
@@ -765,7 +784,11 @@ router.beforeEach(async (to) => {
       replace: true,
     }
   }
-  if (to.meta.auth) await useAccounts().ensureLoaded()
+  if (to.meta.auth || (fun && session.status === 'signed-in')) await useAccounts().ensureLoaded()
+  if (fun && funAccount !== null) {
+    if (useAccounts().byId.has(funAccount)) rememberLast(funAccount)
+    funAccount = null
+  }
 })
 
 /**

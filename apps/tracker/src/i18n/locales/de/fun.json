@@ -123,7 +123,7 @@
       "3": "Schwer",
       "4": "Ⓜ️"
     },
-    "hardestHint": "Die schwersten Karten. Ein Zug enthält höchstens eine davon.",
+    "hardestHint": "Die schwersten Karten.",
     "categoryTitle": "Kategorie",
     "category": {
       "all": "Alle",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "Kein Ton",
         "text": "Das Spiel ist stummgeschaltet."
+      },
+      "teamRandomizer": {
+        "title": "Truppen-Zufallsgenerator",
+        "text": "Würfle das Team zufällig aus und spiele, was herauskommt."
       },
       "protagonist": {
         "title": "Hauptfigur",

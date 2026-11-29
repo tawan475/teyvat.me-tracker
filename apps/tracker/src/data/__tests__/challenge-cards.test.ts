@@ -94,7 +94,7 @@ describe('challenge cards', () => {
     expect(
       CHALLENGE_CARDS.filter((c) => c.mode === 'coop').every((c) => c.category === 'party'),
     ).toBe(true)
-    expect(CHALLENGE_CARDS).toHaveLength(61)
+    expect(CHALLENGE_CARDS).toHaveLength(62)
   })
 
   it('draw different cards, as many as asked while the deck lasts', () => {
@@ -126,7 +126,6 @@ describe('challenge cards', () => {
         const hand = drawCards(deck, 99, random)
         const groups = hand.flatMap((c) => c.groups ?? [])
         expect(new Set(groups).size).toBe(groups.length)
-        expect(hand.filter((c) => c.level === HARDEST).length).toBeLessThanOrEqual(1)
         // Nothing more fits: every card left shares a group with one drawn.
         const taken = new Set(groups)
         for (const c of deck)
@@ -135,6 +134,11 @@ describe('challenge cards', () => {
       // The count the page offers can always be drawn in the deck's own order.
       expect(drawable(deck)).toBe(drawCards(deck, 99, () => 0).length)
     }
+    // A draw may hold several of the hardest cards (the user's call).
+    const hardest = CHALLENGE_CARDS.filter((c) =>
+      listsCard(c, { mode: 'solo', timed: false, levels: [], hardest: true }),
+    )
+    expect(drawable(hardest)).toBeGreaterThan(3)
     // A card drawn beside one already on the table keeps to the rule too.
     expect(drawCards(artifacts, 1, Math.random, [artifacts[0]!])).toEqual([])
   })

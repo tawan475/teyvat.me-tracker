@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
 import { ArrowLeft, Globe, Moon, Sun } from 'lucide-vue-next'
@@ -31,7 +31,13 @@ import { useSession } from '@/stores/session'
  * language, theme, Sign in, Open the tracker), the visitor's light or dark
  * theme (the routes are `themed`), the app's content column, a plain footer
  * line.
+ *
+ * Signed in, the same addresses show inside the app's own frame instead
+ * (FunAppFrame, the owner's call 2026-11-29: one address per Fun page, so a
+ * link copied from the app opens for anyone). The frame's code loads only
+ * then.
  */
+const FunAppFrame = defineAsyncComponent(() => import('./FunAppFrame.vue'))
 const route = useRoute()
 const session = useSession()
 const feedback = useFeedback()
@@ -73,7 +79,8 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--app-bar-b
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-surface-base text-text-primary">
+  <FunAppFrame v-if="signedIn" :slug="page?.slug ?? null" />
+  <div v-else class="flex min-h-dvh flex-col bg-surface-base text-text-primary">
     <!-- Solid, no backdrop blur, like the app's bar. -->
     <header
       ref="bar"

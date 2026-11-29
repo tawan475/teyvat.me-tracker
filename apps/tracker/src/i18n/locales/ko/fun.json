@@ -123,7 +123,7 @@
       "3": "어려움",
       "4": "Ⓜ️"
     },
-    "hardestHint": "가장 어려운 카드입니다. 한 번에 최대 1장만 나옵니다.",
+    "hardestHint": "가장 어려운 카드입니다.",
     "categoryTitle": "분류",
     "category": {
       "all": "전체",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "무음",
         "text": "게임 소리를 끕니다."
+      },
+      "teamRandomizer": {
+        "title": "파티 랜덤 뽑기",
+        "text": "팀을 무작위로 뽑고, 나온 대로 플레이합니다."
       },
       "protagonist": {
         "title": "주인공",

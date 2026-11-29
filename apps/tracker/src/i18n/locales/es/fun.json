@@ -123,7 +123,7 @@
       "3": "Difícil",
       "4": "Ⓜ️"
     },
-    "hardestHint": "Las cartas más difíciles. Cada mano lleva una como mucho.",
+    "hardestHint": "Las cartas más difíciles.",
     "categoryTitle": "Categoría",
     "category": {
       "all": "Todas",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "Sin sonido",
         "text": "El juego está en silencio."
+      },
+      "teamRandomizer": {
+        "title": "Equipos al azar",
+        "text": "Saca el equipo al azar y juega con lo que salga."
       },
       "protagonist": {
         "title": "Protagonista",

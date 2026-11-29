@@ -36,6 +36,7 @@ const languageName = computed(() => LANGUAGE_NAMES[locale.value])
         <a href="#capture">{{ $t('landing.nav.app') }}</a>
         <a href="#video">{{ $t('landing.nav.video') }}</a>
         <a href="#faq">{{ $t('landing.nav.faq') }}</a>
+        <RouterLink :to="{ name: 'fun-public' }">{{ $t('shell.nav.fun') }}</RouterLink>
       </div>
       <div class="nav-r">
         <div class="nav-socs">

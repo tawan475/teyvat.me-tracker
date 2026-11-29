@@ -123,7 +123,7 @@
       "3": "Hard",
       "4": "Ⓜ️"
     },
-    "hardestHint": "The hardest cards. A draw holds one at most.",
+    "hardestHint": "The hardest cards.",
     "categoryTitle": "Category",
     "category": {
       "all": "All",
@@ -369,6 +369,10 @@
       "noSound": {
         "title": "No sound",
         "text": "The game is muted."
+      },
+      "teamRandomizer": {
+        "title": "Team randomizer",
+        "text": "Roll the team at random and play what comes up."
       },
       "protagonist": {
         "title": "Protagonist",

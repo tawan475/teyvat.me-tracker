@@ -1,5 +1,5 @@
 /* Service worker, emitted as /sw.js by the `service-worker` plugin in vite.config.ts,
- * which replaces the four placeholders below. Plain JS on purpose: it runs as-is.
+ * which replaces the five placeholders below. Plain JS on purpose: it runs as-is.
  *
  * - The hashed build files (/assets/*) live in one cache across builds: a
  *   file's name changes with its content, so install fetches only the startup
@@ -19,6 +19,11 @@
  *   any origin), so only real image responses are kept, never an error page or an opaque
  *   response (which would also count megabytes against the storage quota).
  *   Bump IMAGES' version to drop them.
+ * - Map tiles and floor pictures (URLs under the map host, gi-cdn's /map/,
+ *   src/data/map-host.ts) are kept cache-first in their own bounded cache, so
+ *   panning the map never pushes the icons out of IMAGES. They are matched
+ *   before the image hosts (gi-cdn is one of those too). Their URLs carry a
+ *   revision, so a kept tile never goes stale. Bump MAP's version to drop them.
  * - Notifications (the planner's resin alerts) are shown by the open page
  *   through here; a click focuses a tab of the site or opens the page.
  */
@@ -39,7 +44,12 @@ const IMAGES = 'gdt-images-v2'
  * this many: a large account's weapons, artifacts, materials and splashes fit.
  */
 const MAX_IMAGES = 8000
-const KEEP = [IMAGES, ASSETS]
+/** URL prefixes of the map tiles and floor pictures (checked before IMAGE_HOSTS). */
+const MAP_PREFIXES = __MAP_PREFIXES__
+const MAP = 'gdt-map-v1'
+/** Teyvat alone has ~6,000 tiles; a visitor sees a fraction of them. */
+const MAX_MAP = 6000
+const KEEP = [IMAGES, ASSETS, MAP]
 
 const isAsset = (path) => path.startsWith('/assets/')
 
@@ -166,6 +176,31 @@ async function cacheImage(request) {
   return response
 }
 
+/** When MAP was last trimmed: a burst of tiles trims it once, not per tile (trim reads every key). */
+let mapTrimmedAt = 0
+
+/** Map tiles and floor pictures: cache-first by URL, keeping only `image/*` answers, at most MAX_MAP. */
+async function cacheMap(request) {
+  const cache = await caches.open(MAP)
+  const hit = await cache.match(request.url)
+  if (hit) return hit
+  let response
+  try {
+    response = await fetch(request.url, { mode: 'cors', credentials: 'omit' })
+  } catch {
+    return fetch(request)
+  }
+  if (response.ok && (response.headers.get('content-type') ?? '').startsWith('image/')) {
+    await cache.put(request.url, response.clone())
+    const now = Date.now()
+    if (now - mapTrimmedAt > 10000) {
+      mapTrimmedAt = now
+      trim(MAP, MAX_MAP)
+    }
+  }
+  return response
+}
+
 async function navigate(event) {
   try {
     const preloaded = await event.preloadResponse
@@ -184,6 +219,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
 
+  if (MAP_PREFIXES.some((prefix) => request.url.startsWith(prefix))) {
+    event.respondWith(cacheMap(request))
+    return
+  }
   if (IMAGE_HOSTS.includes(url.hostname)) {
     event.respondWith(cacheImage(request))
     return

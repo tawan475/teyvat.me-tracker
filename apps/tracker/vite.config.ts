@@ -9,6 +9,8 @@ import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
 import { GI_CDN_HOST, IMAGE_HOST } from '@gdt/game-data/image-url'
+// TODO(T4): MAP_HOST comes from '@gdt/game-data/image-url' once game data exports it.
+import { MAP_HOST } from './src/data/map-host.ts'
 import { prerender, sitemap } from './build/prerender.ts'
 import { scriptBundle } from './build/script-bundle.ts'
 import { noDevVars } from './build/no-dev-vars.ts'
@@ -44,6 +46,8 @@ const migrations = readdirSync(new URL('./migrations', import.meta.url))
 
 /** Where game images load from, as the game data says (src/lib/assets.ts uses the same). */
 const imageHosts = [IMAGE_HOST, GI_CDN_HOST].map((url) => new URL(url).hostname)
+/** Map tiles and floor pictures: their own service-worker cache, matched before the image hosts. */
+const mapPrefixes = [MAP_HOST]
 
 /** index.html's preconnect to the image host. */
 function imageHostPreconnect(): Plugin {
@@ -136,6 +140,7 @@ function serviceWorker(): Plugin {
           ),
         )
         .replace('__IMAGE_HOSTS__', JSON.stringify(imageHosts))
+        .replace('__MAP_PREFIXES__', JSON.stringify(mapPrefixes))
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })
     },
   }

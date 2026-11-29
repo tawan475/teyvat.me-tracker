@@ -10,8 +10,8 @@
  * of the game.
  */
 import type { GiExploration } from '@gdt/shared'
-import { MAP_HOST } from './map-host'
-import type { LayerGroup, MapInfo, MapPoint, MapText, PointKind } from './map-types'
+import { FLOOR_REV, MAP_HOST } from './map-host'
+import type { LayerFloor, LayerGroup, MapInfo, MapPoint, MapText, PointKind } from './map-types'
 
 // ---- projection -----------------------------------------------------------------------------
 
@@ -480,4 +480,165 @@ export function normalizeMapViewSettings(
   const hideFound =
     typeof value.hideFound === 'boolean' ? value.hideFound : DEFAULT_MAP_VIEW_SETTINGS.hideFound
   return { map, kinds, hideFound }
+}
+
+// ---- the canvas renderer's pure parts (components/map/MapCanvas.vue) ------------------------
+
+/**
+ * CSS px per UI unit for the map's box. A landscape box is the game's
+ * stage (`uiUnit`). A portrait box is read as the game on a phone held
+ * sideways: the short side is the stage's 900-unit height, so marks and the
+ * zoom keep a usable size at 390 px (the plain stage would make a waypoint
+ * 8 px wide there).
+ */
+export function screenUnit(width: number, height: number): number {
+  return height > width ? uiUnit(height, width) : uiUnit(width, height)
+}
+
+/** The game's map marks per kind: gi-cdn sprite names and their size in sprite px. */
+export const MAP_MARKS: Readonly<
+  Record<PointKind, { sprite: string; width: number; height: number }>
+> = Object.freeze({
+  waypoint: Object.freeze({ sprite: 'UI_MarkTransPoint', width: 68, height: 87 }),
+  statue: Object.freeze({ sprite: 'UI_MarkGoddess1', width: 80, height: 96 }),
+  domain: Object.freeze({ sprite: 'UI_MarkTower', width: 90, height: 90 }),
+})
+
+/** Measured: every mark is drawn at 0.522 UI units per sprite px, centred, whatever the zoom. */
+export const MARK_UNITS_PER_SPRITE_PX = 0.835 / 1.6
+
+/** A mark's size on screen (CSS px) for `unit` CSS px per UI unit. */
+export function markSize(kind: PointKind, unit: number): { width: number; height: number } {
+  const mark = MAP_MARKS[kind]
+  const f = MARK_UNITS_PER_SPRITE_PX * unit
+  return { width: mark.width * f, height: mark.height * f }
+}
+
+/**
+ * Each kind fades when the zoom crosses its limit (the game's timing,
+ * measured): crossing in it waits 0.2 s then fades in over 0.12 s; crossing
+ * out it fades out over 0.09 s at once.
+ */
+export const POINT_FADE = { showDelayMs: 200, showMs: 120, hideMs: 90 } as const
+
+export interface KindFade {
+  want: boolean
+  /** When `want` last changed (ms). */
+  since: number
+  /** When the fade was last stepped (ms). */
+  at: number
+  alpha: number
+}
+
+/** Steps one kind's fade to `now`, in place. Returns true while it is still moving. */
+export function stepFade(fade: KindFade, want: boolean, now: number): boolean {
+  if (fade.want !== want) {
+    fade.want = want
+    fade.since = now
+  }
+  const dt = Math.max(0, now - fade.at)
+  fade.at = now
+  if (want && now - fade.since >= POINT_FADE.showDelayMs) {
+    fade.alpha = Math.min(1, fade.alpha + dt / POINT_FADE.showMs)
+  } else if (!want) {
+    fade.alpha = Math.max(0, fade.alpha - dt / POINT_FADE.hideMs)
+  }
+  return (want && fade.alpha < 1) || (!want && fade.alpha > 0)
+}
+
+/**
+ * A wheel event as whole notches: trackpads send small steps that add up
+ * (100 px a notch; lines are 33.3 px, pages 100). `rest` carries what is
+ * left to the next event.
+ */
+export function wheelNotches(
+  rest: number,
+  deltaY: number,
+  deltaMode: number,
+): { notches: number; rest: number } {
+  const px = deltaMode === 1 ? deltaY * 33.3 : deltaMode === 2 ? deltaY * 100 : deltaY
+  const total = rest + px
+  const notches = Math.trunc(total / 100)
+  return { notches, rest: total - notches * 100 }
+}
+
+/**
+ * The view centre (maxZoom px) after the zoom goes from `k0` to `k1` CSS px
+ * per maxZoom px, keeping the screen point (ax, ay) of a `width` × `height`
+ * box still. The box centre as the anchor keeps the centre.
+ */
+export function zoomAround(
+  cx: number,
+  cy: number,
+  k0: number,
+  k1: number,
+  ax: number,
+  ay: number,
+  width: number,
+  height: number,
+): { cx: number; cy: number } {
+  const wx = cx + (ax - width / 2) / k0
+  const wy = cy + (ay - height / 2) / k0
+  return { cx: wx - (ax - width / 2) / k1, cy: wy - (ay - height / 2) / k1 }
+}
+
+/** The map's surface tint while a floor is picked (MultilayerMapUIConfig: 0.565 grey, multiplied at 0.667). */
+export const FLOOR_DIM = { color: 'rgb(144, 144, 144)', alpha: 0.667 } as const
+
+/** A floor picture on gi-cdn. */
+export function floorPictureUrl(layer: number, host = MAP_HOST, rev = FLOOR_REV): string {
+  return `${host}floors/${rev}/${layer}.webp`
+}
+
+/**
+ * Where a floor picture lies on the maxZoom picture: `picture` gives its
+ * centre in game units and its size in game units (screen-wide w, tall h).
+ */
+export function floorPictureBox(
+  map: MapInfo,
+  picture: NonNullable<LayerFloor['picture']>,
+): { px: number; py: number; width: number; height: number } {
+  const c = worldToPx(map, picture.x, picture.z)
+  const width = picture.w * map.ppu
+  const height = picture.h * map.ppu
+  return { px: c.px - width / 2, py: c.py - height / 2, width, height }
+}
+
+/**
+ * The nearest drawn point to (x, y) whose hit radius holds it, from the
+ * first `count` entries of parallel arrays (screen x, y, radius, and an id
+ * or index); -1 when none. Later entries win a tie (drawn on top).
+ */
+export function nearestHit(
+  xs: ArrayLike<number>,
+  ys: ArrayLike<number>,
+  radii: ArrayLike<number>,
+  ids: ArrayLike<number>,
+  count: number,
+  x: number,
+  y: number,
+  minRadius = 0,
+): number {
+  let best = -1
+  let bestD = Infinity
+  for (let i = 0; i < count; i++) {
+    const dx = xs[i]! - x
+    const dy = ys[i]! - y
+    const d = dx * dx + dy * dy
+    const r = Math.max(radii[i]!, minRadius)
+    if (d <= r * r && d <= bestD) {
+      best = ids[i]!
+      bestD = d
+    }
+  }
+  return best
+}
+
+/** What the canvas reports once the view settles. */
+export interface MapViewChange {
+  /** Game units at the view centre. */
+  x: number
+  z: number
+  /** Zoom level, 1 (in) .. 6 (out). */
+  level: number
 }

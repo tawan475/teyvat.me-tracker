@@ -6,6 +6,7 @@
     "dev/*.ts",
     "build/*.ts",
     "src/router/public-pages.ts",
+    "src/data/map-host.ts",
     "drizzle.config.*",
     "vitest.config.*",
     "cypress.config.*",

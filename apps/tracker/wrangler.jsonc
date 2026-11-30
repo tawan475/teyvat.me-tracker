@@ -50,6 +50,18 @@
       "database_id": "12c947eb-37c5-4d6c-bb57-eaace7a792c3",
       "migrations_dir": "migrations-live",
     },
+    // The interactive map (docs/plans/database-growth.md): found marks,
+    // Capture's chests and the import id table, kept apart from `gdt` by
+    // purpose. PLACEHOLDER id: create it with `wrangler d1 create gdt-map
+    // --location apac` and put the id it answers here before the first deploy
+    // (README "Databases"). Its own migrations: `pnpm db:migrate:map:local|remote`
+    // (deploy.yml runs the remote one).
+    {
+      "binding": "MAP_DB",
+      "database_name": "gdt-map",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "migrations-map",
+    },
   ],
 
   // Live updates (worker/services/live.ts): one LiveHub per user holds that

@@ -301,6 +301,13 @@ describe('staff insights: features and uploads', () => {
         JSON.stringify({ resin: 160, resinFull: false, expeditions: true }),
       ),
     ])
+    // Found marks are in gdt-map: counted there, in a statement of their own.
+    await env.MAP_DB.prepare(
+      `INSERT INTO map_marks (account_id, scene, data, count, updated_at)
+       VALUES (?1, 3, x'0101', 1, ?2)`,
+    )
+      .bind(account.id, now)
+      .run()
     forget()
     const after = await owner.client.json<StaffFeatureInsights>('/api/staff/insights/features')
     const feature = (data: StaffFeatureInsights, key: string) =>
@@ -316,6 +323,8 @@ describe('staff insights: features and uploads', () => {
     expect(
       feature(after, 'achievements').changed7d - feature(before, 'achievements').changed7d,
     ).toBe(1)
+    expect(feature(after, 'mapMarks').accounts - feature(before, 'mapMarks').accounts).toBe(1)
+    expect(feature(after, 'mapMarks').changed7d - feature(before, 'mapMarks').changed7d).toBe(1)
     expect(after.alerts.devices - before.alerts.devices).toBe(1)
     expect(after.alerts.kinds.resin - before.alerts.kinds.resin).toBe(1)
     expect(after.alerts.kinds.expeditions - before.alerts.kinds.expeditions).toBe(1)

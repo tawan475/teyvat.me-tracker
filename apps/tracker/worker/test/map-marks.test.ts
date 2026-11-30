@@ -68,7 +68,9 @@ describe('map marks', () => {
     const all = await client.json<MapMarksResponse>(path(account.id))
     expect(Object.keys(all.scenes)).toEqual(['3', '7'])
     expect(all.scenes['7']!.count).toBe(1)
-    const rows = await env.DB.prepare('SELECT count(*) AS n FROM map_marks WHERE account_id = ?1')
+    const rows = await env.MAP_DB.prepare(
+      'SELECT count(*) AS n FROM map_marks WHERE account_id = ?1',
+    )
       .bind(account.id)
       .first<{ n: number }>()
     expect(rows!.n).toBe(2)
@@ -128,7 +130,7 @@ describe('map marks', () => {
     // A stored row at the limit, written as the server writes one.
     const { encodeMarks } = await import('@gdt/shared')
     const full = Array.from({ length: MAP_MARK_LIMITS.perScene }, (_, i) => i + 1)
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       'INSERT INTO map_marks (account_id, scene, data, count, updated_at) VALUES (?1, 3, ?2, ?3, 1)',
     )
       .bind(account.id, encodeMarks(full), full.length)
@@ -144,7 +146,7 @@ describe('map marks', () => {
     const { client } = await signUp()
     const account = await createAccount(client)
     const newer = new Uint8Array([2, 9, 9])
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       'INSERT INTO map_marks (account_id, scene, data, count, updated_at) VALUES (?1, 3, ?2, 2, 1)',
     )
       .bind(account.id, newer)
@@ -152,7 +154,7 @@ describe('map marks', () => {
     const refused = await patch(client, account.id, { scene: 3, add: [1] })
     expect(refused.status).toBe(409)
     expect(await errorCode(refused)).toBe('marks_format')
-    const row = await env.DB.prepare(
+    const row = await env.MAP_DB.prepare(
       'SELECT data FROM map_marks WHERE account_id = ?1 AND scene = 3',
     )
       .bind(account.id)
@@ -160,7 +162,7 @@ describe('map marks', () => {
     expect([...new Uint8Array(row!.data)]).toEqual([2, 9, 9])
   })
 
-  it('reads in one round trip and changes in two, besides the access check', async () => {
+  it("reads in one round trip and changes in two round trips' time, besides the access check", async () => {
     const { client } = await signUp()
     const account = await createAccount(client)
     const cost = (response: Response) =>
@@ -179,8 +181,10 @@ describe('map marks', () => {
       { 'x-diag-key': DIAG },
     )
     expect(changed.status).toBe(200)
-    // The row's read, then the write with the listener read (the access check is not metered).
-    expect(cost(changed)['round-trips']).toBe(2)
+    // The row's read on gdt-map, then the write there and the listener read on
+    // gdt side by side: three calls, two round trips' time (two calls before
+    // the split; the access check is not metered).
+    expect(cost(changed)['round-trips']).toBe(3)
     const read = await client.fetch(path(account.id), { headers: { 'x-diag-key': DIAG } })
     // The read.
     expect(cost(read)['round-trips']).toBe(1)
@@ -191,7 +195,9 @@ describe('map marks', () => {
     const account = await createAccount(client)
     await patch(client, account.id, { scene: 3, add: [1, 2] })
     const row = () =>
-      env.DB.prepare('SELECT hex(data) AS data, count, updated_at FROM map_marks WHERE account_id = ?1')
+      env.MAP_DB.prepare(
+        'SELECT hex(data) AS data, count, updated_at FROM map_marks WHERE account_id = ?1',
+      )
         .bind(account.id)
         .all()
     const before = (await row()).results
@@ -221,7 +227,9 @@ describe('map marks', () => {
     expect((await client.fetch(`/api/accounts/${account.id}`, { method: 'DELETE' })).status).toBe(
       204,
     )
-    const left = await env.DB.prepare('SELECT count(*) AS n FROM map_marks WHERE account_id = ?1')
+    const left = await env.MAP_DB.prepare(
+      'SELECT count(*) AS n FROM map_marks WHERE account_id = ?1',
+    )
       .bind(account.id)
       .first<{ n: number }>()
     expect(left!.n).toBe(0)

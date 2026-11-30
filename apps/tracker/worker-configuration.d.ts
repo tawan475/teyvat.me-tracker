@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	DB: D1Database;
 	LIVE_DB: D1Database;
+	MAP_DB: D1Database;
 	AUTH_LIMITER: RateLimit;
 	IMPORT_LIMITER: RateLimit;
 	RECOVERY_LIMITER: RateLimit;

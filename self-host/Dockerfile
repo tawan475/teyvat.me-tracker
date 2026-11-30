@@ -51,6 +51,7 @@ RUN npm install --prefix /app --no-save --no-audit --no-fund "wrangler@$(cat /ap
 COPY --from=build /app/apps/tracker/dist /app/apps/tracker/dist
 COPY --from=build /app/apps/tracker/migrations /app/apps/tracker/migrations
 COPY --from=build /app/apps/tracker/migrations-live /app/apps/tracker/migrations-live
+COPY --from=build /app/apps/tracker/migrations-map /app/apps/tracker/migrations-map
 COPY --from=build /app/apps/tracker/scripts/admin-grant.mjs /app/apps/tracker/scripts/admin-grant.mjs
 COPY --from=build /app/self-host/built-origin /app/self-host/built-name /app/self-host/
 COPY self-host/start.sh self-host/grant-owner self-host/site-origin.mjs /app/self-host/

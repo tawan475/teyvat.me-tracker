@@ -132,7 +132,7 @@ from `SITE_URL`.
   migrations apply at the start, so nothing else is needed for a normal
   release. When a release adds a required setting, the container refuses to
   start and names it: add it to `.env`.
-- **Backups:** the `tracker-data` volume holds everything (both databases and
+- **Backups:** the `tracker-data` volume holds everything (the three databases and
   the live-update state). Stop the container first (`docker compose stop`),
   copy the volume, then `docker compose start`. For example:
 

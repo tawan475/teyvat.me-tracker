@@ -3,12 +3,15 @@
  * themselves (Settings). One statement deletes the rows; every foreign key
  * cascades (accounts, snapshots, sections, catalog, planner, keys, sign-ins,
  * links, roles), as `test/schema.test.ts` checks. The audit rows go in the
- * same batch. Open live sockets are closed afterwards (the hub stays empty).
+ * same batch. `gdt-live` and `gdt-map` have no foreign keys into `gdt`:
+ * their rows are deleted afterwards (gdt-map's by the accounts' ids, read in
+ * the same batch). Open live sockets are closed afterwards (the hub stays empty).
  */
 
 import { ALL_PERMISSIONS } from '@gdt/shared'
 import { revokeLive } from './live'
 import { deleteUsersLiveData, liveDb } from './live-sync'
+import { deleteMapData, mapDb } from './map-db'
 
 /**
  * Deletes the users and writes `audit` in the same batch; answers the ids
@@ -20,11 +23,16 @@ export async function deleteUsers(
   audit: D1PreparedStatement[],
 ): Promise<number[]> {
   if (users.length === 0) return []
-  const results = await env.DB.batch<{ id: number }>([
+  const ids = JSON.stringify(users.map((user) => user.id))
+  const results = await env.DB.batch<{ id: number; user_id?: number }>([
     ...audit,
+    // Their accounts, read before the delete cascades into them (for gdt-map).
+    env.DB.prepare(
+      'SELECT id, user_id FROM genshin_accounts WHERE user_id IN (SELECT value FROM json_each(?1))',
+    ).bind(ids),
     env.DB.prepare(
       'DELETE FROM users WHERE id IN (SELECT value FROM json_each(?1)) RETURNING id',
-    ).bind(JSON.stringify(users.map((user) => user.id))),
+    ).bind(ids),
   ])
   const deleted = results.at(-1)!.results.map((row) => Number(row.id))
   const gone = new Set(deleted)
@@ -32,6 +40,16 @@ export async function deleteUsers(
   await deleteUsersLiveData(liveDb(env), deleted).catch((error: unknown) =>
     console.warn('live_delete_failed', String(error)),
   )
+  // Nor has gdt-map: its rows go by account id (the nightly sweep retries a failure).
+  const accounts = results
+    .at(-2)!
+    .results.filter((row) => gone.has(Number(row.user_id)))
+    .map((row) => Number(row.id))
+  if (accounts.length > 0) {
+    await deleteMapData(mapDb(env), accounts).catch((error: unknown) =>
+      console.warn('map_delete_failed', String(error)),
+    )
+  }
   // No version is newer than this: every socket of theirs closes.
   await Promise.all(
     users

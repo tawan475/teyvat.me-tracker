@@ -22,8 +22,8 @@ async function setup() {
 }
 
 /** An upload by import key, waiting for the work after its answer. */
-async function send(key: string, good: unknown, at: number) {
-  const response = await direct(`${ORIGIN}/api/genshin-accounts-public/import-by-key`, {
+async function send(key: string, good: unknown, at: number, transport = direct) {
+  const response = await transport(`${ORIGIN}/api/genshin-accounts-public/import-by-key`, {
     method: 'POST',
     headers: { 'x-import-key': key },
     body: irminsulForm(good, at),
@@ -58,7 +58,7 @@ async function snapshots(id: number): Promise<number> {
 }
 
 /** The same four uploads with and without chests: created, seen again, re-upload, created. */
-async function sideBySide() {
+async function sideBySide(transport = direct) {
   const a = await setup()
   const b = await setup()
   const answers: [unknown, unknown][] = []
@@ -70,8 +70,8 @@ async function sideBySide() {
   ]
   for (const [i, [over, at]] of steps.entries()) {
     answers.push([
-      await send(a.importKey, plain(over), at),
-      await send(b.importKey, chesty({ seen: [seen(133_004_001, i + 1)] }, over), at),
+      await send(a.importKey, plain(over), at, transport),
+      await send(b.importKey, chesty({ seen: [seen(133_004_001, i + 1)] }, over), at, transport),
     ])
   }
   return { a, b, answers }
@@ -79,10 +79,10 @@ async function sideBySide() {
 
 describe('a chest merge that goes wrong', () => {
   it('leaves uploads as they are when every write to the store is refused', async () => {
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       "CREATE TRIGGER zz_refuse_insert BEFORE INSERT ON map_chests BEGIN SELECT RAISE(ABORT, 'refused'); END",
     ).run()
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       "CREATE TRIGGER zz_refuse_update BEFORE UPDATE ON map_chests BEGIN SELECT RAISE(ABORT, 'refused'); END",
     ).run()
     try {
@@ -97,13 +97,26 @@ describe('a chest merge that goes wrong', () => {
       expect(await snapshots(b.account.id)).toBe(await snapshots(a.account.id))
       expect(await snapshots(b.account.id)).toBe(2)
     } finally {
-      await env.DB.prepare('DROP TRIGGER zz_refuse_insert').run()
-      await env.DB.prepare('DROP TRIGGER zz_refuse_update').run()
+      await env.MAP_DB.prepare('DROP TRIGGER zz_refuse_insert').run()
+      await env.MAP_DB.prepare('DROP TRIGGER zz_refuse_update').run()
     }
   })
 
+  it('leaves uploads as they are on a site without gdt-map, and merges nothing', async () => {
+    const { a, b, answers } = await sideBySide(withEnv({ MAP_DB: undefined }))
+    for (const [without, withChests] of answers) expect(withChests).toEqual(without)
+    expect(await snapshots(b.account.id)).toBe(await snapshots(a.account.id))
+    expect(await snapshots(b.account.id)).toBe(2)
+    const stored = await env.MAP_DB.prepare(
+      'SELECT count(*) AS n FROM map_chests WHERE account_id = ?1',
+    )
+      .bind(b.account.id)
+      .first<{ n: number }>()
+    expect(stored!.n).toBe(0)
+  })
+
   it('leaves uploads as they are without the table at all', async () => {
-    await env.DB.prepare('DROP TABLE map_chests').run()
+    await env.MAP_DB.prepare('DROP TABLE map_chests').run()
     const { a, b, answers } = await sideBySide()
     for (const [without, withChests] of answers) expect(withChests).toEqual(without)
     expect(await snapshots(b.account.id)).toBe(await snapshots(a.account.id))

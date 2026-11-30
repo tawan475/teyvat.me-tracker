@@ -59,6 +59,7 @@ import {
 } from '../services/live'
 import { snapshotFacts } from '../services/alerts'
 import { deleteLiveData, endJournalBehind, endJournalOn, liveDb } from '../services/live-sync'
+import { deleteMapData, mapDb } from '../services/map-db'
 import { collectAccountBlobs } from '../services/maintenance'
 import { mergeChestsAfter } from '../services/map-chests'
 import { countAccountParts, removeAccountPart } from '../services/remove-part'
@@ -162,6 +163,8 @@ export const accounts = new Hono<AppEnv>()
       .returning({ id: genshinAccounts.id })
     if (result.length === 0) throw notFound('Account')
     afterResponse(c, deleteLiveData(liveDb(c.env), [id]))
+    // gdt-map has no foreign keys either (the nightly sweep retries a failure).
+    afterResponse(c, deleteMapData(mapDb(c.env), [id]))
     notifyAccount(c, listeners, { type: 'accounts' }, c.get('userId'))
     return c.body(null, 204)
   })
@@ -364,7 +367,7 @@ export const accounts = new Hono<AppEnv>()
   .get('/:id/parts', async (c) => {
     const id = idParam(c, 'id')
     await loadAccount(getDb(c.env.DB), c.get('userId'), id, 'own')
-    return c.json<PartsResponse>(await countAccountParts(c.env.DB, liveDb(c.env), id))
+    return c.json<PartsResponse>(await countAccountParts(c.env.DB, liveDb(c.env), mapDb(c.env), id))
   })
 
   /**
@@ -377,7 +380,14 @@ export const accounts = new Hono<AppEnv>()
     const id = idParam(c, 'id')
     const body = await parseJson(c, removePartRequest)
     const account = await loadAccount(getDb(c.env.DB), c.get('userId'), id, 'own')
-    const result = await removeAccountPart(c.env.DB, liveDb(c.env), account, body.part, body.guard)
+    const result = await removeAccountPart(
+      c.env.DB,
+      liveDb(c.env),
+      mapDb(c.env),
+      account,
+      body.part,
+      body.guard,
+    )
     if (result.later) afterResponse(c, result.later())
     notifyData(c, id, result.recomputed, result.listening)
     // The "Removed from history" mark lives in the settings: open pages re-read them.

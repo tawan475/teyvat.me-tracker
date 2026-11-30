@@ -109,7 +109,7 @@ async function storeOf(client: Client, id: number): Promise<Map<number, ChestRec
 
 async function rows(accountId: number) {
   return (
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       'SELECT scene, count, opened, last_key, updated_at, hex(data) AS data FROM map_chests WHERE account_id = ?1 ORDER BY scene',
     )
       .bind(accountId)
@@ -268,7 +268,7 @@ describe('chests merged from uploads', () => {
 
   it('never overwrites a row it cannot read, and the upload still goes through', async () => {
     const { client, account, importKey } = await setup()
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       `INSERT INTO map_chests (account_id, scene, data, count, opened, updated_at)
        VALUES (?1, 3, ?2, 5, 0, 1)`,
     )

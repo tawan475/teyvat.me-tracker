@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Client, signUp } from './client'
 import { LOOKUP_SQL, importMapMarks } from '../services/map-marks-import'
 
-/** A player's own marks from HoYoLAB's map, translated by `map_import_ids` (migration 0047). */
+/** A player's own marks from HoYoLAB's map, translated by `map_import_ids` (gdt-map). */
 
 const DIAG = 'test-diag-key-test-diag-key-test-diag-key'
 
@@ -33,9 +33,9 @@ function post(client: Client, id: number, body: unknown, headers: HeadersInit = 
 
 /** A synthetic translation table: HoYoLAB (map, point) → our n, scene. */
 async function seed(rows: [map: number, point: number, n: number, scene: number][]) {
-  await env.DB.prepare('DELETE FROM map_import_ids').run()
+  await env.MAP_DB.prepare('DELETE FROM map_import_ids').run()
   for (const [map, point, n, scene] of rows) {
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       "INSERT INTO map_import_ids (source, map, point, n, scene) VALUES ('h', ?1, ?2, ?3, ?4)",
     )
       .bind(map, point, n, scene)
@@ -142,7 +142,7 @@ describe('map marks import', () => {
     const { client } = await signUp()
     const account = await createAccount(client)
     const full = Array.from({ length: MAP_MARK_LIMITS.perScene }, (_, i) => i + 1000)
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       'INSERT INTO map_marks (account_id, scene, data, count, updated_at) VALUES (?1, 3, ?2, ?3, 1)',
     )
       .bind(account.id, encodeMarks(full), full.length)
@@ -157,7 +157,7 @@ describe('map marks import', () => {
     const { client } = await signUp()
     const account = await createAccount(client)
     const full = Array.from({ length: MAP_MARK_LIMITS.perScene }, (_, i) => i + 1000)
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       'INSERT INTO map_marks (account_id, scene, data, count, updated_at) VALUES (?1, 5, ?2, ?3, 1)',
     )
       .bind(account.id, encodeMarks(full), full.length)
@@ -214,22 +214,22 @@ describe('map marks import', () => {
     const racing = (times: number): D1Database => {
       let batches = 0
       return {
-        prepare: (sql: string) => env.DB.prepare(sql),
+        prepare: (sql: string) => env.MAP_DB.prepare(sql),
         batch: async (statements: D1PreparedStatement[]) => {
           if (++batches > 1 && times-- > 0) {
-            const row = await env.DB.prepare(
+            const row = await env.MAP_DB.prepare(
               'SELECT data FROM map_marks WHERE account_id = ?1 AND scene = 5',
             )
               .bind(account.id)
               .first<{ data: ArrayBuffer }>()
             const next = [...decodeMarks(new Uint8Array(row!.data))!, extra++]
-            await env.DB.prepare(
+            await env.MAP_DB.prepare(
               'UPDATE map_marks SET data = ?2, count = ?3 WHERE account_id = ?1 AND scene = 5',
             )
               .bind(account.id, encodeMarks(next), next.length)
               .run()
           }
-          return env.DB.batch(statements)
+          return env.MAP_DB.batch(statements)
         },
       } as unknown as D1Database
     }
@@ -239,7 +239,7 @@ describe('map marks import', () => {
     ] as const
 
     // Lost once: merged again, nothing failed.
-    const once = await importMapMarks(racing(1), account.id, 'h', points)
+    const once = await importMapMarks(racing(1), env.DB, account.id, 'h', points)
     expect(once.answer).toEqual({
       matched: 2,
       unknown: 0,
@@ -250,7 +250,7 @@ describe('map marks import', () => {
     expect(await marksOf(client, account.id, 5)).toEqual([20, 500, 600])
 
     // Lost every time on scene 5: scene 3 saved, scene 5 listed as failed, still 200.
-    const always = await importMapMarks(racing(Infinity), account.id, 'h', [
+    const always = await importMapMarks(racing(Infinity), env.DB, account.id, 'h', [
       [2, 7770002],
       [7, 7770006],
       [7, 9990000],
@@ -276,7 +276,7 @@ describe('map marks import', () => {
   })
 
   it('lets the pairs drive the lookup: one key search each, never a table scan', async () => {
-    const plan = await env.DB.prepare('EXPLAIN QUERY PLAN ' + LOOKUP_SQL)
+    const plan = await env.MAP_DB.prepare('EXPLAIN QUERY PLAN ' + LOOKUP_SQL)
       .bind('h', '[]')
       .all<{ detail: string }>()
     const details = plan.results.map((row) => row.detail)
@@ -287,18 +287,18 @@ describe('map marks import', () => {
 
   it('reads about one row per pair on a large table', { timeout: 180_000 }, async () => {
     // 50,000 synthetic rows: map 2, points 100000.., numbers 1.., scene 3.
-    await env.DB.prepare('DELETE FROM map_import_ids').run()
+    await env.MAP_DB.prepare('DELETE FROM map_import_ids').run()
     const inserts: D1PreparedStatement[] = []
     for (let i = 0; i < 50_000; i += 500) {
       const rows: string[] = []
       for (let k = i; k < i + 500; k++) rows.push(`('h', 2, ${100_000 + k}, ${k + 1}, 3)`)
       inserts.push(
-        env.DB.prepare(
+        env.MAP_DB.prepare(
           `INSERT INTO map_import_ids (source, map, point, n, scene) VALUES ${rows.join(',')}`,
         ),
       )
     }
-    for (let i = 0; i < inserts.length; i += 25) await env.DB.batch(inserts.slice(i, i + 25))
+    for (let i = 0; i < inserts.length; i += 25) await env.MAP_DB.batch(inserts.slice(i, i + 25))
     const { client } = await signUp()
     const account = await createAccount(client)
     const pairs = 4_000
@@ -337,8 +337,10 @@ describe('map marks import', () => {
       { 'x-diag-key': DIAG },
     )
     expect(response.status).toBe(200)
-    // The lookup batch (three chunks + the table check), one read of every touched scene, one write batch.
-    expect(response.headers.get('x-gdt-d1')).toMatch(/round-trips=3;/)
+    // On gdt-map: the lookup batch (three chunks + the table check), one read
+    // of every touched scene, one write batch; beside the write, the listener
+    // read on gdt. Four calls, three round trips' time (three before the split).
+    expect(response.headers.get('x-gdt-d1')).toMatch(/round-trips=4;/)
     expect((await response.json()) as MapMarksImportResponse).toMatchObject({
       matched: 2,
       unknown: 9_000,
@@ -355,7 +357,7 @@ describe('map marks import', () => {
         logged.push(args.map(String).join(' '))
       })
     }
-    const before = await env.DB.prepare('SELECT count(*) AS n FROM map_import_ids').first<{
+    const before = await env.MAP_DB.prepare('SELECT count(*) AS n FROM map_import_ids').first<{
       n: number
     }>()
     await post(client, account.id, {
@@ -373,7 +375,7 @@ describe('map marks import', () => {
       ],
     })
     expect(logged.filter((line) => /7770003|6660666/.test(line))).toEqual([])
-    const after = await env.DB.prepare('SELECT count(*) AS n FROM map_import_ids').first<{
+    const after = await env.MAP_DB.prepare('SELECT count(*) AS n FROM map_import_ids').first<{
       n: number
     }>()
     expect(after!.n).toBe(before!.n)

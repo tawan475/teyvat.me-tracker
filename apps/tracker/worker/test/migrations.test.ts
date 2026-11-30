@@ -159,11 +159,14 @@ describe('migrations from 0018 on', () => {
       ...env.TEST_MIGRATIONS.filter(
         (m) => Number(m.name.slice(0, 4)) >= 18 && !HAND_WRITTEN.has(m.name),
       ),
-      // gdt-live (migrations-live/) follows the same rule from its first one.
+      // gdt-live (migrations-live/) and gdt-map (migrations-map/) follow the
+      // same rule from their first one.
       ...env.TEST_LIVE_MIGRATIONS,
+      ...env.TEST_MAP_MIGRATIONS,
     ]
     expect(later.map((m) => m.name)).toContain('0018_upload_limits.sql')
     expect(later.map((m) => m.name)).toContain('0000_live.sql')
+    expect(later.map((m) => m.name)).toContain('0000_map.sql')
     for (const migration of later) {
       for (const query of migration.queries) {
         const sql = query.replace(/--.*$/gm, '')

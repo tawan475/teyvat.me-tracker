@@ -2,7 +2,7 @@
  * A player's own marks from HoYoLAB's map (README "Map marks and chests"):
  * the browser sends (HoYoLAB map id, point id) pairs, read from the files the
  * player saved; they are looked up in the private `map_import_ids` table
- * (migration 0047, filled from gi-cdn's id map) and the numbers found are
+ * (`gdt-map`, migrations-map/0000, filled from gi-cdn's id map) and the numbers found are
  * merged into `map_marks` per scene like the PATCH (services/map-marks.ts:
  * compare-and-swap, the per-scene cap). Every touched scene is read and
  * checked before anything is written, so a refusal (the cap, a newer format)
@@ -54,13 +54,16 @@ interface ScenePlan {
  * pairs, plus whether the table has any row at all), reads every touched
  * scene (one statement), refuses before writing when one would pass the
  * per-scene cap (422) or holds a newer format (409), then writes every scene
- * in one batch with the listeners. A scene whose compare-and-swap lost is
+ * in one batch, with the listener read on `main` (gdt) beside it. All of it
+ * but the listener read is on `d1` (gdt-map): three round trips' time, as
+ * before the split (four calls). A scene whose compare-and-swap lost is
  * merged again like the PATCH; if that still fails it is listed in `failed`
  * (answer 200). 503 `import_unavailable` when the table is empty (a site
  * without the id map).
  */
 export async function importMapMarks(
   d1: D1Database,
+  main: D1Database,
   accountId: number,
   source: string,
   points: readonly (readonly [number, number])[],
@@ -154,14 +157,14 @@ export async function importMapMarks(
   const lost = new Set<number>()
   let listeners: Listener[] | undefined
   if (writes.length) {
-    const results = await d1.batch([
-      ...writes.map((w) => w.statement),
-      listenerStatement(d1, accountId),
+    const [results, listening] = await Promise.all([
+      d1.batch(writes.map((w) => w.statement)),
+      listenerStatement(main, accountId).all(),
     ])
     writes.forEach((w, i) => {
       if ((results[i]?.meta.changes ?? 0) === 0) lost.add(w.scene)
     })
-    if (lost.size < writes.length) listeners = listenerOf(results[writes.length])
+    if (lost.size < writes.length) listeners = listenerOf(listening)
   }
 
   const failed: number[] = []
@@ -170,7 +173,7 @@ export async function importMapMarks(
     if (lost.has(plan.scene)) {
       // Another change got there first: merge again like the PATCH (with its retries).
       try {
-        const change = await changeMapMarks(d1, accountId, {
+        const change = await changeMapMarks(d1, main, accountId, {
           scene: plan.scene,
           add: plan.ns,
           remove: [],

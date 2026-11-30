@@ -16,6 +16,9 @@
  * - Session rows (user_sessions, with their IPs) are deleted SESSION_KEEP_DAYS
  *   after they ended (revoked or expired); sign-up IPs are cleared
  *   SIGNUP_IP_DAYS after the sign-up (the country stays).
+ * - `gdt-map` rows whose account is gone (a delete whose gdt-map step
+ *   failed: that database has no foreign keys) are swept, up to
+ *   MAP_SWEEP_ACCOUNTS accounts a run (services/map-db.ts).
  * - When REPACK_CRON_LIMIT is set (a number), up to that many v1 rows are
  *   converted to storage format v2 (services/repack.ts). Off by default: the
  *   first conversion is started by hand, after a backup.
@@ -27,6 +30,7 @@
 import { KEEP_EXPIRED_MS } from './auth-tokens'
 import { CODE_KEEP_MS } from './irminsul'
 import { recordJob } from './job-runs'
+import { sweepMapOrphans } from './map-db'
 import { COLLECT_LEGACY_BLOBS, repack, type RepackResult } from './repack'
 import { REFS_SQL, withLegacySchema } from './storage'
 import { expiredInvitesStatement } from './sharing'
@@ -48,6 +52,10 @@ export interface MaintenanceResult {
   invites: number
   /** Why the v2 section collection failed (the other clean-ups are done; `blobs` then counts only v1 ones). */
   blobsError?: string
+  /** Accounts whose leftover `gdt-map` rows were deleted (0 without gdt-map). */
+  mapOrphans: number
+  /** Why the gdt-map sweep failed (everything else is done). */
+  mapError?: string
   repack?: RepackResult
 }
 
@@ -93,20 +101,23 @@ export function collectAccountBlobs(d1: D1Database, accountId: number): D1Prepar
 export function maintenanceJob(
   d1: D1Database,
   now = Date.now(),
-  options: { repackLimit?: number } = {},
+  options: { repackLimit?: number; map?: D1Database | null } = {},
 ): Promise<MaintenanceResult> {
   return recordJob(
     d1,
     'maintenance',
     () => runMaintenance(d1, now, options),
-    (result) => ({ ok: result.blobsError === undefined, detail: result }),
+    (result) => ({
+      ok: result.blobsError === undefined && result.mapError === undefined,
+      detail: result,
+    }),
   )
 }
 
 export async function runMaintenance(
   d1: D1Database,
   now = Date.now(),
-  options: { repackLimit?: number } = {},
+  options: { repackLimit?: number; map?: D1Database | null } = {},
 ): Promise<MaintenanceResult> {
   // One batch: a failure (the v1 tables gone, say) leaves nothing half done.
   // The v2 section collection runs on its own after it: it reads every
@@ -161,6 +172,14 @@ export async function runMaintenance(
   } catch (error) {
     blobsError = String(error).slice(0, 300)
   }
+  // On its own too: gdt-map is another database, and its failure takes nothing else with it.
+  let mapOrphans = 0
+  let mapError: string | undefined
+  try {
+    mapOrphans = await sweepMapOrphans(d1, options.map ?? null)
+  } catch (error) {
+    mapError = String(error).slice(0, 300)
+  }
   const result: MaintenanceResult = {
     snapshots: snapshots!.meta.changes,
     // Rows returned: meta.changes would also count the counter trigger's updates.
@@ -175,6 +194,8 @@ export async function runMaintenance(
     signupIps: signupIps!.meta.changes,
     invites: invites!.meta.changes,
     ...(blobsError !== undefined ? { blobsError } : {}),
+    mapOrphans,
+    ...(mapError !== undefined ? { mapError } : {}),
   }
   if (options.repackLimit && options.repackLimit > 0) {
     result.repack = await repack(d1, { limit: options.repackLimit })

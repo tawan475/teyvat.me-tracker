@@ -86,6 +86,8 @@ pnpm --filter @gdt/tracker db:generate    # after editing worker/db/schema.ts
 pnpm --filter @gdt/tracker db:migrate:local
 pnpm --filter @gdt/tracker db:generate:live        # after editing worker/db/live-schema.ts
 pnpm --filter @gdt/tracker db:migrate:live:local   # the gdt-live database (live sync)
+pnpm --filter @gdt/tracker db:generate:map         # after editing worker/db/map-schema.ts
+pnpm --filter @gdt/tracker db:migrate:map:local    # the gdt-map database (the map)
 pnpm --filter @gdt/tracker cf-typegen     # after editing wrangler.jsonc
 ```
 
@@ -996,7 +998,11 @@ Two stores per account for the interactive map (`/map`,
 `docs/plans/interactive-map.md`), each ONE row per account and map (scene),
 holding one blob, never a row per marker:
 
-- **`map_marks`** (migration 0045, `packages/shared/src/map-marks.ts`,
+Both, and the import id table below, live in the `gdt-map` database
+(binding `MAP_DB`, see Databases); a site without it answers 503
+`map_unavailable` on these routes.
+
+- **`map_marks`** (`packages/shared/src/map-marks.ts`,
   `worker/services/map-marks.ts`): markers marked found by hand. `GET` /
   `PATCH /api/accounts/:id/map-marks` (`{scene, add, remove}`; view / edit),
   `GET /api/v1/accounts/{id}/map-marks` (a map saved in a format the Worker
@@ -1007,7 +1013,7 @@ holding one blob, never a row per marker:
   `gdt:map:marks:<scene>`, the same blob); changes not yet saved when the map
   leaves an account wait in `sessionStorage` and are sent when its marks are
   next read; the save on leaving the page is a `keepalive` request.
-- **`map_chests`** (migration 0046, `packages/shared/src/chests.ts`,
+- **`map_chests`** (`packages/shared/src/chests.ts`,
   `worker/services/map-chests.ts`): Teyvat.me Capture's `gi_chests` (the 17th
   `gi_off` name), merged from every upload that carries it, never stored in a
   snapshot or a live journal (a live change to it is dropped). The merge
@@ -1030,7 +1036,7 @@ refuses anything that looks like a sign-in cookie or token, unsent; leaves
 waypoints and statues to Capture) and sends only (map id, point id) pairs to
 `POST /api/accounts/:id/map-marks/import` (`{source: 'h', points}`, at most
 20,000 pairs and 512 KB; edit; `RL_6` per user). The Worker looks
-them up in `map_import_ids` (migration 0047, WITHOUT ROWID: source, map,
+them up in `map_import_ids` (`gdt-map`, WITHOUT ROWID: source, map,
 point → our number `n` and scene; one batch; the pairs drive the lookup with a
 CROSS JOIN, one primary-key search each), reads every touched scene and
 refuses (422 cap, 409 format) before writing anything, then writes all scenes
@@ -1040,7 +1046,8 @@ like the PATCH and, if it still fails, listed in `failed` (200). It answers
 and keeps nothing but the marks. The site
 never contacts HoYoLAB. The table ships **empty**: the operator fills it from
 gi-cdn's private id map (gi-cdn `pnpm run markers-import-ids` writes the SQL
-and prints the `wrangler d1 execute gdt --remote --file=…` commands; rerun it
+and prints `wrangler d1 execute … --remote --file=…` commands: run them
+against `gdt-map`; rerun it
 after a marker build adds numbers). A site with the table empty (self-hosting)
 answers 503 `import_unavailable`.
 
@@ -1670,9 +1677,11 @@ By hand, from a checkout:
 pnpm exec wrangler login
 pnpm exec wrangler d1 create gdt --location apac        # once; put the id in wrangler.jsonc
 pnpm exec wrangler d1 create gdt-live --location apac   # once (live sync); its id too
+pnpm exec wrangler d1 create gdt-map --location apac    # once (the map); its id too
 pnpm exec wrangler secret bulk secrets.json             # once: JWT_SECRET, PASSWORD_PEPPER, DIAG_KEY
 pnpm --filter @gdt/tracker db:migrate:remote
 pnpm --filter @gdt/tracker db:migrate:live:remote
+pnpm --filter @gdt/tracker db:migrate:map:remote
 pnpm --filter @gdt/tracker run deploy                    # type-check + build + wrangler deploy
 ```
 
@@ -1688,9 +1697,38 @@ is.
 Static assets and `/api` both run at the visitor's edge (no placement), for D1
 read replication.
 
+### Databases
+
+Three D1 databases, split by purpose (the plan for when one nears D1's 10 GB
+cap, and the rule for new tables: `docs/plans/database-growth.md`):
+
+| Database | Binding | Holds | Schema, migrations |
+|---|---|---|---|
+| `gdt` | `DB` | users, accounts, snapshots and their sections, the artifact catalog, wishes, planner, marks, staff, map comments | `worker/db/schema.ts`, `migrations/` |
+| `gdt-live` | `LIVE_DB` | live sync: journals, spilled batches, chart points | `worker/db/live-schema.ts`, `migrations-live/` |
+| `gdt-map` | `MAP_DB` | the map: found marks (`map_marks`), Capture's chests (`map_chests`), the HoYoLAB import ids (`map_import_ids`) | `worker/db/map-schema.ts`, `migrations-map/` |
+
+No foreign keys between them and never a join across: every path that
+deletes an account or a user deletes its `gdt-live` and `gdt-map` rows by
+hand after the main delete, and the nightly maintenance sweeps `gdt-map`
+rows whose account is gone (`worker/services/map-db.ts`). `deploy.yml`
+applies the three migration folders in that order. Without `MAP_DB` (an old
+self-host config) the map's routes answer 503 `map_unavailable` and uploads
+skip the chests; without `LIVE_DB` live sync is off. Nothing else changes.
+
+**First deploy of `gdt-map`** (once, before the deploy that ships it):
+
+1. `pnpm exec wrangler d1 create gdt-map --location apac` (from `apps/tracker`).
+2. Put the `database_id` it prints into `wrangler.jsonc`'s `MAP_DB` entry (it
+   holds a placeholder until then).
+3. `pnpm --filter @gdt/tracker db:migrate:map:remote` (or let `deploy.yml` do
+   it on the push).
+4. Fill `map_import_ids` as before, but into `gdt-map`
+   (`wrangler d1 execute gdt-map --remote --file=…`).
+
 ### D1 read replication
 
-Turn it on for both databases (`gdt` and `gdt-live`): Cloudflare dashboard →
+Turn it on for `gdt` and `gdt-live`: Cloudflare dashboard →
 Storage & Databases → D1 → the database → Settings → Read replication →
 Enable. The code works the same with it off.
 
@@ -1706,6 +1744,8 @@ headers, and every live event carries the bookmarks of the write it reports
 or was told about. The Durable Object, cron and maintenance use the bindings
 as they are (always the primary). Capture apps send no bookmark: their writes
 start at the primary and their few reads may lag a replica by a moment.
+`gdt-map` has no session and no bookmark: its queries go to its primary
+(its reads are small, and a page always reads its own marks back).
 
 </details>
 

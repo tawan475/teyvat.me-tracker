@@ -12,6 +12,9 @@ export default defineConfig(async () => {
   const liveMigrations = await readD1Migrations(
     fileURLToPath(new URL('./migrations-live', import.meta.url)),
   )
+  const mapMigrations = await readD1Migrations(
+    fileURLToPath(new URL('./migrations-map', import.meta.url)),
+  )
   return {
     plugins: [
       scriptBundle(),
@@ -21,6 +24,7 @@ export default defineConfig(async () => {
           bindings: {
             TEST_MIGRATIONS: migrations,
             TEST_LIVE_MIGRATIONS: liveMigrations,
+            TEST_MAP_MIGRATIONS: mapMigrations,
             JWT_SECRET: 'test-jwt-secret-test-jwt-secret-0123456789',
             PASSWORD_PEPPER: 'test-pepper-test-pepper-test-pepper-0123',
             DIAG_KEY: 'test-diag-key-test-diag-key-test-diag-key',

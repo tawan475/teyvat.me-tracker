@@ -1,10 +1,11 @@
 /**
  * Map markers marked found by hand (docs/plans/interactive-map.md phase 3,
  * "Hand marks"): one `map_marks` row per account and scene holding the
- * marker numbers' blob (`@gdt/shared` map-marks.ts). A change is merged in
- * the Worker: the row is read, the change applied, and the new blob written
- * only if the row is still the one read (compare-and-swap on the bytes), so
- * two tabs marking at once never lose each other's marks. No history rows.
+ * marker numbers' blob (`@gdt/shared` map-marks.ts), in the `gdt-map`
+ * database (services/map-db.ts). A change is merged in the Worker: the row
+ * is read, the change applied, and the new blob written only if the row is
+ * still the one read (compare-and-swap on the bytes), so two tabs marking at
+ * once never lose each other's marks. No history rows.
  */
 
 import {
@@ -57,8 +58,10 @@ export async function readMapMarks(d1: D1Database, accountId: number): Promise<M
 const TRIES = 3
 
 /**
- * Applies `add` then `remove` to the account's marks on `scene`: one read,
- * then one batch with the write and the listener read. 409 `marks_format`
+ * Applies `add` then `remove` to the account's marks on `scene`: one read of
+ * `map` (gdt-map), then the write there and the listener read on `main`
+ * (gdt) side by side, so the change still takes two round trips' time (three
+ * calls; one batch on one database before the split). 409 `marks_format`
  * when the stored blob is of a format this Worker can't read (it is never
  * overwritten), 422 `too_many_marks` past the per-scene limit. A change
  * that leaves the bytes as they are writes nothing (`changed` false: no
@@ -66,6 +69,7 @@ const TRIES = 3
  */
 export async function changeMapMarks(
   d1: D1Database,
+  main: D1Database,
   accountId: number,
   body: { scene: number; add: readonly number[]; remove: readonly number[] },
 ): Promise<{
@@ -76,9 +80,7 @@ export async function changeMapMarks(
 }> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const row = await d1
-      .prepare(
-        'SELECT data, count, updated_at FROM map_marks WHERE account_id = ?1 AND scene = ?2',
-      )
+      .prepare('SELECT data, count, updated_at FROM map_marks WHERE account_id = ?1 AND scene = ?2')
       .bind(accountId, body.scene)
       .first<{ data: unknown; count: number; updated_at: number }>()
     const before = row ? blobBytes(row.data) : null
@@ -119,7 +121,10 @@ export async function changeMapMarks(
              VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account_id, scene) DO NOTHING`,
           )
           .bind(accountId, body.scene, data, next.length, now)
-    const [written, listeners] = await d1.batch([write, listenerStatement(d1, accountId)])
+    const [[written], listeners] = await Promise.all([
+      d1.batch([write]),
+      listenerStatement(main, accountId).all(),
+    ])
     if ((written?.meta.changes ?? 0) > 0) {
       return {
         answer: { count: next.length, updatedAt: now },

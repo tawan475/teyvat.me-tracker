@@ -243,13 +243,13 @@ describe('account sharing: what each role may do', () => {
         dropsAt: 0,
       },
     ])
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       `INSERT INTO map_chests (account_id, scene, data, count, opened, updated_at)
        VALUES (?1, 3, ?2, 1, 0, 1)`,
     )
       .bind(account.id, chest)
       .run()
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       "INSERT OR REPLACE INTO map_import_ids (source, map, point, n, scene) VALUES ('h', 2, 1, 12, 3)",
     ).run()
     for (const [method, path] of READS) {

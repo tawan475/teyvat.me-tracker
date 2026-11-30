@@ -19,6 +19,7 @@ import {
   type AccountResponse,
   type AccountSettingsResponse,
   type MapChestsResponse,
+  type MapMarksResponse,
   type QuestMarksResponse,
 } from '@gdt/shared'
 import { Hono, type Context } from 'hono'
@@ -28,6 +29,7 @@ import { ApiError, idParam } from '../lib/http'
 import { listAccounts } from '../services/accounts'
 import { listSnapshots, parseIds, parseSections } from '../services/account-views'
 import { buildBundle, buildGood, catalogJson, goodFileName } from '../services/export'
+import { mapDb } from '../services/map-db'
 import { readMapMarks } from '../services/map-marks'
 import { readWishHistory } from '../services/wishes'
 import {
@@ -202,7 +204,11 @@ export const demo = new Hono<AppEnv>()
   )
 
   .get('/map-marks', (c) =>
-    cachedAnswer(c, 'map-marks', async (a) => json(await readMapMarks(c.env.DB, a.id))),
+    // In gdt-map (none on a site without it: the demo's map has no marks then).
+    cachedAnswer(c, 'map-marks', async (a) => {
+      const map = mapDb(c.env)
+      return json(map ? await readMapMarks(map, a.id) : ({ scenes: {} } satisfies MapMarksResponse))
+    }),
   )
 
   // The demo has no Capture uploads: no chests on its map.

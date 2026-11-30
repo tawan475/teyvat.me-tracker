@@ -97,6 +97,7 @@ import {
 } from '../services/live'
 import { collectAccountBlobs } from '../services/maintenance'
 import { readMapChests } from '../services/map-chests'
+import { deleteMapData, mapDb, requireMapDb } from '../services/map-db'
 import { readMapMarks } from '../services/map-marks'
 import {
   assertOutranks,
@@ -870,6 +871,10 @@ export const staff = new Hono<AppEnv>()
     await deleteLiveData(liveDb(c.env), [account.id]).catch((error: unknown) =>
       console.warn('live_cleanup_failed', String(error)),
     )
+    // gdt-map has no foreign keys either (the nightly sweep retries a failure).
+    await deleteMapData(mapDb(c.env), [account.id]).catch((error: unknown) =>
+      console.warn('map_delete_failed', String(error)),
+    )
     notifyUser(c, owner.userId, { type: 'accounts' })
     return c.body(null, 204)
   })
@@ -960,12 +965,12 @@ export const staff = new Hono<AppEnv>()
 
   .get('/accounts/:id/map-marks', need('data.inspect'), async (c) => {
     const { account } = await inspectGate(c, 'map')
-    return c.json(await readMapMarks(c.env.DB, account.id))
+    return c.json(await readMapMarks(requireMapDb(c.env), account.id))
   })
 
   .get('/accounts/:id/map-chests', need('data.inspect'), async (c) => {
     const { account } = await inspectGate(c, 'map')
-    return c.json(await readMapChests(c.env.DB, account.id))
+    return c.json(await readMapChests(requireMapDb(c.env), account.id))
   })
 
   .get('/accounts/:id/planner-targets', need('data.inspect'), async (c) => {

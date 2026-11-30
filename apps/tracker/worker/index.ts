@@ -33,6 +33,7 @@ import { mapComments } from './routes/map-comments'
 import { syncGameEvents } from './services/game-events'
 import { recordJob } from './services/job-runs'
 import { maintenanceJob } from './services/maintenance'
+import { mapDb } from './services/map-db'
 import { takeSample } from './services/metrics'
 
 const app = new Hono<AppEnv>().basePath('/api')
@@ -164,7 +165,7 @@ export default {
     // Optional var (wrangler.jsonc "vars" or the dashboard): v1 rows to repack per day.
     const repackLimit = Number((env as { REPACK_CRON_LIMIT?: string }).REPACK_CRON_LIMIT ?? 0) || 0
     ctx.waitUntil(
-      maintenanceJob(env.DB, Date.now(), { repackLimit }).then((result) =>
+      maintenanceJob(env.DB, Date.now(), { repackLimit, map: mapDb(env) }).then((result) =>
         console.log('maintenance', JSON.stringify(result)),
       ),
     )

@@ -37,6 +37,7 @@ import { vapidKeys } from '../lib/web-push'
 import { usageConfig } from './cf-usage'
 import { listJobRuns } from './job-runs'
 import { liveDb } from './live-sync'
+import { mapDb } from './map-db'
 import { quotaSql, readSiteSettings } from './staff-deps'
 import { utcDay } from './upload-limits'
 
@@ -292,8 +293,14 @@ export function retentionInsights(env: Env, now = Date.now()): Promise<StaffRete
 
 // ---------------------------------------------------------------- features
 
-/** Each feature's table and the column that says when an account last changed it. */
-const FEATURE_TABLES: Record<FeatureKey, { table: string; changed: string; where?: string }> = {
+/** Features kept in another database than `gdt`: counted there, in a statement of their own. */
+type ElsewhereFeature = 'mapMarks'
+
+/** Each `gdt` feature's table and the column that says when an account last changed it. */
+const FEATURE_TABLES: Record<
+  Exclude<FeatureKey, ElsewhereFeature>,
+  { table: string; changed: string; where?: string }
+> = {
   plannerGoals: { table: 'planner_targets', changed: 'updated_at' },
   wishes: { table: 'wish_histories', changed: 'updated_at' },
   achievements: { table: 'achievement_marks', changed: 'updated_at' },
@@ -302,13 +309,42 @@ const FEATURE_TABLES: Record<FeatureKey, { table: string; changed: string; where
   anecdotes: { table: 'anecdote_marks', changed: 'updated_at' },
   quests: { table: 'quest_marks', changed: 'updated_at' },
   sharing: { table: 'account_members', changed: 'accepted_at', where: 'x.accepted_at IS NOT NULL' },
-  mapMarks: { table: 'map_marks', changed: 'updated_at' },
+}
+
+const MAIN_FEATURES = FEATURE_KEYS.filter(
+  (key): key is Exclude<FeatureKey, ElsewhereFeature> => key !== 'mapMarks',
+)
+
+/**
+ * Accounts with found marks on the map, and those that changed them this
+ * week: `gdt-map` has no accounts table to join, so this counts its own
+ * rows' accounts (one pass over the primary key; rows of a deleted account
+ * count until the nightly sweep takes them). Zero without gdt-map.
+ */
+async function readMapFeature(
+  map: D1Database | null,
+  now: number,
+): Promise<{ accounts: number; week: number }> {
+  if (!map) return { accounts: 0, week: 0 }
+  const row = await map
+    .prepare(
+      `SELECT count(DISTINCT account_id) AS accounts,
+         count(DISTINCT CASE WHEN updated_at >= ?1 THEN account_id END) AS week
+       FROM map_marks`,
+    )
+    .bind(now - WEEK)
+    .first<Record<string, unknown>>()
+    .catch((error: unknown) => {
+      console.warn('insights_map_failed', String(error))
+      return null
+    })
+  return { accounts: n(row?.accounts), week: n(row?.week) }
 }
 
 async function readFeatures(env: Env, now: number): Promise<Omit<StaffFeatureInsights, 'at'>> {
   const d1 = env.DB
   // One existence check per account and feature (each table leads with the account).
-  const uses = FEATURE_KEYS.flatMap((key) => {
+  const uses = MAIN_FEATURES.flatMap((key) => {
     const { table, changed, where } = FEATURE_TABLES[key]
     const has = `SELECT 1 FROM ${table} AS x WHERE x.account_id = g.id${where ? ` AND ${where}` : ''}`
     return [
@@ -326,6 +362,7 @@ async function readFeatures(env: Env, now: number): Promise<Omit<StaffFeatureIns
       ? `json_extract(alerts, '$.resin') IS NOT NULL`
       : `json_extract(alerts, '$.${kind}') = 1`,
   ).join(' OR ')
+  const mapMarks = readMapFeature(mapDb(env), now)
   const [use, sharing, alerts, push, tokens, tiers, passkeys] = await d1.batch<
     Record<string, unknown>
   >([
@@ -375,7 +412,12 @@ async function readFeatures(env: Env, now: number): Promise<Omit<StaffFeatureIns
       )
       .bind(now - WEEK),
   ])
-  const u = use!.results[0] ?? {}
+  const marks = await mapMarks
+  const u: Record<string, unknown> = {
+    ...use!.results[0],
+    mapMarks: marks.accounts,
+    mapMarks_week: marks.week,
+  }
   const s = sharing!.results[0] ?? {}
   const a = alerts!.results[0] ?? {}
   const p = push!.results[0] ?? {}

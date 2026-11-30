@@ -610,12 +610,19 @@ describe('a failing live journal after the history is clean', () => {
   it('still answers with what was removed, and leaves the journal for later', async () => {
     const { client, account, importKey } = await setup()
     await history(importKey)
-    const { guard } = await countAccountParts(env.DB, null, account.id)
+    const { guard } = await countAccountParts(env.DB, null, env.MAP_DB, account.id)
     const broken = {
       prepare: () => ({ bind: () => ({}) }),
       batch: () => Promise.reject(new Error('gdt-live is down')),
     } as unknown as D1Database
-    const result = await removeAccountPart(env.DB, broken, { id: account.id }, 'tasks', guard)
+    const result = await removeAccountPart(
+      env.DB,
+      broken,
+      env.MAP_DB,
+      { id: account.id },
+      'tasks',
+      guard,
+    )
     expect(result.response).toMatchObject({ part: 'tasks', snapshots: 3, liveChanges: 0 })
     expect(result.later).toBeTypeOf('function')
     await result.later!()
@@ -628,7 +635,7 @@ describe('a write that changes a snapshot in place meanwhile', () => {
   it('refuses the whole run, like a new capture', async () => {
     const { client, account, importKey } = await setup()
     await history(importKey)
-    const { guard } = await countAccountParts(env.DB, null, account.id)
+    const { guard } = await countAccountParts(env.DB, null, env.MAP_DB, account.id)
     const before = await goods(client, account.id)
     // Capture's attach lands between the read and the write: it sets a
     // snapshot's extras_ref and bumps the data version, no new snapshot.
@@ -651,7 +658,7 @@ describe('a write that changes a snapshot in place meanwhile', () => {
       },
     })
     await expect(
-      removeAccountPart(racing, null, { id: account.id }, 'endgame', guard),
+      removeAccountPart(racing, null, env.MAP_DB, { id: account.id }, 'endgame', guard),
     ).rejects.toMatchObject({ status: 409, code: 'capture_changed' })
     expect(batches).toBe(2)
     expect(await goods(client, account.id)).toEqual(before)
@@ -702,7 +709,7 @@ describe('writers of the account settings', () => {
     const { client, account, importKey } = await setup()
     await history(importKey)
     const url = `/api/accounts/${account.id}`
-    const { guard } = await countAccountParts(env.DB, null, account.id)
+    const { guard } = await countAccountParts(env.DB, null, env.MAP_DB, account.id)
     // A settings save and a hidden note land between the removal's read and its write.
     let batches = 0
     const racing = new Proxy(env.DB, {
@@ -720,7 +727,7 @@ describe('writers of the account settings', () => {
         }
       },
     })
-    await removeAccountPart(racing, null, { id: account.id }, 'tasks', guard)
+    await removeAccountPart(racing, null, env.MAP_DB, { id: account.id }, 'tasks', guard)
     expect(batches).toBe(2)
     const { settings } = await client.json<AccountSettingsResponse>(`${url}/settings`)
     expect(settings).toMatchObject({

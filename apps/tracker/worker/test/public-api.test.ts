@@ -245,7 +245,7 @@ describe('/api/v1', () => {
       json: { scene: 3, add: [7, 9] },
     })
     // A map saved by a newer version (another format byte).
-    await env.DB.prepare(
+    await env.MAP_DB.prepare(
       'INSERT INTO map_marks (account_id, scene, data, count, updated_at) VALUES (?1, 5, ?2, 4, 1)',
     )
       .bind(account.id, Uint8Array.of(2, 1, 2, 3))
@@ -256,7 +256,9 @@ describe('/api/v1', () => {
     const { data } = (await read.json()) as {
       data: { scenes: { scene: number; marked: number[]; unreadable?: true }[] }
     }
-    expect(data.scenes.map(({ scene, marked, unreadable }) => ({ scene, marked, unreadable }))).toEqual([
+    expect(
+      data.scenes.map(({ scene, marked, unreadable }) => ({ scene, marked, unreadable })),
+    ).toEqual([
       { scene: 3, marked: [7, 9], unreadable: undefined },
       { scene: 5, marked: [], unreadable: true },
     ])

@@ -1,11 +1,12 @@
 /**
  * The chests Capture saw on the map (`gi_chests`, contract v1 + addition 1;
- * `@gdt/shared` chests.ts): ONE `map_chests` row per account and scene, every
- * upload that carries `gi_chests` merged in. The merge never runs inside an
- * import: once the import has its answer, the route hands the upload's
- * chests to mergeChestsAfter, which reads the rows and writes what changed
- * in its own batch, through `waitUntil` and caught, so nothing in it can fail
- * or slow an upload. Every write is a compare-and-swap on the row's bytes:
+ * `@gdt/shared` chests.ts): ONE `map_chests` row per account and scene, in
+ * the `gdt-map` database (services/map-db.ts), every upload that carries
+ * `gi_chests` merged in. The merge never runs inside an import: once the
+ * import has its answer, the route hands the upload's chests to
+ * mergeChestsAfter, which reads the rows and writes what changed in its own
+ * batch, through `waitUntil` and caught, so nothing in it can fail or slow an
+ * upload; a site without `gdt-map` skips it. Every write is a compare-and-swap on the row's bytes:
  * when a concurrent write wins, the merge is read and done again. A row of a
  * format this Worker cannot read is never overwritten (the merge is skipped
  * and logged). Never live batches, never a snapshot.
@@ -37,6 +38,7 @@ import type { AppEnv } from '../env'
 import { ApiError } from '../lib/http'
 import { dataVersionOf } from './accounts'
 import { listenerOf, listenerStatement, notifyAccount, type Listener } from './live'
+import { mapDb } from './map-db'
 import { blobBytes } from './map-marks'
 
 /** The account's rows (?1 the account). */
@@ -229,13 +231,17 @@ export interface ChestsMerged {
 }
 
 /**
- * The merge on its own, never inside an import's batches: one read, then one
- * batch with the writes (compare-and-swap on each row's bytes), the data
- * version's bump and the listener read (the map re-reads on the live `data`
- * event); read and planned again when another write came first.
+ * The merge on its own, never inside an import's batches: one read of `d1`
+ * (gdt-map), one batch there with the writes (compare-and-swap on each row's
+ * bytes), then, once every write went through, one batch on `main` (gdt)
+ * with the data version's bump and the listener read (the map re-reads on
+ * the live `data` event): three round trips (two while both tables were in
+ * gdt), all after the upload's answer. Read and planned again when another
+ * write came first.
  */
 export async function mergeChestsAlone(
   d1: D1Database,
+  main: D1Database,
   accountId: number,
   chests: NormalizedChests,
   takenAt: number,
@@ -249,20 +255,20 @@ export async function mergeChestsAlone(
     }
     if (plan.writes.length === 0) return { dataVersion: null }
     const statements = chestStatements(d1, accountId, plan, Date.now())
-    const written = await d1.batch([
-      ...statements,
-      d1
-        .prepare(
-          `UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1
-           RETURNING data_version`,
-        )
-        .bind(accountId),
-      listenerStatement(d1, accountId),
-    ])
+    const written = await d1.batch(statements)
     if (chestsWritten(written, statements.length)) {
+      const [bumped, listening] = await main.batch([
+        main
+          .prepare(
+            `UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1
+             RETURNING data_version`,
+          )
+          .bind(accountId),
+        listenerStatement(main, accountId),
+      ])
       return {
-        dataVersion: dataVersionOf(written.at(-2)) ?? null,
-        listener: listenerOf(written.at(-1)),
+        dataVersion: dataVersionOf(bumped) ?? null,
+        listener: listenerOf(listening),
       }
     }
   }
@@ -274,7 +280,8 @@ export async function mergeChestsAlone(
  * An upload's chests merged after its answer, once the import has done all
  * of its own work: through `waitUntil`, so the answer never waits for it,
  * and caught, so nothing in it (a missing table, a refused write) reaches
- * the upload. An upload without chests runs none of it. The live `data`
+ * the upload. An upload without chests, or on a site without `gdt-map`,
+ * runs none of it. The live `data`
  * event goes out when the merge changed something, unless `quiet` (a
  * website import run announces once at its end). Returns the work, or null.
  */
@@ -285,10 +292,11 @@ export function mergeChestsAfter(
   takenAt: number,
   options: { userId: number; quiet?: boolean },
 ): Promise<void> | null {
-  if (!chests) return null
+  const map = mapDb(c.env)
+  if (!chests || !map) return null
   const work = (async () => {
     try {
-      const merged = await mergeChestsAlone(c.env.DB, accountId, chests, takenAt)
+      const merged = await mergeChestsAlone(map, c.env.DB, accountId, chests, takenAt)
       if (merged.dataVersion !== null && !options.quiet) {
         notifyAccount(
           c,
@@ -330,15 +338,17 @@ export const chestsUpdatedAt = (answer: MapChestsResponse): number =>
 
 /**
  * A hand opening (`opened`) or its undoing for ONE chest already in the
- * store (PATCH …/map-chests): one read, then one batch with the
- * compare-and-swap write and the listener read; read again when another
- * write came first. 404 `chest_unknown` when the scene's row has no such
+ * store (PATCH …/map-chests): one read of `d1` (gdt-map), then the
+ * compare-and-swap write there and the listener read on `main` (gdt) side by
+ * side (two round trips' time, three calls); read again when another write
+ * came first. 404 `chest_unknown` when the scene's row has no such
  * chest, 409 `chests_format` when the row is of a format this Worker cannot
  * read (never overwritten), 409 `chests_busy` after three lost swaps. A
  * change that changes nothing writes nothing.
  */
 export async function changeMapChest(
   d1: D1Database,
+  main: D1Database,
   accountId: number,
   body: { scene: number; group: number; config: number; opened: boolean },
 ): Promise<{ answer: MapChestsPatchResponse; listeners: Listener[] | undefined }> {
@@ -373,14 +383,16 @@ export async function changeMapChest(
     const next = records.map((r, i) => (i === at ? changed : r))
     const data = encodeChestStore(next)
     const opened = openedCount(next)
-    const [written, listeners] = await d1.batch([
-      d1
-        .prepare(
-          `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6
-           WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
-        )
-        .bind(accountId, body.scene, data, next.length, opened, now, before),
-      listenerStatement(d1, accountId),
+    const [[written], listeners] = await Promise.all([
+      d1.batch([
+        d1
+          .prepare(
+            `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6
+             WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
+          )
+          .bind(accountId, body.scene, data, next.length, opened, now, before),
+      ]),
+      listenerStatement(main, accountId).all(),
     ])
     if ((written?.meta.changes ?? 0) > 0) {
       return {

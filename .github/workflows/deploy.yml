@@ -84,6 +84,10 @@ jobs:
         if: steps.creds.outputs.enabled == 'true'
         run: pnpm --filter @gdt/tracker db:migrate:live:remote
 
+      - name: Apply gdt-map migrations
+        if: steps.creds.outputs.enabled == 'true'
+        run: pnpm --filter @gdt/tracker db:migrate:map:remote
+
       - name: Build
         if: steps.creds.outputs.enabled == 'true'
         run: pnpm --filter @gdt/tracker build-only

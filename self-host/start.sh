@@ -74,7 +74,7 @@ if [ "$name" != "$built_name" ]; then
   fail "SITE_NAME is \"$name\" but the image was built for \"$built_name\": rebuild (docker compose up -d --build)"
 fi
 
-# 3. Migrations, for every D1 database in the config (gdt and gdt-live today).
+# 3. Migrations, for every D1 database in the config (gdt, gdt-live and gdt-map today).
 for db in $(jq -r '.d1_databases[].binding' "$CFG"); do
   echo "migrations: $db"
   wrangler d1 migrations apply "$db" --local --persist-to /data --config "$CFG"

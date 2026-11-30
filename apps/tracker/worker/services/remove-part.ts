@@ -170,16 +170,20 @@ async function loadRows(d1: D1Database, accountId: number, slots: Slot[]): Promi
 /** Every slot any removable part touches. */
 const ALL_PART_SLOTS = [...new Set(REMOVABLE_PARTS.flatMap((part) => partSlots(part)))]
 
-/** GET /api/accounts/:id/parts: what each removable part holds. */
+/**
+ * GET /api/accounts/:id/parts: what each removable part holds. The chest
+ * store is in `map` (gdt-map), read beside the rest; none without it.
+ */
 export async function countAccountParts(
   d1: D1Database,
   live: D1Database | null,
+  map: D1Database | null,
   accountId: number,
 ): Promise<PartsResponse> {
   const [loaded, journal, chests] = await Promise.all([
     loadRows(d1, accountId, ALL_PART_SLOTS),
     live ? readJournalRows(live, accountId) : Promise.resolve(null),
-    countChests(d1, accountId),
+    map ? countChests(map, accountId) : Promise.resolve({ records: 0, bytes: 0, lastAt: null }),
   ])
   const changes = journal
     ? [...journal.rows.flatMap((row) => row.changes), ...(journal.tail?.changes ?? [])]
@@ -202,7 +206,7 @@ export async function countAccountParts(
   }
 }
 
-/** The account's chest store (map_chests): its chests, bytes and newest change. */
+/** The account's chest store (gdt-map's map_chests): its chests, bytes and newest change. */
 async function countChests(
   d1: D1Database,
   accountId: number,
@@ -221,26 +225,35 @@ async function countChests(
  * Removing `chests`: the account's chest store goes (no snapshot holds it,
  * so no guard on them and no "removed from history" mark: an equal upload
  * after it is still the same capture). Its next upload with `gi_chests`
- * starts the store again: keep the switch off in Capture.
+ * starts the store again: keep the switch off in Capture. The store is in
+ * `map` (gdt-map): its delete and the version bump with the listener read on
+ * `d1` (gdt) go side by side, one round trip's time as before the split (two
+ * calls). Without gdt-map there is nothing to delete (the bump still goes).
  */
 async function removeChests(
   d1: D1Database,
+  map: D1Database | null,
   accountId: number,
   now: number,
 ): Promise<RemovePartResult> {
-  const [gone, bumped, listening] = await d1.batch([
-    d1
-      .prepare('DELETE FROM map_chests WHERE account_id = ?1 RETURNING length(data) AS size')
-      .bind(accountId),
-    // The map's read names the data version: open pages read the store again.
-    d1
-      .prepare(
-        'UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1 RETURNING data_version',
-      )
-      .bind(accountId),
-    listenerStatement(d1, accountId),
+  const [gone, [bumped, listening]] = await Promise.all([
+    map
+      ? map
+          .prepare('DELETE FROM map_chests WHERE account_id = ?1 RETURNING length(data) AS size')
+          .bind(accountId)
+          .all<{ size: number }>()
+      : Promise.resolve(null),
+    d1.batch([
+      // The map's read names the data version: open pages read the store again.
+      d1
+        .prepare(
+          'UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1 RETURNING data_version',
+        )
+        .bind(accountId),
+      listenerStatement(d1, accountId),
+    ]),
   ])
-  const freed = (gone!.results as { size: number }[]).reduce((sum, row) => sum + row.size, 0)
+  const freed = (gone?.results ?? []).reduce((sum, row) => sum + row.size, 0)
   return {
     response: { part: 'chests', snapshots: 0, freed, liveChanges: 0, removedAt: now },
     recomputed: bumped,
@@ -286,13 +299,14 @@ export interface RemovePartResult {
 export async function removeAccountPart(
   d1: D1Database,
   live: D1Database | null,
+  map: D1Database | null,
   account: { id: number },
   part: RemovablePart,
   guard: string,
   now = Date.now(),
 ): Promise<RemovePartResult> {
   const accountId = account.id
-  if (part === 'chests') return removeChests(d1, accountId, now)
+  if (part === 'chests') return removeChests(d1, map, accountId, now)
   const loaded = await loadRows(d1, accountId, partSlots(part))
   if (loaded.guard !== guard) throw historyChanged()
   const plan = await planPartRemoval(part, loaded.rows, loaded.blobs)

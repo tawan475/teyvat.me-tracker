@@ -53,6 +53,7 @@ import { ApiError, idParam, parseJson, rateLimit, validate } from '../lib/http'
 import { requireUser } from '../lib/session'
 import { assertAccount, loadAccount } from '../services/accounts'
 import { changeMapChest, chestsUpdatedAt, readMapChests } from '../services/map-chests'
+import { requireMapDb } from '../services/map-db'
 import { changeMapMarks, readMapMarks } from '../services/map-marks'
 import { importMapMarks } from '../services/map-marks-import'
 import {
@@ -400,14 +401,15 @@ export const progress = new Hono<AppEnv>()
   /**
    * Map markers marked found, one blob per scene (services/map-marks.ts). No
    * `?at=`: the map has no time travel. The ETag is the answer's own (marks
-   * don't move the account's data version).
+   * don't move the account's data version). The map's routes read and write
+   * `gdt-map` (services/map-db.ts): 503 `map_unavailable` on a site without it.
    */
   .get('/:id/map-marks', async (c) => {
     const id = idParam(c, 'id')
     const meter = new D1Meter()
-    const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'view')
-    const answer = await readMapMarks(d1, id)
+    const map = meter.wrap(requireMapDb(c.env))
+    const answer = await readMapMarks(map, id)
     meter.report(c)
     const cached = checkEtag(c, await bodyEtag('mm', JSON.stringify(answer)))
     if (cached) return cached
@@ -421,7 +423,8 @@ export const progress = new Hono<AppEnv>()
     const meter = new D1Meter()
     const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
-    const { answer, listeners, changed } = await changeMapMarks(d1, id, body)
+    const map = meter.wrap(requireMapDb(c.env))
+    const { answer, listeners, changed } = await changeMapMarks(map, d1, id, body)
     meter.report(c)
     if (changed) {
       notifyAccount(
@@ -459,9 +462,10 @@ export const progress = new Hono<AppEnv>()
     const meter = new D1Meter()
     const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
+    const map = meter.wrap(requireMapDb(c.env))
     // About six imports a minute per user (an import is one file set, not a stream).
     await rateLimit(c.env.RL_6, `map-import:user:${c.get('userId')}`)
-    const { answer, listeners } = await importMapMarks(d1, id, body.source, body.points)
+    const { answer, listeners } = await importMapMarks(map, d1, id, body.source, body.points)
     meter.report(c)
     if (listeners) {
       notifyAccount(
@@ -483,9 +487,9 @@ export const progress = new Hono<AppEnv>()
   .get('/:id/map-chests', async (c) => {
     const id = idParam(c, 'id')
     const meter = new D1Meter()
-    const d1 = meter.wrap(c.env.DB)
     const account = await loadAccount(getDb(c.env.DB), c.get('userId'), id, 'view')
-    const answer = await readMapChests(d1, id)
+    const map = meter.wrap(requireMapDb(c.env))
+    const answer = await readMapChests(map, id)
     meter.report(c)
     const cached = checkEtag(c, accountEtag(account, `map-chests.${chestsUpdatedAt(answer)}`))
     if (cached) return cached
@@ -502,7 +506,8 @@ export const progress = new Hono<AppEnv>()
     const meter = new D1Meter()
     const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
-    const { answer, listeners } = await changeMapChest(d1, id, body)
+    const map = meter.wrap(requireMapDb(c.env))
+    const { answer, listeners } = await changeMapChest(map, d1, id, body)
     meter.report(c)
     if (listeners) {
       notifyAccount(

@@ -1,0 +1,95 @@
+/**
+ * The `gdt-map` database (binding MAP_DB, schema db/map-schema.ts;
+ * docs/plans/database-growth.md): the map's found marks, Capture's chests
+ * and the import id table. It has no foreign keys into `gdt`, so:
+ * - every path that deletes accounts deletes their rows here by hand, after
+ *   the main delete (an account delete, a user delete, staff deletes);
+ * - the nightly maintenance sweeps rows whose account `gdt` no longer has
+ *   (a delete whose second step failed), a bounded number per run.
+ * A site without the binding (an old self-host config) has no map storage:
+ * the map routes answer 503 `map_unavailable`, an upload's chests are not
+ * merged, and nothing else changes (as a missing LIVE_DB turns live sync off).
+ */
+
+import { ApiError } from '../lib/http'
+
+/** The `gdt-map` database, or null where it is not bound. */
+export function mapDb(env: Env): D1Database | null {
+  return (env as { MAP_DB?: D1Database }).MAP_DB ?? null
+}
+
+/** The `gdt-map` database, or 503 `map_unavailable` where it is not bound. */
+export function requireMapDb(env: Env): D1Database {
+  const map = mapDb(env)
+  if (!map) throw new ApiError(503, 'map_unavailable', 'The map is not available on this site')
+  return map
+}
+
+/** Everything `gdt-map` keeps for these accounts (accounts or their users deleted). */
+export async function deleteMapData(map: D1Database | null, accountIds: number[]): Promise<void> {
+  if (!map || accountIds.length === 0) return
+  const ids = JSON.stringify(accountIds)
+  await map.batch([
+    map
+      .prepare('DELETE FROM map_marks WHERE account_id IN (SELECT value FROM json_each(?1))')
+      .bind(ids),
+    map
+      .prepare('DELETE FROM map_chests WHERE account_id IN (SELECT value FROM json_each(?1))')
+      .bind(ids),
+  ])
+}
+
+/** Account ids one maintenance run checks at most. */
+export const MAP_SWEEP_ACCOUNTS = 5_000
+
+/**
+ * Deletes `gdt-map` rows whose account is gone from `gdt`: reads up to
+ * `limit` account ids from `gdt-map` (from `from` on, wrapping round to the
+ * lowest; by default a random point, so runs cover every account over time
+ * once there are more than `limit`), asks `gdt` which of them still exist
+ * (one primary-key search each), and deletes the rest. At most four round
+ * trips (the random point's read, the ids, gdt's answer, the delete), never
+ * a join across the two databases. Answers the accounts whose rows went.
+ */
+export async function sweepMapOrphans(
+  main: D1Database,
+  map: D1Database | null,
+  options: { limit?: number; from?: number } = {},
+): Promise<number> {
+  if (!map) return 0
+  const limit = options.limit ?? MAP_SWEEP_ACCOUNTS
+  let from = options.from
+  if (from === undefined) {
+    const top = await map
+      .prepare(
+        `SELECT max(a) AS top FROM (SELECT max(account_id) AS a FROM map_marks
+           UNION ALL SELECT max(account_id) FROM map_chests)`,
+      )
+      .first<{ top: number | null }>()
+    from = Math.floor(Math.random() * ((top?.top ?? 0) + 1))
+  }
+  // UNION: each account once, whichever table holds it.
+  const ids = `SELECT account_id FROM map_marks UNION SELECT account_id FROM map_chests`
+  const [after, before] = await map.batch<{ account_id: number }>([
+    map
+      .prepare(`SELECT account_id FROM (${ids}) WHERE account_id >= ?1 ORDER BY 1 LIMIT ?2`)
+      .bind(from, limit),
+    map
+      .prepare(`SELECT account_id FROM (${ids}) WHERE account_id < ?1 ORDER BY 1 LIMIT ?2`)
+      .bind(from, limit),
+  ])
+  const seen = [...after!.results, ...before!.results]
+    .slice(0, limit)
+    .map((row) => Number(row.account_id))
+  if (seen.length === 0) return 0
+  const { results } = await main
+    .prepare(
+      `SELECT j.value AS id FROM json_each(?1) AS j
+       WHERE NOT EXISTS (SELECT 1 FROM genshin_accounts AS g WHERE g.id = j.value)`,
+    )
+    .bind(JSON.stringify(seen))
+    .all<{ id: number }>()
+  const gone = results.map((row) => Number(row.id))
+  await deleteMapData(map, gone)
+  return gone.length
+}

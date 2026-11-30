@@ -23,12 +23,46 @@
  * answers a left-click (`area-pick`) and a right-click or a long press
  * (`area-filter`); the browser's own menu is held back only over a name.
  *
+ * Markers (gi-cdn's marker files, T1's columns) draw as design E's pins
+ * where waypoints do, fading like the points, above them, at most
+ * MARKER_DRAW_CAP a frame (`markers-capped` says when more were left). Each
+ * look (kind × found) is painted once at the pixel ratio (`map-pin-paint.ts`);
+ * a frame walks only the grid cells in view and allocates nothing for them.
+ * A click on a pin selects its public id (`idBase + n`), as for points.
+ *
  * Accessibility: the canvas is one image with an aria-label. Every point is
  * also reachable without it, through the page's list and search (T3).
  */
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { mapMarkUrl } from '@/data/map-host'
+import { imageUrl, loadGameIcons } from '@/lib/assets'
+import {
+  markerId,
+  markerNumber,
+  markerOnFloor,
+  type MarkerGroup,
+  type MarkerKind,
+  type MarkerKinds,
+} from '@/data/map-markers'
+import {
+  buildMarkerScene,
+  MARKER_DRAW_CAP,
+  pinExtent,
+  pinFill,
+  pinGeometry,
+  PIN_HEAD,
+  pinHeadSize,
+  pinIcon,
+  PIN_FOUND_ALPHA,
+  projectMarkerGroup,
+  walkMarkers,
+  type MarkerScene,
+  type MarkerWalk,
+  type PinGeometry,
+  type ProjectedGroup,
+} from '@/data/map-pins'
+import { PinAtlas, pinPicture, type PinLook, type PinPicture } from './map-pin-paint'
 import {
   areaLabelsShownAt,
   clampLevel,
@@ -100,6 +134,13 @@ const props = defineProps<{
   regionLabels?: readonly RegionLabel[]
   /** Level-1 area names at mid zoom (R1): T4's style, smaller; left-click centres, right-click filters. */
   areaLabels?: readonly AreaLabel[]
+  /** This map's decoded marker groups to draw (`loadMarkerGroup`), with the kinds table they read. */
+  markers?: readonly MarkerGroup[]
+  markerKinds?: MarkerKinds | null
+  /** Marker kind ids switched on (the rest fade out). */
+  markerKindsOn?: ReadonlySet<number>
+  /** Marker numbers found (opened chests, collected oculi). */
+  markerFound?: ReadonlySet<number>
 }>()
 
 const emit = defineEmits<{
@@ -108,6 +149,8 @@ const emit = defineEmits<{
   view: [change: MapViewChange]
   'area-pick': [label: AreaLabel]
   'area-filter': [label: AreaLabel]
+  /** True while more than MARKER_DRAW_CAP pins would draw (the page shows its zoom hint). */
+  'markers-capped': [capped: boolean]
 }>()
 
 /** Zoom level, 1 (in) .. 6 (out), and farther while the map doesn't fit yet. */
@@ -279,23 +322,38 @@ const scene = computed(() => {
   return { list, px, py }
 })
 
-/** Hit test buffers: screen x, y, radius and the index into `scene.list` of each drawn point. */
-let hitX = new Float64Array(0)
-let hitY = new Float64Array(0)
-let hitR = new Float64Array(0)
-let hitI = new Int32Array(0)
+/**
+ * Hit test buffers: screen x, y, radius and what was drawn: the index into
+ * `scene.list` of a point, or −(index into the marker scene + 2) of a pin.
+ * They grow when a frame draws more than they hold, and are kept.
+ */
+let hitX = new Float64Array(256)
+let hitY = new Float64Array(256)
+let hitR = new Float64Array(256)
+let hitI = new Int32Array(256)
 let hitN = 0
-watch(
-  () => scene.value.list.length,
-  (n) => {
-    hitX = new Float64Array(n)
-    hitY = new Float64Array(n)
-    hitR = new Float64Array(n)
-    hitI = new Int32Array(n)
-    hitN = 0
-  },
-  { immediate: true },
-)
+function pushHit(x: number, y: number, r: number, i: number) {
+  if (hitN === hitX.length) {
+    const size = hitX.length * 2
+    const x2 = new Float64Array(size)
+    const y2 = new Float64Array(size)
+    const r2 = new Float64Array(size)
+    const i2 = new Int32Array(size)
+    x2.set(hitX)
+    y2.set(hitY)
+    r2.set(hitR)
+    i2.set(hitI)
+    hitX = x2
+    hitY = y2
+    hitR = r2
+    hitI = i2
+  }
+  hitX[hitN] = x
+  hitY[hitN] = y
+  hitR[hitN] = r
+  hitI[hitN] = i
+  hitN++
+}
 
 const fades = {} as Record<PointKind, KindFade>
 for (const kind of POINT_KINDS) fades[kind] = { want: true, since: 0, at: 0, alpha: 1 }
@@ -338,6 +396,7 @@ function frame(now: number) {
     const want = props.kinds.includes(kind) && kindShownAt(kind, level)
     if (stepFade(fades[kind], want, now)) fading = true
   }
+  if (stepMarkerFades(now)) fading = true
   if (fading) dirty()
   const kept = keepOnMap(props.map, { cx, cy, k: kNow(), width: W, height: H, level })
   cx = kept.cx
@@ -350,7 +409,12 @@ function frame(now: number) {
     shownGroup = group
     emit('floor-group', group)
   }
+  const t0 = import.meta.env.DEV ? performance.now() : 0
   draw()
+  if (import.meta.env.DEV) {
+    // The marker harness (dev/map-markers/) reads the draw times here.
+    ;(globalThis as { __mapDrawMs?: number[] }).__mapDrawMs?.push(performance.now() - t0)
+  }
   if (viewMoved && !glide && !pointers.size) {
     viewMoved = false
     const at = pxToWorld(props.map, cx, cy)
@@ -400,13 +464,21 @@ function draw() {
   const picked = props.floor != null ? floorById.value.get(props.floor) : undefined
   if (props.floor != null) drawFloor(g, picked, k, sx, sy)
   if (props.lines?.length) drawLines(g, props.lines, sx, sy)
-  drawPoints(g, sx, sy)
+  const selectedPoint = drawPoints(g, sx, sy)
+  const selectedPin = drawMarkers(g, k)
+  if (selectedPoint >= 0) drawSelectedPoint(g, selectedPoint, sx, sy)
   labelN = 0
   if (props.areaLabels?.length && areaLabelsShownAt(level)) {
     drawRegionLabels(g, props.areaLabels, sx, sy, AREA_LABEL_SIZES)
   } else if (props.regionLabels?.length && regionLabelsShownAt(level)) {
     drawRegionLabels(g, props.regionLabels, sx, sy, REGION_LABEL_SIZES)
   }
+  // The selected pin above everything.
+  if (selectedPin >= 0) {
+    pinAlpha = Number.NaN
+    drawPin(g, markerScene.value!, selectedPin, k, true)
+  }
+  g.globalAlpha = 1
   prune()
 }
 
@@ -601,11 +673,12 @@ function drawLines(
   g.restore()
 }
 
+/** Every point but the selected one; returns the selected point's index (drawn after the pins), or -1. */
 function drawPoints(
   g: CanvasRenderingContext2D,
   sx: (px: number) => number,
   sy: (py: number) => number,
-) {
+): number {
   const { list, px, py } = scene.value
   const floor = props.floor
   hitN = 0
@@ -618,23 +691,32 @@ function drawPoints(
     }
     drawPoint(g, p, sx(px[i]!), sy(py[i]!), i, floor)
   }
-  // The selected point on top, ringed in the accent colour.
-  if (selectedAt >= 0) {
-    const p = list[selectedAt]!
-    const x = sx(px[selectedAt]!)
-    const y = sy(py[selectedAt]!)
-    const r = drawPoint(g, p, x, y, selectedAt, floor)
-    if (r > 0) {
-      g.globalAlpha = 1
-      g.beginPath()
-      g.arc(x, y, r, 0, 2 * Math.PI)
-      g.lineWidth = 5
-      g.strokeStyle = '#ffffff'
-      g.stroke()
-      g.lineWidth = 3
-      g.strokeStyle = accent
-      g.stroke()
-    }
+  g.globalAlpha = 1
+  return selectedAt
+}
+
+/** The selected point above the pins, ringed in the accent colour. */
+function drawSelectedPoint(
+  g: CanvasRenderingContext2D,
+  selectedAt: number,
+  sx: (px: number) => number,
+  sy: (py: number) => number,
+) {
+  const { list, px, py } = scene.value
+  const p = list[selectedAt]!
+  const x = sx(px[selectedAt]!)
+  const y = sy(py[selectedAt]!)
+  const r = drawPoint(g, p, x, y, selectedAt, props.floor)
+  if (r > 0) {
+    g.globalAlpha = 1
+    g.beginPath()
+    g.arc(x, y, r, 0, 2 * Math.PI)
+    g.lineWidth = 5
+    g.strokeStyle = '#ffffff'
+    g.stroke()
+    g.lineWidth = 3
+    g.strokeStyle = accent
+    g.stroke()
   }
   g.globalAlpha = 1
 }
@@ -675,11 +757,7 @@ function drawPoint(
     hit = r
     ring = r + 5
   }
-  hitX[hitN] = x
-  hitY[hitN] = y
-  hitR[hitN] = hit
-  hitI[hitN] = i
-  hitN++
+  pushHit(x, y, hit, i)
   return ring
 }
 
@@ -725,6 +803,304 @@ function drawLock(g: CanvasRenderingContext2D, x: number, y: number, r: number) 
   g.lineWidth = 1.8 * s
   g.strokeStyle = '#ffffff'
   g.stroke()
+}
+
+// ---- markers (design E's pins) ----------------------------------------------------------------
+
+/** Each marker group projected once per map; all of them as one scene with its grid. */
+const projected = new WeakMap<MarkerGroup, ProjectedGroup & { mapId: string }>()
+const markerScene = computed<MarkerScene | null>(() => {
+  const list = props.markers
+  if (!list?.length) return null
+  const map = props.map
+  return buildMarkerScene(
+    list.map((group) => {
+      let p = projected.get(group)
+      if (!p || p.mapId !== map.id) {
+        p = { ...projectMarkerGroup(map, group), mapId: map.id }
+        projected.set(group, p)
+      }
+      return p
+    }),
+  )
+})
+
+/**
+ * Each marker kind's fade (as the points' kinds): shown while switched on
+ * and zoomed in as far as the waypoints. `kindAlpha` is read per pin; only
+ * kinds that were ever on have a fade, and one switched off is dropped once
+ * it has faded out.
+ */
+const kindAlpha = new Float32Array(0x10000)
+const markerFades: (KindFade | undefined)[] = []
+const fadingKinds: number[] = []
+watch(
+  () => props.markerKindsOn,
+  (on) => {
+    for (const id of on ?? []) {
+      if (markerFades[id] || id < 1 || id > 0xffff) continue
+      markerFades[id] = { want: false, since: 0, at: 0, alpha: 0 }
+      fadingKinds.push(id)
+    }
+    dirty()
+  },
+  { immediate: true },
+)
+
+/** Steps the marker kinds' fades; true while one is still moving. */
+function stepMarkerFades(now: number): boolean {
+  const shown = kindShownAt('waypoint', level)
+  const on = props.markerKindsOn
+  let moving = false
+  for (let j = fadingKinds.length - 1; j >= 0; j--) {
+    const id = fadingKinds[j]!
+    const fade = markerFades[id]!
+    const listed = !!on?.has(id)
+    if (stepFade(fade, shown && listed, now)) moving = true
+    kindAlpha[id] = fade.alpha
+    if (!listed && fade.alpha <= 0) {
+      markerFades[id] = undefined
+      fadingKinds.splice(j, 1)
+    }
+  }
+  return moving
+}
+
+/** The pins' icons by name, loaded when a pin first needs one. */
+interface PinIcon {
+  img: HTMLImageElement
+  ok: boolean
+  bad: boolean
+}
+const pinIcons = new Map<string, PinIcon>()
+/** Which names the image host lacks (`loadGameIcons`): icons wait for it, so none is asked of the wrong host. */
+let iconHosts: 'unknown' | 'loading' | 'known' = 'unknown'
+
+/** A kind's icon (found: a chest's open one); undefined while it can't be asked for yet, null for none. */
+function pinIconOf(kind: MarkerKind, found: boolean): PinIcon | null | undefined {
+  const name = pinIcon(kind, found)
+  if (!name) return null
+  const had = pinIcons.get(name)
+  if (had) return had
+  if (kind.host !== 'g' && iconHosts !== 'known') {
+    if (iconHosts === 'unknown') {
+      iconHosts = 'loading'
+      loadGameIcons()
+        .catch(() => {})
+        .then(() => {
+          iconHosts = 'known'
+          dirty()
+        })
+    }
+    return undefined
+  }
+  const img = new Image()
+  img.decoding = 'async'
+  img.crossOrigin = 'anonymous'
+  const icon: PinIcon = { img, ok: false, bad: false }
+  img.onload = () => {
+    icon.ok = true
+    dirty()
+  }
+  img.onerror = () => {
+    icon.bad = true
+    dirty()
+  }
+  const url = kind.host === 'g' ? mapMarkUrl(name) : imageUrl(name)
+  if (url) img.src = url
+  else icon.bad = true
+  pinIcons.set(name, icon)
+  return icon
+}
+
+/** A pin's look; `icon` undefined = still to come (an empty head). */
+function pinLook(
+  kind: MarkerKind,
+  found: boolean,
+  selected: boolean,
+  icon: PinIcon | null | undefined,
+): PinLook {
+  const ok = !!icon?.ok
+  return {
+    fill: pinFill(kind),
+    tier: kind.tier,
+    round: kind.round,
+    fit: kind.fit,
+    icon: ok ? icon!.img : null,
+    iconWidth: ok ? icon!.img.naturalWidth : 0,
+    iconHeight: ok ? icon!.img.naturalHeight : 0,
+    dot: icon === null || !!icon?.bad,
+    found,
+    selected,
+  }
+}
+
+/** A painted look and whether it is final (its icon came, or there is none to wait for). */
+interface PinEntry {
+  picture: PinPicture
+  icon: PinIcon | null | undefined
+  final: boolean
+}
+/** Pictures by kind id × 2 + found, for one head size and pixel ratio, packed in one atlas. */
+let pinPictures: (PinEntry | undefined)[] = []
+const pinAtlas = new PinAtlas()
+let pinsFor = { d: 0, dpr: 0 }
+let pinGeo: PinGeometry = pinGeometry(PIN_HEAD.wide)
+let pinExt = pinExtent(pinGeo)
+
+const settled = (icon: PinIcon | null | undefined) => icon === null || !!icon?.ok || !!icon?.bad
+
+function pinPictureOf(kind: MarkerKind, found: boolean): PinPicture | null {
+  const key = kind.id * 2 + (found ? 1 : 0)
+  let entry = pinPictures[key]
+  if (entry?.final) return entry.picture
+  // A look painted before its icon came is painted again once it has.
+  const icon = entry?.icon ?? pinIconOf(kind, found)
+  if (entry && !settled(icon) && icon === entry.icon) return entry.picture
+  const picture = pinAtlas.picture(pinGeo, pinLook(kind, found, false, icon), accent, dpr)
+  if (!picture) return null
+  entry = { picture, icon, final: settled(icon) }
+  pinPictures[key] = entry
+  return picture
+}
+
+/** The selected pin's picture, painted again only when what it shows changes. */
+const selectedPin: { picture: PinPicture | null; key: number; accent: string; final: boolean } = {
+  picture: null,
+  key: -1,
+  accent: '',
+  final: false,
+}
+function selectedPictureOf(kind: MarkerKind, found: boolean): PinPicture | null {
+  const key = kind.id * 2 + (found ? 1 : 0)
+  if (
+    selectedPin.picture &&
+    selectedPin.key === key &&
+    selectedPin.accent === accent &&
+    selectedPin.final
+  ) {
+    return selectedPin.picture
+  }
+  const icon = pinIconOf(kind, found)
+  const picture = pinPicture(
+    pinGeo,
+    pinLook(kind, found, true, icon),
+    accent,
+    dpr,
+    selectedPin.picture ?? undefined,
+  )
+  selectedPin.picture = picture
+  selectedPin.key = key
+  selectedPin.accent = accent
+  selectedPin.final = settled(icon)
+  return picture
+}
+
+/** The kinds table by id (an array: read per pin). */
+const kindsById = computed(() => {
+  const list: (MarkerKind | undefined)[] = []
+  for (const kind of props.markerKinds?.kinds ?? []) list[kind.id] = kind
+  return list
+})
+
+/** The frame's pins in view (indices into the marker scene), reused. */
+const walkOut = new Int32Array(MARKER_DRAW_CAP)
+const walk: MarkerWalk = { count: 0, capped: false }
+let capped = false
+function setCapped(value: boolean) {
+  if (value === capped) return
+  capped = value
+  emit('markers-capped', value)
+}
+
+/** What every pin of a frame reads, taken once per frame (props are proxies). */
+let frameKinds: (MarkerKind | undefined)[] = []
+let frameFound: ReadonlySet<number> | undefined
+let frameFloor: number | null = null
+let frameGroup: number | null = null
+const NO_FOUND: ReadonlySet<number> = new Set()
+/** The alpha last set by a pin (NaN: unknown, set it). */
+let pinAlpha = Number.NaN
+
+/**
+ * The pins in view but the selected one, above the points; returns the
+ * selected pin's index in the marker scene (drawn last by `draw`), or -1.
+ */
+function drawMarkers(g: CanvasRenderingContext2D, k: number): number {
+  const sc = markerScene.value
+  if (!sc || !props.markerKinds) {
+    setCapped(false)
+    return -1
+  }
+  const d = pinHeadSize(W)
+  if (d !== pinsFor.d || dpr !== pinsFor.dpr) {
+    pinsFor = { d, dpr }
+    pinGeo = pinGeometry(d)
+    pinExt = pinExtent(pinGeo)
+    pinPictures = []
+    pinAtlas.clear()
+    selectedPin.final = false
+  }
+  frameKinds = kindsById.value
+  frameFound = props.markerFound ?? NO_FOUND
+  frameFloor = props.floor
+  frameGroup = frameFloor != null ? (floorById.value.get(frameFloor)?.group ?? null) : null
+  const selN = props.selected != null ? (markerNumber(props.selected) ?? -1) : -1
+  // The view in picture px, widened by how far a pin reaches from its position.
+  walkMarkers(
+    sc,
+    cx - (W / 2 + pinExt.side) / k,
+    cy - (H / 2 + pinExt.down) / k,
+    cx + (W / 2 + pinExt.side) / k,
+    cy + (H / 2 + pinExt.up) / k,
+    kindAlpha,
+    selN,
+    walkOut,
+    walk,
+  )
+  setCapped(walk.capped)
+  pinAlpha = Number.NaN
+  for (let j = 0; j < walk.count; j++) drawPin(g, sc, walkOut[j]!, k, false)
+  g.globalAlpha = 1
+  return selN >= 0 ? (sc.at.get(selN) ?? -1) : -1
+}
+
+/** One pin with its tip's end on the marker, entered in the hit buffers. */
+function drawPin(
+  g: CanvasRenderingContext2D,
+  sc: MarkerScene,
+  i: number,
+  k: number,
+  selected: boolean,
+) {
+  const kindId = sc.kind[i]!
+  const fade = kindAlpha[kindId]!
+  if (!(fade > 0)) return
+  const kind = frameKinds[kindId]
+  if (!kind) return
+  const found = frameFound!.has(sc.n[i]!)
+  const picture = selected ? selectedPictureOf(kind, found) : pinPictureOf(kind, found)
+  if (!picture) return
+  const x = (sc.px[i]! - cx) * k + W / 2
+  const y = (sc.py[i]! - cy) * k + H / 2
+  const alpha =
+    fade *
+    (markerOnFloor(sc.floor[i]!, frameFloor, frameGroup) ? 1 : OFF_FLOOR_ALPHA) *
+    (found ? PIN_FOUND_ALPHA : 1)
+  if (alpha !== pinAlpha) g.globalAlpha = pinAlpha = alpha
+  // On whole device pixels, so the picture stays sharp.
+  g.drawImage(
+    picture.canvas,
+    picture.sx,
+    picture.sy,
+    picture.w,
+    picture.h,
+    (Math.round(x * dpr) - picture.ax) / dpr,
+    (Math.round(y * dpr) - picture.ay) / dpr,
+    picture.w / dpr,
+    picture.h / dpr,
+  )
+  pushHit(x, y + pinGeo.hitY, pinGeo.hitR, -(i + 2))
 }
 
 // ---- view changes -------------------------------------------------------------------------
@@ -838,6 +1214,9 @@ watch(
     props.lines,
     props.regionLabels,
     props.areaLabels,
+    props.markers,
+    props.markerKinds,
+    props.markerFound,
   ],
   () => dirty(),
 )
@@ -925,9 +1304,15 @@ function onContextMenu(e: MouseEvent) {
   if (press.menu()) emit('area-filter', label)
 }
 
-function hitAt(x: number, y: number, touch: boolean): MapPoint | null {
+/** The id of the point or pin under a spot (a pin's public id), or null. */
+function hitAt(x: number, y: number, touch: boolean): number | null {
   const i = nearestHit(hitX, hitY, hitR, hitI, hitN, x, y, touch ? MIN_HIT.touch : MIN_HIT.mouse)
-  return i >= 0 ? (scene.value.list[i] ?? null) : null
+  if (i >= 0) return scene.value.list[i]?.id ?? null
+  if (i <= -2) {
+    const n = markerScene.value?.n[-i - 2]
+    return n === undefined ? null : markerId(n)
+  }
+  return null
 }
 
 function onWheel(e: WheelEvent) {
@@ -972,7 +1357,8 @@ function onPointerMove(e: PointerEvent) {
   const p = local(e)
   const last = pointers.get(e.pointerId)
   if (!last) {
-    if (e.pointerType === 'mouse') hot.value = !!labelAt(p.x, p.y) || !!hitAt(p.x, p.y, false)
+    if (e.pointerType === 'mouse')
+      hot.value = !!labelAt(p.x, p.y) || hitAt(p.x, p.y, false) !== null
     return
   }
   pointers.set(e.pointerId, p)
@@ -1010,7 +1396,7 @@ function onPointerUp(e: PointerEvent) {
   if (clicked && e.type === 'pointerup' && moved < 4 && !pointers.size && !multi) {
     const label = labelAt(p.x, p.y)
     if (label) emit('area-pick', label)
-    else emit('select', hitAt(p.x, p.y, e.pointerType !== 'mouse')?.id ?? null)
+    else emit('select', hitAt(p.x, p.y, e.pointerType !== 'mouse'))
   }
   // Let go while moving: glide on at the drag's speed over its last ~60 ms (CSS px per second).
   const now = performance.now()
@@ -1094,6 +1480,11 @@ onBeforeUnmount(() => {
     t.img.onerror = null
   }
   images.clear()
+  for (const icon of pinIcons.values()) {
+    icon.img.onload = null
+    icon.img.onerror = null
+  }
+  pinIcons.clear()
 })
 
 defineExpose({ centreOn })

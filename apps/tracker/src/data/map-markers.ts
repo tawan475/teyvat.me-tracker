@@ -23,6 +23,9 @@ const MAX_ID = 0x7fffffff
 /** A kind's `fit` when the file has none. */
 export const DEFAULT_MARKER_FIT = 0.72
 
+/** The largest `fit` read (gi-cdn's build clamps to 0.6..1.15; an icon's box may pass the head). */
+export const MAX_MARKER_FIT = 1.5
+
 // ---- types ----------------------------------------------------------------------------------
 
 /** One map's entry in index.json: its scene and, per group with points, the count and file size. */
@@ -50,7 +53,7 @@ export interface MarkerKind {
   icon?: string
   /** `'g'`: always gi-cdn's `ui/<icon>.webp`; absent: resolved like any game image. */
   host?: 'g'
-  /** Share of the pin head the icon's box takes (DEFAULT_MARKER_FIT when the file has none). */
+  /** Share of the pin head the icon's box takes, in (0, MAX_MARKER_FIT] (DEFAULT_MARKER_FIT when the file has none). */
   fit: number
   /** 1..4 on the tiered chest kinds only. */
   tier?: number
@@ -163,7 +166,7 @@ export function parseMarkerKinds(json: unknown): MarkerKinds | null {
       id,
       group,
       ref,
-      fit: typeof fit === 'number' && fit > 0 && fit <= 1 ? fit : DEFAULT_MARKER_FIT,
+      fit: typeof fit === 'number' && fit > 0 && fit <= MAX_MARKER_FIT ? fit : DEFAULT_MARKER_FIT,
       round: round === true,
       n,
     }

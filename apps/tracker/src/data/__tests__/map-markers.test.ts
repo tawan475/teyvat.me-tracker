@@ -153,6 +153,25 @@ describe('reader rules', () => {
     expect(rows(points)).toEqual([[2, 1, 3, 4, 0, 5]])
   })
 
+  it('reads a fit above 1 (an icon box wider than the head) up to 1.5', () => {
+    const k = parseMarkerKinds({
+      v: 1,
+      groups: ['ores'],
+      kinds: [
+        { id: 1, group: 'ores', ref: 'a', fit: 1.15, n: 0 },
+        { id: 2, group: 'ores', ref: 'b', fit: 1.5, n: 0 },
+        { id: 3, group: 'ores', ref: 'c', fit: 1.51, n: 0 },
+        { id: 4, group: 'ores', ref: 'd', fit: 0, n: 0 },
+      ],
+    })!
+    expect([1, 2, 3, 4].map((id) => k.byId.get(id)!.fit)).toEqual([
+      1.15,
+      1.5,
+      DEFAULT_MARKER_FIT,
+      DEFAULT_MARKER_FIT,
+    ])
+  })
+
   it('ignores unknown or out-of-range kind fields', () => {
     const k = parseMarkerKinds({
       v: 1,

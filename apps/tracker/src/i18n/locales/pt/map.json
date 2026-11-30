@@ -106,13 +106,16 @@
     "scope": "Só o que o mapa mostra agora: os tipos ligados.",
     "scopeIn": "Só o que o mapa mostra agora: {names}, os tipos ligados.",
     "capture": "O Capture volta um baú para \"não aberto\" quando o vê ainda fechado.",
-    "skipped": "O Capture viu {n} deles ainda fechados: ficam sem marca.",
+    "skipped": "{n} baús ainda estão fechados nos seus dados do Capture: ficam sem marca.",
     "progress": "{done}/{total}",
     "doneFound": "{n} marcados como encontrados.",
     "doneOpened": "{n} marcados como abertos.",
     "undo": "Desfazer",
     "cancel": "Cancelar",
-    "none": "Tudo o que aparece já está marcado"
+    "none": "Tudo o que aparece já está marcado",
+    "loading": "Seus dados do Capture ainda estão carregando",
+    "off": "Nada está ligado neste grupo",
+    "closed": "O resto ainda está fechado nos seus dados do Capture"
   },
   "comments": {
     "title": "Comentários",

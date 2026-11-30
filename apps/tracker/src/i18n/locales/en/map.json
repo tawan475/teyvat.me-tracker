@@ -106,13 +106,16 @@
     "scope": "Only what the map shows now: the kinds switched on.",
     "scopeIn": "Only what the map shows now: {names}, the kinds switched on.",
     "capture": "Capture turns a chest back to \"not opened\" when it sees it still closed.",
-    "skipped": "Capture saw {n} of them still closed: they stay unmarked.",
+    "skipped": "{n} chests in your Capture data are still closed: they stay unmarked.",
     "progress": "{done}/{total}",
     "doneFound": "{n} marked as found.",
     "doneOpened": "{n} marked as opened.",
     "undo": "Undo",
     "cancel": "Cancel",
-    "none": "Everything shown is marked already"
+    "none": "Everything shown is marked already",
+    "loading": "Your Capture data is still loading",
+    "off": "Nothing is switched on in this group",
+    "closed": "The rest is still closed in your Capture data"
   },
   "comments": {
     "title": "Comments",

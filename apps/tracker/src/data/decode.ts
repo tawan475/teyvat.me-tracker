@@ -1,5 +1,6 @@
 import { decodeBundle, type BundleSnapshot } from '@gdt/shared'
 import { decodeChestStore, type ChestRecord } from '@gdt/shared/chests'
+import { matchChestColumns, type ChestCandidates, type ChestMatchColumns } from './chest-match'
 import type { DecodeReply, DecodeRequest } from './decode-protocol'
 
 /**
@@ -63,7 +64,7 @@ export async function decodeBundleOffThread(buffer: ArrayBuffer): Promise<Decode
   // store may still be writing them).
   const copy = buffer.slice(0)
   try {
-    const reply = await ask(target, { buffer: copy })
+    const reply = await ask(target, { buffer: copy }, [copy])
     if ('bundle' in reply) return reply.bundle
   } catch {
     // Decoded here below.
@@ -71,12 +72,14 @@ export async function decodeBundleOffThread(buffer: ArrayBuffer): Promise<Decode
   return decodeBundle(buffer)
 }
 
-function ask(target: Worker, request: Omit<DecodeRequest, 'id'>) {
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never
+
+function ask(target: Worker, request: WithoutId<DecodeRequest>, transfer: Transferable[]) {
   return new Promise<DecodeReply & { ok: true }>((resolve, reject) => {
     const id = nextId++
     waiting.set(id, { resolve, reject })
-    const message: DecodeRequest = { id, ...request }
-    target.postMessage(message, [request.buffer])
+    const message = { id, ...request } as DecodeRequest
+    target.postMessage(message, transfer)
   })
 }
 
@@ -90,11 +93,57 @@ export async function decodeChestsOffThread(bytes: Uint8Array): Promise<ChestRec
   if (target) {
     const buffer = bytes.slice().buffer
     try {
-      const reply = await ask(target, { buffer, kind: 'chests' })
+      const reply = await ask(target, { buffer, kind: 'chests' }, [buffer])
       if ('chests' in reply) return reply.chests
     } catch {
       // Decoded here below.
     }
   }
   return decodeChestStore(bytes)
+}
+
+/** Below this many chests a scene is matched on the main thread (a few ms at most). */
+const MATCH_WORKER_MIN = 1_000
+
+/**
+ * A scene's chests (their positions, `chest-match.ts`) matched to the
+ * markers, in the decode worker for a big store: 12,000 chests are ~20 ms
+ * of work, a long task on the page. The columns are moved there. Without
+ * the worker, here.
+ */
+export async function matchChestsOffThread(
+  x: Float64Array,
+  z: Float64Array,
+  markers: ChestCandidates,
+): Promise<ChestMatchColumns> {
+  const target = x.length >= MATCH_WORKER_MIN ? start() : null
+  if (target) {
+    // Copies are moved: the caller's columns stay usable for the fallback below.
+    const request = {
+      kind: 'match' as const,
+      x: x.slice(),
+      z: z.slice(),
+      markers: {
+        n: markers.n.slice(),
+        x: markers.x.slice(),
+        z: markers.z.slice(),
+        floor: markers.floor.slice(),
+      },
+    }
+    const m = request.markers
+    try {
+      const reply = await ask(target, request, [
+        request.x.buffer,
+        request.z.buffer,
+        m.n.buffer,
+        m.x.buffer,
+        m.z.buffer,
+        m.floor.buffer,
+      ])
+      if ('match' in reply) return reply.match
+    } catch {
+      // Matched here below.
+    }
+  }
+  return matchChestColumns(x, z, markers)
 }

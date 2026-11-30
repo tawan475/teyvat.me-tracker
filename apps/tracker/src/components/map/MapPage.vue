@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AccountResponse } from '@gdt/shared'
+import type { ChestRecord } from '@gdt/shared/chests'
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
@@ -70,19 +71,25 @@ import {
 import { foundByKind, markersNotFound } from '@/data/map-marks'
 import {
   CHEST_GROUPS,
-  OWN_CHEST_BASE,
   OWN_KIND_BASE,
+  bulkBlock,
   bulkPick,
   chestCandidates,
   chestFacts,
+  chestMatchOf,
+  chestPositions,
   closedByCapture,
+  findOwnChest,
   isOwnChest,
-  matchChests,
   orderDrops,
   ownChestGroup,
+  ownChestKeyOf,
   ownChestKinds,
+  samePlaces,
   shownFound,
+  type ChestMatch,
   type DropItem,
+  type OwnChestKey,
 } from '@/data/map-chests'
 import { weaponInfo } from '@gdt/game-data/catalog'
 import { pinFill } from '@/data/map-pins'
@@ -668,12 +675,16 @@ const sheetMarker = computed(() => markerFlyout(sheetPick.value))
 /**
  * "Mark all shown…" (design M-A) for a marker group: its markers of the
  * kinds switched on, on this map, inside the region filter, not found yet;
- * those whose chest Capture saw still closed are left out and counted.
- * Hidden where marks can't be changed (a viewer, staff Inspect).
+ * those whose chest the store has closed (seen by Capture, or "not opened"
+ * by hand) are left out and counted. For a chest group it waits until the
+ * account's chest store is read and matched. Hidden where marks can't be
+ * changed (a viewer, staff Inspect).
  */
 function bulkFor(pick: RailPick | null): BulkMark | null {
   const file = pick ? mapMarkers.value.get(pick) : undefined
   if (!pick || !file || !marks.canMark.value) return null
+  const chestLike = (CHEST_GROUPS as readonly string[]).includes(pick)
+  const loading = () => chestLike && !chestsSettled.value
   const picked = bulkPick(
     file,
     markersOn.value,
@@ -681,24 +692,19 @@ function bulkFor(pick: RailPick | null): BulkMark | null {
     shownMarks.value,
     capturedClosed.value,
   )
-  const chestLike = (CHEST_GROUPS as readonly string[]).includes(pick)
   return {
     count: picked.ns.length,
     skipped: picked.skipped,
+    block: bulkBlock(picked, loading()),
     chests: pick === 'chests',
     capture: chestLike && chests.hasData.value,
-    run: async (progress) => {
-      // What the map shows at the press (it may have moved since the box opened).
-      const now = bulkPick(
-        file,
-        markersOn.value,
-        areaFilter.value,
-        shownMarks.value,
-        capturedClosed.value,
-      )
-      if (!now.ns.length) return []
-      return (await marks.setMany(now.ns, true, progress)) ? now.ns : null
-    },
+    // What the map shows at the press (it may have moved since the box opened).
+    pick: () =>
+      loading()
+        ? []
+        : bulkPick(file, markersOn.value, areaFilter.value, shownMarks.value, capturedClosed.value)
+            .ns,
+    run: (batch, progress) => marks.setMany(batch, true, progress),
     undo: (batch, progress) => marks.setMany(batch, false, progress),
   }
 }
@@ -750,25 +756,61 @@ function pickKind(id: number) {
 
 // ---- the account's chests (T6) -------------------------------------------------------------
 
+const NO_MATCH: ChestMatch = { byMarker: new Map(), own: [] }
+/** The chests' and puzzles' files the match is made over (undefined: not loaded). */
+const chestFiles = () => CHEST_GROUPS.map((g) => mapMarkers.value.get(g))
+const sameFiles = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((file, i) => file === b[i])
 /**
- * Which stored chests are which markers: by position, over the chests' and
- * puzzles' markers on the picked floor (and those of unknown floor), or all
- * of them on the surface. Computed when the store, the files or the floor
- * change, never per frame.
+ * Which stored chests are which markers (data/chest-match.ts): by position,
+ * over the chests' and puzzles' markers of every floor, made once per scene
+ * when the store or those files change, never when the floor does (the
+ * floor only dims pins), in the decode worker for a big store. `records`
+ * are the ones the match was made for: everything below reads the two
+ * together, so a new store is shown once matched. A hand change (the same
+ * chests at the same places) keeps the match at once.
  */
-const chestMatch = computed(() => {
-  const records = sceneChests.value
-  if (!records.length) return { byMarker: new Map<number, number>(), own: [] as number[] }
-  const picked = floor.value
-  const pickedGroup =
-    picked === null ? null : (data.value?.groups.find((g) => g.floors.includes(picked))?.id ?? null)
-  const onFloor = (f: number) => picked === null || f === picked || f === pickedGroup || f === -1
-  return matchChests(
-    records,
-    chestCandidates(
-      CHEST_GROUPS.map((g) => mapMarkers.value.get(g)),
-      onFloor,
-    ),
+const chestState = shallowRef<{
+  scene: number | undefined
+  records: readonly ChestRecord[]
+  files: readonly (MarkerGroup | undefined)[]
+  match: ChestMatch
+}>({ scene: undefined, records: [], files: [], match: NO_MATCH })
+let matchGeneration = 0
+watch(
+  [sceneChests, () => map.value?.scene, chestFiles],
+  async ([records, scene, files]) => {
+    const mine = ++matchGeneration
+    const held = chestState.value
+    if (!records.length) {
+      chestState.value = { scene, records, files, match: NO_MATCH }
+      return
+    }
+    if (held.scene === scene && sameFiles(held.files, files) && samePlaces(held.records, records)) {
+      chestState.value = { ...held, records }
+      return
+    }
+    // Another map's chests are never drawn here meanwhile.
+    if (held.scene !== scene) chestState.value = { scene, records: [], files: [], match: NO_MATCH }
+    const { x, z } = chestPositions(records)
+    const { matchChestsOffThread } = await import('@/data/decode')
+    const columns = await matchChestsOffThread(x, z, chestCandidates(files))
+    if (mine !== matchGeneration) return
+    chestState.value = { scene, records, files, match: chestMatchOf(columns) }
+  },
+  { immediate: true },
+)
+/** The stored chests the match was made for, and the match. */
+const matchedChests = computed(() => chestState.value.records)
+const chestMatch = computed(() => chestState.value.match)
+/** Whether the account's store is read and matched as it is now (the bulk mark waits for it). */
+const chestsSettled = computed(() => {
+  const state = chestState.value
+  return (
+    chests.loaded.value &&
+    state.records === sceneChests.value &&
+    state.scene === map.value?.scene &&
+    sameFiles(state.files, chestFiles())
   )
 })
 /** The own chests' kinds (one per stored tier, each a seed chest kind's look) and their seed kinds. */
@@ -777,14 +819,14 @@ const ownKinds = computed(() =>
 )
 /** The chests no marker took, drawn as pins of their own at their exact spot. */
 const ownGroup = computed(() =>
-  ownChestGroup(sceneChests.value, chestMatch.value.own, ownKinds.value.kinds),
+  ownChestGroup(matchedChests.value, chestMatch.value.own, ownKinds.value.kinds),
 )
 /** Found as the map shows it: the hand marks, the store deciding for its chests (D27). */
 const shownMarks = computed(() =>
-  shownFound(marks.found.value, sceneChests.value, chestMatch.value),
+  shownFound(marks.found.value, matchedChests.value, chestMatch.value),
 )
-/** Markers whose chest Capture last saw closed: a bulk mark leaves them unmarked. */
-const capturedClosed = computed(() => closedByCapture(sceneChests.value, chestMatch.value))
+/** Markers whose chest the store has closed (Capture or by hand): a bulk mark leaves them unmarked. */
+const capturedClosed = computed(() => closedByCapture(matchedChests.value, chestMatch.value))
 /** The canvas's kinds: the marker files' and the own chests'. */
 const canvasKinds = computed(() => {
   const base = markerBase.value?.kinds
@@ -802,17 +844,48 @@ const canvasKindsOn = computed(() =>
     ? new Set([...markersOn.value, ...ownKinds.value.kinds.map((k) => k.id)])
     : markersOn.value,
 )
-/** The selected own chest: its record. */
+/**
+ * The selected own chest's identity (scene, group, config): own pins are
+ * numbered by their place in the match, which a reload or a late file
+ * moves, so the selection, the card and its button follow the chest. Taken
+ * when the selection is made.
+ */
+const ownKey = shallowRef<OwnChestKey | null>(null)
+watch(
+  selected,
+  (id) => {
+    const n = id === null ? null : markerNumber(id)
+    if (!isOwnChest(n)) {
+      ownKey.value = null
+      return
+    }
+    const scene = map.value?.scene
+    const { records, match } = chestState.value
+    // Moved to the chest's new pin below: the same chest.
+    if (ownKey.value && findOwnChest(ownKey.value, scene, records, match)?.n === n) return
+    ownKey.value = scene === undefined ? null : ownChestKeyOf(n, scene, records, match)
+  },
+  { flush: 'sync' },
+)
+// After every new match: the selection moves to its chest's pin, or closes when the chest is gone.
+watch(chestState, ({ records, match }) => {
+  const key = ownKey.value
+  if (!key) return
+  const found = findOwnChest(key, map.value?.scene, records, match)
+  if (!found) selected.value = null
+  else if (selected.value !== markerId(found.n)) selected.value = markerId(found.n)
+})
+/** The selected own chest: its record, found by its identity. */
 const selectedOwn = computed(() => {
-  const n = selected.value === null ? null : markerNumber(selected.value)
-  if (!isOwnChest(n)) return null
-  const c = chestMatch.value.own[n - OWN_CHEST_BASE]
-  return c === undefined ? null : (sceneChests.value[c] ?? null)
+  const key = ownKey.value
+  if (!key) return null
+  const { records, match } = chestState.value
+  return findOwnChest(key, map.value?.scene, records, match)?.record ?? null
 })
 /** The stored chest a marker is, when the store has it here. */
 function storedChestOf(n: number) {
   const c = chestMatch.value.byMarker.get(n)
-  return c === undefined ? null : (sceneChests.value[c] ?? null)
+  return c === undefined ? null : (matchedChests.value[c] ?? null)
 }
 
 /** Item id → key for "You got", loaded when a card first has drops. */

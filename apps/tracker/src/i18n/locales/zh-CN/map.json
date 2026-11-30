@@ -106,13 +106,16 @@
     "scope": "仅限地图当前显示的：已开启的种类。",
     "scopeIn": "仅限地图当前显示的：{names}，已开启的种类。",
     "capture": "Capture 看到宝箱仍未开启时，会将其改回“未开启”。",
-    "skipped": "其中 {n} 个 Capture 看到仍未开启，不会标记。",
+    "skipped": "你的 Capture 数据中有 {n} 个宝箱仍未开启，不会标记。",
     "progress": "{done}/{total}",
     "doneFound": "已将 {n} 个标记为已发现。",
     "doneOpened": "已将 {n} 个标记为已开启。",
     "undo": "撤销",
     "cancel": "取消",
-    "none": "显示的全部已标记"
+    "none": "显示的全部已标记",
+    "loading": "你的 Capture 数据仍在加载",
+    "off": "此组中没有开启任何种类",
+    "closed": "其余的在你的 Capture 数据中仍未开启"
   },
   "comments": {
     "title": "评论",

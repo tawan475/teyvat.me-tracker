@@ -106,13 +106,16 @@
     "scope": "Chỉ những gì bản đồ đang hiện: các loại đang bật.",
     "scopeIn": "Chỉ những gì bản đồ đang hiện: {names}, các loại đang bật.",
     "capture": "Capture đưa rương về \"chưa mở\" khi thấy nó vẫn đóng.",
-    "skipped": "Capture thấy {n} trong số đó vẫn đóng: chúng không được đánh dấu.",
+    "skipped": "{n} rương trong dữ liệu Capture của bạn vẫn đóng: chúng không được đánh dấu.",
     "progress": "{done}/{total}",
     "doneFound": "Đã đánh dấu {n} là đã tìm thấy.",
     "doneOpened": "Đã đánh dấu {n} là đã mở.",
     "undo": "Hoàn Tác",
     "cancel": "Hủy",
-    "none": "Mọi thứ đang hiện đều đã được đánh dấu"
+    "none": "Mọi thứ đang hiện đều đã được đánh dấu",
+    "loading": "Dữ liệu Capture của bạn vẫn đang tải",
+    "off": "Không có gì được bật trong nhóm này",
+    "closed": "Phần còn lại vẫn đóng trong dữ liệu Capture của bạn"
   },
   "comments": {
     "title": "Bình luận",

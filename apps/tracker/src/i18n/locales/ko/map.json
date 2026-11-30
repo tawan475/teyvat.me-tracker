@@ -106,13 +106,16 @@
     "scope": "지금 지도에 보이는 것만: 켜 둔 종류.",
     "scopeIn": "지금 지도에 보이는 것만: {names}, 켜 둔 종류.",
     "capture": "Capture는 아직 닫힌 보물상자를 보면 \"열리지 않음\"으로 되돌립니다.",
-    "skipped": "그중 {n}개는 Capture가 아직 닫힌 것을 봐서 표시하지 않습니다.",
+    "skipped": "Capture 데이터에서 아직 닫혀 있는 보물상자 {n}개는 표시하지 않습니다.",
     "progress": "{done}/{total}",
     "doneFound": "{n}개를 발견으로 표시했습니다.",
     "doneOpened": "{n}개를 열림으로 표시했습니다.",
     "undo": "되돌리기",
     "cancel": "취소",
-    "none": "보이는 것이 모두 이미 표시되어 있습니다"
+    "none": "보이는 것이 모두 이미 표시되어 있습니다",
+    "loading": "Capture 데이터를 아직 불러오는 중입니다",
+    "off": "이 그룹에서 켜 둔 것이 없습니다",
+    "closed": "나머지는 Capture 데이터에서 아직 닫혀 있습니다"
   },
   "comments": {
     "title": "댓글",

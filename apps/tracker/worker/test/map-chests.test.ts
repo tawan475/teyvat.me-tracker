@@ -340,10 +340,7 @@ describe('the read and the hand change', () => {
     marker.z[0] = -30.25
     const cardOf = async () => {
       const records = (await storeOf(client, account.id)).get(3)!
-      const match = matchChests(
-        records,
-        chestCandidates([marker], () => true),
-      )
+      const match = matchChests(records, chestCandidates([marker]))
       const c = match.byMarker.get(77)!
       return { facts: chestFacts(records[c]!), found: shownFound(new Set([77]), records, match) }
     }
@@ -406,7 +403,9 @@ describe('the read and the hand change', () => {
     const closed = await patch({ scene: 3, group: G, config: 1, opened: false })
     expect(await closed.json()).toMatchObject({ count: 1, opened: 0 })
     chest = (await storeOf(client, account.id)).get(3)![0]!
-    expect(chest).toMatchObject({ status: 'seen', openedAt: 0 })
+    // Closed by hand: no Capture sighting of its own (the last one stays the upload's).
+    expect(chest).toMatchObject({ status: 'seen', openedAt: 0, seenAt: s(T), hand: true })
+    expect(chestFacts(chest).seenAt).toBe(s(T) * 1000)
 
     for (const body of [
       { scene: 3, group: G, config: 2, opened: true },

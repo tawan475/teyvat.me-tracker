@@ -11,10 +11,11 @@
  * fflate helper every v2 codec uses) of: the record count (varint), then per
  * record, sorted by (group, config): the group's gap from the record before
  * (varint; the first as is), the config (varint), the length of the rest
- * (varint), then the rest: a flags byte (bit 0 = opened), tier, x, y, z
- * (×100, zigzag varints), state, at, seenAt, openedAt, dropsAt (unix s,
- * 0 = none; see ChestRecord), gadget (0 = unknown), the drop pairs' count
- * and the pairs (item id, count). A reader takes the fields it knows and skips to the record's end:
+ * (varint), then the rest: a flags byte (bit 0 = opened, bit 1 = the
+ * status set by hand), tier, x, y, z (×100, zigzag varints), state, at,
+ * seenAt, openedAt, dropsAt (unix s, 0 = none; see ChestRecord), gadget
+ * (0 = unknown), the drop pairs' count and the pairs (item id, count), then
+ * closedAt (unix s). A reader takes the fields it knows and skips to the record's end:
  * fields appended later need no new format. A blob of another format, or a
  * damaged one, reads as null: never overwrite it.
  */
@@ -292,10 +293,22 @@ export interface ChestRecord {
   status: 'seen' | 'opened'
   /** `T` (unix s) of the newest observation. */
   at: number
-  /** `T` of the newest observation of it closed (a sighting), 0 when none. */
+  /**
+   * Whether the newest observation of the current status was a hand change
+   * (the map card's button): a chest "not opened" by hand is not a sighting.
+   * A newer upload that mentions the chest clears it.
+   */
+  hand: boolean
+  /** `T` of the newest Capture sighting of it closed, 0 when none (never written by a hand change). */
   seenAt: number
   /** That sighting's gadget state (0 when none). */
   state: number
+  /**
+   * `T` of the newest observation of it closed: a Capture sighting or a hand
+   * "not opened" (at least `seenAt`), 0 when none. What decides the status
+   * against the newest opening.
+   */
+  closedAt: number
   /** Opened: the opening's own time (unix s, display only); 0 when not opened. */
   openedAt: number
   /** The gadget id, 0 = unknown. */
@@ -367,7 +380,7 @@ const sortScene = (records: ChestRecord[]) =>
 
 /** A record's fields after its (group, config) and length. */
 function restOf(r: ChestRecord): number[] {
-  const rest: number[] = [r.status === 'opened' ? 1 : 0]
+  const rest: number[] = [(r.status === 'opened' ? 1 : 0) | (r.hand ? 2 : 0)]
   writeVarint(rest, r.tier)
   writeVarint(rest, zigzag(Math.round(r.x * 100)))
   writeVarint(rest, zigzag(Math.round(r.y * 100)))
@@ -380,6 +393,7 @@ function restOf(r: ChestRecord): number[] {
   writeVarint(rest, r.gadget)
   writeVarint(rest, r.drops.length / 2)
   for (const n of r.drops) writeVarint(rest, n)
+  writeVarint(rest, r.closedAt)
   return rest
 }
 
@@ -442,12 +456,18 @@ export function decodeChestStore(bytes: Uint8Array): ChestRecord[] | null {
       if (pairs > CHEST_LIMITS.dropPairs) return null
       const drops: number[] = []
       for (let p = 0; p < pairs * 2; p++) drops.push(reader.varint(end))
+      const closedAt = reader.varint(end)
       // Fields a later writer appended: skipped.
       reader.at = end
       const opened = (flags & 1) === 1
+      const hand = (flags & 2) === 2
       if (group < 1 || config < 1 || at < 1) return null
       if (opened !== openedAt > 0 || (drops.length > 0) !== dropsAt > 0) return null
-      if (opened ? at < seenAt : at !== seenAt || drops.length > 0) return null
+      if (closedAt < seenAt || at < closedAt) return null
+      // Seen: its newest observation is the closed one, by hand exactly when no sighting is as new.
+      if (!opened && (at !== closedAt || drops.length > 0 || hand !== closedAt > seenAt)) {
+        return null
+      }
       out.push({
         group,
         config,
@@ -457,8 +477,10 @@ export function decodeChestStore(bytes: Uint8Array): ChestRecord[] | null {
         z,
         status: opened ? 'opened' : 'seen',
         at,
+        hand,
         seenAt,
         state,
+        closedAt,
         openedAt,
         gadget,
         drops,
@@ -496,26 +518,35 @@ function compareNewest(a: ChestRecord, b: ChestRecord): number {
  * (uploads and hand changes), each picked by a total order, so the join is
  * commutative, associative and idempotent:
  * - status: opened when the newest opening's `T` is at least the newest
- *   sighting's (at equal `T`, opened); `at` the newest `T`;
+ *   closed observation's (`closedAt`; at equal `T`, opened); `at` the newest `T`;
+ * - hand: opened, when every newest opening (at its `T`) was a hand one;
+ *   seen, when no Capture sighting is as new as the newest closed
+ *   observation (at an equal `T` the sighting wins);
  * - place and tier: the newest observation's;
- * - state: the newest sighting's;
+ * - seenAt and state: the newest Capture sighting's;
  * - openedAt (display): the newest opening's own time (the larger at a tie);
  * - drops: while opened, those of the newest opening observation that had
- *   some and is not older than the newest sighting (known pairs win a tie);
- *   seen closed after it, they are gone;
+ *   some and is not older than the newest closed observation (known pairs
+ *   win a tie); closed after it, they are gone;
  * - gadget: once known it is kept (the larger id on a disagreement).
  */
 export function joinChest(a: ChestRecord, b: ChestRecord): ChestRecord {
   const seenAt = Math.max(a.seenAt, b.seenAt)
+  const closedAt = Math.max(a.closedAt, b.closedAt)
   const openAt = Math.max(a.status === 'opened' ? a.at : 0, b.status === 'opened' ? b.at : 0)
-  const opened = openAt > 0 && openAt >= seenAt
+  const opened = openAt > 0 && openAt >= closedAt
+  let hand = closedAt > seenAt
   let openedAt = 0
   let drops: readonly number[] = []
   let dropsAt = 0
   if (opened) {
+    hand = true
     for (const r of [a, b]) {
-      if (r.status === 'opened' && r.at === openAt) openedAt = Math.max(openedAt, r.openedAt)
-      if (r.dropsAt === 0 || r.dropsAt < seenAt) continue
+      if (r.status === 'opened' && r.at === openAt) {
+        openedAt = Math.max(openedAt, r.openedAt)
+        hand &&= r.hand
+      }
+      if (r.dropsAt === 0 || r.dropsAt < closedAt) continue
       if (r.dropsAt > dropsAt || (r.dropsAt === dropsAt && compareDrops(r.drops, drops) > 0)) {
         drops = r.drops
         dropsAt = r.dropsAt
@@ -534,8 +565,10 @@ export function joinChest(a: ChestRecord, b: ChestRecord): ChestRecord {
     z: place.z,
     status: opened ? 'opened' : 'seen',
     at: Math.max(a.at, b.at),
+    hand,
     seenAt,
     state: seenAt > 0 ? sighting.state : 0,
+    closedAt,
     openedAt,
     gadget: Math.max(a.gadget, b.gadget),
     drops: [...drops],
@@ -553,8 +586,10 @@ export const seenRecord = (entry: ChestSeen, T: number): ChestRecord => ({
   z: entry.z,
   status: 'seen',
   at: T,
+  hand: false,
   seenAt: T,
   state: entry.state,
+  closedAt: T,
   openedAt: 0,
   gadget: entry.gadget,
   drops: [],
@@ -571,8 +606,10 @@ export const openedRecord = (entry: ChestOpened, T: number): ChestRecord => ({
   z: entry.z,
   status: 'opened',
   at: T,
+  hand: false,
   seenAt: 0,
   state: 0,
+  closedAt: 0,
   openedAt: entry.time,
   gadget: entry.gadget,
   drops: entry.drops ? [...entry.drops] : [],
@@ -765,39 +802,39 @@ export function fitChestScene(records: readonly ChestRecord[]): FittedChestScene
 
 /**
  * A hand change to one stored chest (the map card's button), as an
- * observation at the Worker's `now` (unix s) joined in: `opened` = an
- * opening without drops (drops already known stay), `!opened` = a sighting
- * closed (drops go). Its `T` is moved past the record's newest observation
- * when a clock ahead put that later than `now`, so the change always takes.
- * Null when nothing changes.
+ * observation at the Worker's `now` (unix s) joined in, marked `hand`:
+ * `opened` = an opening without drops (drops already known stay), `!opened`
+ * = closed by hand (drops go; never a Capture sighting: `seenAt` and `state`
+ * stay those of the last one). Its `T` is moved past the record's newest
+ * observation when a clock ahead put that later than `now`, so the change
+ * always takes. Null when nothing changes.
  */
 export function handChest(record: ChestRecord, opened: boolean, now: number): ChestRecord | null {
   if (opened) {
     if (record.status === 'opened') return null
-    const at = Math.max(now, record.at, 1)
-    return joinChest(record, {
-      ...record,
-      status: 'opened',
-      at,
-      seenAt: 0,
-      state: 0,
-      openedAt: at,
-      drops: [],
-      dropsAt: 0,
-    })
+    return joinChest(record, handRecord(record, true, Math.max(now, record.at, 1)))
   }
   if (record.status === 'seen') return null
-  const at = Math.max(now, record.at + 1)
-  return joinChest(record, {
-    ...record,
-    status: 'seen',
-    at,
-    seenAt: at,
-    openedAt: 0,
-    drops: [],
-    dropsAt: 0,
-  })
+  return joinChest(record, handRecord(record, false, Math.max(now, record.at + 1)))
 }
+
+/**
+ * A hand change at `T` = `at` as an observation of its own (what handChest
+ * joins in), with the place, tier and gadget of `record`: an opening without
+ * drops, or a close that is no sighting.
+ */
+export const handRecord = (record: ChestRecord, opened: boolean, at: number): ChestRecord => ({
+  ...record,
+  status: opened ? 'opened' : 'seen',
+  at,
+  hand: true,
+  seenAt: 0,
+  state: 0,
+  closedAt: opened ? 0 : at,
+  openedAt: opened ? at : 0,
+  drops: [],
+  dropsAt: 0,
+})
 
 /** How many records of a scene are opened. */
 export const openedCount = (records: readonly ChestRecord[]): number =>

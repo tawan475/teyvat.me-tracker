@@ -5,6 +5,7 @@ import FilterChip from '@/components/ui/FilterChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
+import { markBatch, type BulkBlock } from '@/data/map-chests'
 import { mapMarkUrl } from '@/data/map-host'
 import { foldText, MAP_MARKS } from '@/data/map-model'
 import { groupFound, type HideFoundBlock, type MenuGroup } from '@/data/map-page'
@@ -63,17 +64,24 @@ export interface MarkerFlyout {
 
 /**
  * "Mark all shown…" for the open marker group (design M-A): how many it
- * would mark and how many it leaves because Capture saw their chest still
- * closed, its words (`chests`: opened), whether to say what Capture does
- * (`capture`), and the two writes: `run` marks them (resolving the batch it
- * marked, or null when saving failed) and `undo` unmarks that batch.
+ * would mark and how many it leaves because the account's Capture data has
+ * their chest still closed, why its button is off (`block`, null when it
+ * can mark), its words (`chests`: opened), whether to say what Capture does
+ * (`capture`), and the writes: `pick` takes the batch at the press, `run`
+ * marks it (false when a request failed: the rest stays shown and queued)
+ * and `undo` unmarks that batch.
  */
 export interface BulkMark {
   count: number
   skipped: number
+  block: BulkBlock | null
   chests: boolean
   capture: boolean
-  run: (progress: (done: number, total: number) => void) => Promise<readonly number[] | null>
+  pick: () => readonly number[]
+  run: (
+    batch: readonly number[],
+    progress: (done: number, total: number) => void,
+  ) => Promise<boolean>
   undo: (
     batch: readonly number[],
     progress: (done: number, total: number) => void,
@@ -201,15 +209,19 @@ async function confirmBulk() {
   bulkBusy.value = true
   bulkFailed.value = false
   bulkProgress.value = null
+  const bulk = props.bulk
   try {
-    const batch = await props.bulk.run(onProgress)
-    if (batch === null) {
-      bulkFailed.value = true
-    } else {
-      bulkBatch = batch
-      bulkDone.value = batch.length
-      bulkState.value = 'done'
-    }
+    // The batch is kept before it is sent: Undo takes back exactly it, even after a failure.
+    const { batch, ok } = await markBatch(
+      bulk.pick,
+      (batch) => {
+        bulkBatch = batch
+        bulkDone.value = batch.length
+      },
+      (batch) => bulk.run(batch, onProgress),
+    )
+    if (batch.length) bulkState.value = 'done'
+    bulkFailed.value = !ok
   } finally {
     bulkBusy.value = false
     bulkProgress.value = null
@@ -251,6 +263,16 @@ const bulkWord = computed(() => {
   return locale.value === 'de' ? word : word.toLocaleLowerCase(locale.value)
 })
 const showBulk = computed(() => !!props.bulk && !!props.markerGroup?.rows)
+/** Why the button is off, in words (its `title`); undefined when it can mark. */
+const BLOCK_WORDS: Record<BulkBlock, string> = {
+  loading: 'map.bulk.loading',
+  off: 'map.bulk.off',
+  marked: 'map.bulk.none',
+  closed: 'map.bulk.closed',
+}
+const bulkBlockText = computed(() =>
+  props.bulk?.block ? t(BLOCK_WORDS[props.bulk.block]) : undefined,
+)
 const progressText = (p: { done: number; total: number }) =>
   t('map.bulk.progress', { done: formatNumber(p.done), total: formatNumber(p.total) })
 
@@ -545,7 +567,8 @@ watch(() => !props.group && !props.markerGroup, focusField)
           <UiButton
             size="sm"
             variant="primary"
-            :disabled="bulkBusy || bulk.count === 0"
+            :disabled="bulkBusy || !!bulk.block"
+            :title="bulkBlockText"
             @click="confirmBulk"
           >
             {{
@@ -594,8 +617,8 @@ watch(() => !props.group && !props.markerGroup, focusField)
         size="sm"
         variant="secondary"
         class="ml-auto"
-        :disabled="bulk.count === 0 && bulkState === 'closed'"
-        :title="bulk.count === 0 ? $t('map.bulk.none') : undefined"
+        :disabled="!!bulk.block && bulkState === 'closed'"
+        :title="bulkBlockText"
         :aria-expanded="bulkState === 'confirm'"
         @click="toggleBulk"
       >

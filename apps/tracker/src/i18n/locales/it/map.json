@@ -106,13 +106,16 @@
     "scope": "Solo ciò che la mappa mostra ora: i tipi attivi.",
     "scopeIn": "Solo ciò che la mappa mostra ora: {names}, i tipi attivi.",
     "capture": "Capture riporta uno scrigno a \"non aperto\" quando lo vede ancora chiuso.",
-    "skipped": "Capture ne ha visti {n} ancora chiusi: restano non segnati.",
+    "skipped": "{n} scrigni sono ancora chiusi nei tuoi dati di Capture: restano non segnati.",
     "progress": "{done}/{total}",
     "doneFound": "{n} segnati come trovati.",
     "doneOpened": "{n} segnati come aperti.",
     "undo": "Annulla",
     "cancel": "Annulla",
-    "none": "Tutto ciò che è mostrato è già segnato"
+    "none": "Tutto ciò che è mostrato è già segnato",
+    "loading": "I tuoi dati di Capture si stanno ancora caricando",
+    "off": "Niente è attivo in questo gruppo",
+    "closed": "Il resto è ancora chiuso nei tuoi dati di Capture"
   },
   "comments": {
     "title": "Commenti",

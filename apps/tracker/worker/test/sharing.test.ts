@@ -234,6 +234,8 @@ describe('account sharing: what each role may do', () => {
         status: 'seen',
         at: 1_796_000_000,
         seenAt: 1_796_000_000,
+        closedAt: 1_796_000_000,
+        hand: false,
         state: 0,
         openedAt: 0,
         gadget: 0,

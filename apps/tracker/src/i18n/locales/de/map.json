@@ -106,13 +106,16 @@
     "scope": "Nur, was die Karte jetzt zeigt: die eingeschalteten Arten.",
     "scopeIn": "Nur, was die Karte jetzt zeigt: {names}, die eingeschalteten Arten.",
     "capture": "Capture setzt eine Truhe auf „nicht geöffnet“ zurück, wenn es sie noch geschlossen sieht.",
-    "skipped": "Capture hat {n} davon noch geschlossen gesehen: sie bleiben unmarkiert.",
+    "skipped": "{n} Truhen sind in deinen Capture-Daten noch geschlossen: sie bleiben unmarkiert.",
     "progress": "{done}/{total}",
     "doneFound": "{n} als gefunden markiert.",
     "doneOpened": "{n} als geöffnet markiert.",
     "undo": "Rückgängig",
     "cancel": "Abbrechen",
-    "none": "Alles Gezeigte ist schon markiert"
+    "none": "Alles Gezeigte ist schon markiert",
+    "loading": "Deine Capture-Daten laden noch",
+    "off": "In dieser Gruppe ist nichts eingeschaltet",
+    "closed": "Der Rest ist in deinen Capture-Daten noch geschlossen"
   },
   "comments": {
     "title": "Kommentare",

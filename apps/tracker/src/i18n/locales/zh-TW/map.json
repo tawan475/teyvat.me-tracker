@@ -106,13 +106,16 @@
     "scope": "僅限地圖目前顯示的：已開啟的種類。",
     "scopeIn": "僅限地圖目前顯示的：{names}，已開啟的種類。",
     "capture": "Capture 看到寶箱仍未開啟時，會將其改回「未開啟」。",
-    "skipped": "其中 {n} 個 Capture 看到仍未開啟，不會標記。",
+    "skipped": "你的 Capture 資料中有 {n} 個寶箱仍未開啟，不會標記。",
     "progress": "{done}/{total}",
     "doneFound": "已將 {n} 個標記為已發現。",
     "doneOpened": "已將 {n} 個標記為已開啟。",
     "undo": "復原",
     "cancel": "取消",
-    "none": "顯示的全部已標記"
+    "none": "顯示的全部已標記",
+    "loading": "你的 Capture 資料仍在載入",
+    "off": "此組中沒有開啟任何種類",
+    "closed": "其餘的在你的 Capture 資料中仍未開啟"
   },
   "comments": {
     "title": "留言",

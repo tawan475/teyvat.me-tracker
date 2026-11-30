@@ -12,6 +12,7 @@
 import { decodeChestStore, type ChestRecord } from '@gdt/shared/chests'
 import { fromBase64 } from '@gdt/shared/base64'
 import { markerGroup, type MarkerGroup, type MarkerKind, type MarkerKinds } from './map-markers'
+import { matchChestColumns, type ChestCandidates, type ChestMatchColumns } from './chest-match'
 
 // ---- the store ----------------------------------------------------------------------------
 
@@ -21,10 +22,9 @@ export function decodeChestScene(data: string): ChestRecord[] | null {
   return bytes ? decodeChestStore(bytes) : null
 }
 
-// ---- matching -----------------------------------------------------------------------------
+// ---- matching ---------------------------------------------------------------------------
 
-/** A chest and a marker are one when they are at most this far apart (game units, x/z). */
-export const CHEST_MATCH_DISTANCE = 12
+export { CHEST_MATCH_DISTANCE, type ChestCandidates } from './chest-match'
 
 /**
  * The marker groups a stored chest can be: the chests, and the puzzles
@@ -33,66 +33,28 @@ export const CHEST_MATCH_DISTANCE = 12
  */
 export const CHEST_GROUPS: readonly string[] = ['chests', 'puzzles']
 
-/** The grid's cell: twice the match distance, so the 3×3 cells around a spot hold all within it twice over. */
-const CELL = CHEST_MATCH_DISTANCE * 2
-
-const cellKey = (cx: number, cz: number) => (cx + 0x8000) * 0x10000 + (cz + 0x8000)
-
-/** Positions bucketed by cell. */
-function grid(x: ArrayLike<number>, z: ArrayLike<number>, keep: (i: number) => boolean) {
-  const cells = new Map<number, number[]>()
-  for (let i = 0; i < x.length; i++) {
-    if (!keep(i)) continue
-    const key = cellKey(Math.floor(x[i]! / CELL), Math.floor(z[i]! / CELL))
-    let list = cells.get(key)
-    if (!list) cells.set(key, (list = []))
-    list.push(i)
-  }
-  return cells
-}
-
-/** Calls `visit` for every index in the 3×3 cells around (x, z). */
-function around(
-  cells: Map<number, number[]>,
-  x: number,
-  z: number,
-  visit: (i: number) => void,
-): void {
-  const cx = Math.floor(x / CELL)
-  const cz = Math.floor(z / CELL)
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dz = -1; dz <= 1; dz++) {
-      const list = cells.get(cellKey(cx + dx, cz + dz))
-      if (list) for (const i of list) visit(i)
-    }
-  }
-}
-
-/** The candidate markers of a map as flat columns. */
-export interface ChestCandidates {
-  n: number[]
-  x: number[]
-  z: number[]
-}
-
 /**
- * The markers a chest may be: those of `groups` (the map's loaded chests and
- * puzzles files) that `onFloor` keeps (on a picked floor: that floor's and
- * those whose floor is unknown).
+ * The markers a chest may be: every marker of `groups` (the map's loaded
+ * chests and puzzles files), on every floor. The match never depends on the
+ * floor picked (that only dims pins), so it is made once per scene.
  */
-export function chestCandidates(
-  groups: readonly (MarkerGroup | undefined)[],
-  onFloor: (floor: number) => boolean,
-): ChestCandidates {
-  const out: ChestCandidates = { n: [], x: [], z: [] }
+export function chestCandidates(groups: readonly (MarkerGroup | undefined)[]): ChestCandidates {
+  let length = 0
+  for (const group of groups) length += group?.length ?? 0
+  const out: ChestCandidates = {
+    n: new Int32Array(length),
+    x: new Float32Array(length),
+    z: new Float32Array(length),
+    floor: new Int32Array(length),
+  }
+  let at = 0
   for (const group of groups) {
     if (!group) continue
-    for (let i = 0; i < group.length; i++) {
-      if (!onFloor(group.floor[i]!)) continue
-      out.n.push(group.n[i]!)
-      out.x.push(group.x[i]!)
-      out.z.push(group.z[i]!)
-    }
+    out.n.set(group.n, at)
+    out.x.set(group.x, at)
+    out.z.set(group.z, at)
+    out.floor.set(group.floor, at)
+    at += group.length
   }
   return out
 }
@@ -105,71 +67,58 @@ export interface ChestMatch {
   own: number[]
 }
 
+/** The records' positions as the matcher's columns. */
+export function chestPositions(records: readonly Pick<ChestRecord, 'x' | 'z'>[]): {
+  x: Float64Array
+  z: Float64Array
+} {
+  const x = new Float64Array(records.length)
+  const z = new Float64Array(records.length)
+  records.forEach((r, i) => {
+    x[i] = r.x
+    z[i] = r.z
+  })
+  return { x, z }
+}
+
+/** The matcher's columns as a ChestMatch. */
+export function chestMatchOf(columns: ChestMatchColumns): ChestMatch {
+  const byMarker = new Map<number, number>()
+  for (let i = 0; i < columns.marker.length; i++)
+    byMarker.set(columns.marker[i]!, columns.chest[i]!)
+  return { byMarker, own: Array.from(columns.own) }
+}
+
 /**
- * Matches a scene's stored chests to markers by position only (never by
- * tier: Capture's `tier` is the gadget's model level). Chest c and marker m
- * are one when m is c's nearest marker, c is m's nearest chest (ties: the
- * first), they are at most CHEST_MATCH_DISTANCE apart in x/z, and c's
- * second-nearest marker is at least twice as far as m (and not on the same
- * spot): a chest between two markers stays unmatched rather than taking the
- * wrong one. One pass over grids: no per-frame work.
+ * Matches a scene's stored chests to markers by position (chest-match.ts
+ * `matchChestColumns`: over every floor, stacked markers on other floors
+ * never in the way). On the calling thread: the page runs big stores in the
+ * decode worker (data/decode.ts `matchChestsOffThread`).
  */
 export function matchChests(
   records: readonly Pick<ChestRecord, 'x' | 'z'>[],
   markers: ChestCandidates,
 ): ChestMatch {
-  const byMarker = new Map<number, number>()
-  const own: number[] = []
-  if (!records.length) return { byMarker, own }
-  const markerCells = grid(markers.x, markers.z, () => true)
-  const cx = records.map((r) => r.x)
-  const cz = records.map((r) => r.z)
-  const chestCells = grid(cx, cz, () => true)
-  const limit = CHEST_MATCH_DISTANCE * CHEST_MATCH_DISTANCE
-  for (let c = 0; c < records.length; c++) {
-    const x = cx[c]!
-    const z = cz[c]!
-    // The nearest marker and the second-nearest distance (squared).
-    let best = -1
-    let d1 = Infinity
-    let d2 = Infinity
-    around(markerCells, x, z, (m) => {
-      const dx = markers.x[m]! - x
-      const dz = markers.z[m]! - z
-      const d = dx * dx + dz * dz
-      if (d < d1) {
-        d2 = d1
-        d1 = d
-        best = m
-      } else if (d < d2) {
-        d2 = d
-      }
-    })
-    // Twice as far = four times the squared distance.
-    const taken = best >= 0 && d1 <= limit && d2 >= 4 * d1 && d2 > 0
-    if (taken) {
-      // The marker's own nearest chest must be this one.
-      const mx = markers.x[best]!
-      const mz = markers.z[best]!
-      let near = -1
-      let dn = Infinity
-      around(chestCells, mx, mz, (i) => {
-        const dx = cx[i]! - mx
-        const dz = cz[i]! - mz
-        const d = dx * dx + dz * dz
-        if (d < dn || (d === dn && i < near)) {
-          dn = d
-          near = i
-        }
-      })
-      if (near === c) {
-        byMarker.set(markers.n[best]!, c)
-        continue
-      }
-    }
-    own.push(c)
+  const { x, z } = chestPositions(records)
+  return chestMatchOf(matchChestColumns(x, z, markers))
+}
+
+/**
+ * Whether two lists of records have the same chests at the same places in
+ * the same order (a hand change replaced one record): their match is the same.
+ */
+export function samePlaces(
+  a: readonly Pick<ChestRecord, 'group' | 'config' | 'x' | 'z'>[],
+  b: readonly Pick<ChestRecord, 'group' | 'config' | 'x' | 'z'>[],
+): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const r = a[i]!
+    const s = b[i]!
+    if (r.group !== s.group || r.config !== s.config || r.x !== s.x || r.z !== s.z) return false
   }
-  return { byMarker, own }
+  return true
 }
 
 // ---- own chests ---------------------------------------------------------------------------
@@ -180,6 +129,47 @@ export function matchChests(
  * no public id: never in a link, never commented on.
  */
 export const OWN_CHEST_BASE = 1_100_000_000
+
+/** An own chest's identity: its scene and its (group, config), whatever its pin number. */
+export interface OwnChestKey {
+  scene: number
+  group: number
+  config: number
+}
+
+/** The own chest pin `n` stands for in `match` (null when `n` is no own chest's there). */
+export function ownChestKeyOf(
+  n: number | null,
+  scene: number,
+  records: readonly ChestRecord[],
+  match: ChestMatch,
+): OwnChestKey | null {
+  if (!isOwnChest(n)) return null
+  const c = match.own[n - OWN_CHEST_BASE]
+  const r = c === undefined ? undefined : records[c]
+  return r ? { scene, group: r.group, config: r.config } : null
+}
+
+/**
+ * Where own chest `key` is now: its record and its pin number in `match`
+ * (null when the scene shown is another or the chest is no own chest there
+ * any more: a reload matched it to a marker, or the store lost it).
+ */
+export function findOwnChest(
+  key: OwnChestKey,
+  scene: number | undefined,
+  records: readonly ChestRecord[],
+  match: ChestMatch,
+): { record: ChestRecord; n: number } | null {
+  if (scene !== key.scene) return null
+  for (let i = 0; i < match.own.length; i++) {
+    const r = records[match.own[i]!]
+    if (r && r.group === key.group && r.config === key.config) {
+      return { record: r, n: OWN_CHEST_BASE + i }
+    }
+  }
+  return null
+}
 
 /** Whether marker number `n` is an own chest's. */
 export const isOwnChest = (n: number | null): n is number =>
@@ -270,7 +260,10 @@ export function shownFound(
   return out
 }
 
-/** Markers matched to a chest Capture last saw closed: a bulk mark leaves them alone. */
+/**
+ * Markers matched to a chest the store has closed (seen by Capture, or "not
+ * opened" by hand): a bulk mark leaves them alone.
+ */
 export function closedByCapture(
   records: readonly ChestRecord[],
   match: ChestMatch,
@@ -280,6 +273,23 @@ export function closedByCapture(
   return out
 }
 
+/**
+ * What a failed hand change (the card's button) does to the store shown: put
+ * back the record it replaced (`restore`) only while the store still holds
+ * what the change showed and no read came since; else read it again
+ * (`reread`): a newer read or change is never undone by the old record. A
+ * store that moved under the change (`moved`: a chest it no longer has, a
+ * newer format) is read again too.
+ */
+export function afterFailedChange(state: {
+  moved: boolean
+  readSince: boolean
+  held: ChestRecord | undefined
+  shown: ChestRecord
+}): 'restore' | 'reread' {
+  return !state.moved && !state.readSince && state.held === state.shown ? 'restore' : 'reread'
+}
+
 // ---- the card -----------------------------------------------------------------------------
 
 /** What a stored chest's card says. */
@@ -287,7 +297,8 @@ export interface ChestFacts {
   opened: boolean
   /**
    * When the capture that last saw it closed was taken (ms): "Your Capture saw
-   * it"; null when no capture ever did (only reported opened, or opened by hand).
+   * it"; null when no capture ever did (only reported opened, or opened or
+   * "not opened" by hand: a hand change is never a sighting).
    */
   seenAt: number | null
   /** The opening's own time (ms) while opened, else null. */
@@ -370,16 +381,57 @@ export function dropItems(
 export interface BulkPick {
   /** Marker numbers to mark found, ascending. */
   ns: number[]
-  /** Markers left out because Capture last saw their chest closed. */
+  /** Markers left out because the store has their chest closed (by Capture or by hand). */
   skipped: number
+  /** Whether any of the group's kinds is switched on. */
+  anyOn: boolean
+}
+
+/** Why the bulk mark's button is off; null when it can mark. */
+export type BulkBlock = 'loading' | 'off' | 'marked' | 'closed'
+
+/**
+ * Why there is nothing to mark: the account's chest store is still loading
+ * (`loading`: for a chest group, so it never marks a chest the store has
+ * closed), no kind of the group is switched on (`off`), the rest is closed
+ * in the store (`closed`), or everything shown is marked already (`marked`).
+ */
+export function bulkBlock(pick: BulkPick, storeLoading: boolean): BulkBlock | null {
+  if (storeLoading) return 'loading'
+  if (pick.ns.length) return null
+  if (!pick.anyOn) return 'off'
+  return pick.skipped ? 'closed' : 'marked'
+}
+
+/**
+ * The bulk mark's press: the batch is picked, handed to `keep` BEFORE it is
+ * sent (so Undo can take back exactly it even when a request fails part
+ * way: those changes stay shown and queued), then sent. Resolves the batch
+ * and whether every request went through; an empty batch sends nothing.
+ */
+export async function markBatch(
+  pick: () => readonly number[],
+  keep: (batch: readonly number[]) => void,
+  send: (batch: readonly number[]) => Promise<boolean>,
+): Promise<{ batch: readonly number[]; ok: boolean }> {
+  const batch = pick()
+  if (!batch.length) return { batch, ok: true }
+  keep(batch)
+  let ok = false
+  try {
+    ok = await send(batch)
+  } catch {
+    ok = false
+  }
+  return { batch, ok }
 }
 
 /**
  * The bulk mark's markers (design M-A): one group's markers of the kinds
  * switched on, inside the region filter (null = the whole map; as the
  * canvas, markers with no area stay), not found as the map shows them; a
- * marker whose matched chest Capture last saw closed is counted in
- * `skipped`, never marked.
+ * marker whose matched chest the store has closed (Capture saw it, or it
+ * was "not opened" by hand) is counted in `skipped`, never marked.
  */
 export function bulkPick(
   group: MarkerGroup,
@@ -390,8 +442,10 @@ export function bulkPick(
 ): BulkPick {
   const ns: number[] = []
   let skipped = 0
+  let anyOn = false
   for (let i = 0; i < group.length; i++) {
     if (!on.has(group.kind[i]!)) continue
+    anyOn = true
     const area = group.area[i]!
     if (areas && area !== 0 && !areas.has(area)) continue
     const n = group.n[i]!
@@ -399,5 +453,5 @@ export function bulkPick(
     if (closed.has(n)) skipped++
     else ns.push(n)
   }
-  return { ns, skipped }
+  return { ns, skipped, anyOn }
 }

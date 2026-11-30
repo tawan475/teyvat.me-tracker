@@ -106,13 +106,16 @@
     "scope": "Hanya yang ditampilkan peta sekarang: jenis yang dinyalakan.",
     "scopeIn": "Hanya yang ditampilkan peta sekarang: {names}, jenis yang dinyalakan.",
     "capture": "Capture mengembalikan peti ke \"belum dibuka\" saat melihatnya masih tertutup.",
-    "skipped": "Capture melihat {n} di antaranya masih tertutup: tetap tidak ditandai.",
+    "skipped": "{n} peti di data Capture-mu masih tertutup: tetap tidak ditandai.",
     "progress": "{done}/{total}",
     "doneFound": "{n} ditandai ditemukan.",
     "doneOpened": "{n} ditandai dibuka.",
     "undo": "Batalkan",
     "cancel": "Batal",
-    "none": "Semua yang tampil sudah ditandai"
+    "none": "Semua yang tampil sudah ditandai",
+    "loading": "Data Capture-mu masih dimuat",
+    "off": "Tidak ada yang dinyalakan di grup ini",
+    "closed": "Sisanya masih tertutup di data Capture-mu"
   },
   "comments": {
     "title": "Komentar",

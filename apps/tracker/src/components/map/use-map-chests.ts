@@ -4,7 +4,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { api } from '@/api'
 import { ApiRequestError } from '@/api/error'
 import { fromBase64 } from '@gdt/shared/base64'
-import { dropItems, type DropItem } from '@/data/map-chests'
+import { afterFailedChange, dropItems, type DropItem } from '@/data/map-chests'
 import { t } from '@/i18n'
 import { yieldToMain } from '@/lib/yield'
 import { onPlannerChange } from '@/live/planner-changes'
@@ -25,7 +25,9 @@ const NONE: ReadonlyMap<number, readonly ChestRecord[]> = new Map()
  *
  * `setOpened` is the card's button on a stored chest: a hand opening (or its
  * undoing) through PATCH …/map-chests, shown at once and put back when the
- * write fails. `readOnly` (a viewer, staff Inspect): read only.
+ * write fails (read again instead when a newer read or change replaced it
+ * meanwhile). `loaded`: the account's store has been read (the bulk mark
+ * waits for it). `readOnly` (a viewer, staff Inspect): read only.
  */
 export function useMapChests(options: {
   account: () => AccountResponse | null
@@ -33,7 +35,11 @@ export function useMapChests(options: {
 }) {
   const feedback = useFeedback()
   const scenes = shallowRef<ReadonlyMap<number, readonly ChestRecord[]>>(NONE)
+  /** The account whose store has been read (null: none yet; signed out needs none). */
+  const loadedFor = shallowRef<number | null>(null)
   let generation = 0
+  /** Reads applied so far: a failed write puts its record back only when none came since. */
+  let reads = 0
 
   const accountId = () => options.account()?.id ?? null
 
@@ -42,7 +48,7 @@ export function useMapChests(options: {
     try {
       const answer = await api.mapChests(id)
       if (!Object.keys(answer.scenes).length) {
-        if (mine === generation) scenes.value = NONE
+        if (mine === generation) apply(id, NONE)
         return
       }
       // The decoder's module (and its worker) only for an account with chests.
@@ -55,16 +61,25 @@ export function useMapChests(options: {
         if (records?.length) out.set(Number(scene), records)
         await yieldToMain()
       }
-      if (mine === generation) scenes.value = out
+      if (mine === generation) apply(id, out)
     } catch {
       // The map works without them: markers keep their hand marks until the next read.
     }
   }
 
+  function apply(id: number, read: ReadonlyMap<number, readonly ChestRecord[]>) {
+    scenes.value = read
+    loadedFor.value = id
+    reads++
+  }
+
   watch(
     [accountId, () => options.account()?.dataVersion],
     ([id], old) => {
-      if (id !== old?.[0]) scenes.value = NONE
+      if (id !== old?.[0]) {
+        scenes.value = NONE
+        loadedFor.value = null
+      }
       if (id === null) {
         generation++
         return
@@ -99,6 +114,8 @@ export function useMapChests(options: {
 
   /** Whether the account's store has any chest (the bulk mark's confirm says what Capture does). */
   const hasData = computed(() => scenes.value.size > 0)
+  /** Whether the shown account's store is read (always, signed out: there is none). */
+  const loaded = computed(() => accountId() === null || loadedFor.value === accountId())
   const canChange = computed(() => accountId() !== null && !options.readOnly())
 
   function replace(scene: number, record: ChestRecord) {
@@ -111,6 +128,8 @@ export function useMapChests(options: {
     )
     scenes.value = next
   }
+  const held = (scene: number, record: ChestRecord) =>
+    scenes.value.get(scene)?.find((r) => r.group === record.group && r.config === record.config)
 
   /** Opens a stored chest by hand (`opened`), or brings it back to not opened. */
   async function setOpened(scene: number, record: ChestRecord, opened: boolean) {
@@ -119,22 +138,28 @@ export function useMapChests(options: {
     const changed = handChest(record, opened, Math.floor(Date.now() / 1000))
     if (!changed) return
     replace(scene, changed)
+    const readsBefore = reads
     try {
       await api.updateMapChest(id, { scene, group: record.group, config: record.config, opened })
     } catch (error) {
-      replace(scene, record)
       feedback.error(t('map.chestNotSaved'), error)
-      // The store moved under it (a chest it no longer has, a newer format): read it again.
-      if (
+      // The store moved under it (a chest it no longer has, a newer format), or a newer
+      // read or change replaced it meanwhile: read it again, never the old record over it.
+      const moved =
         error instanceof ApiRequestError &&
         ['chest_unknown', 'chests_format', 'chests_busy'].includes(error.code)
-      ) {
-        void load(id)
-      }
+      const action = afterFailedChange({
+        moved,
+        readSince: reads !== readsBefore,
+        held: held(scene, record),
+        shown: changed,
+      })
+      if (action === 'restore') replace(scene, record)
+      else if (accountId() === id) void load(id)
     }
   }
 
-  return { scenes, hasData, canChange, setOpened }
+  return { scenes, hasData, loaded, canChange, setOpened }
 }
 
 let dropItemsLoading: Promise<Map<number, DropItem>> | null = null

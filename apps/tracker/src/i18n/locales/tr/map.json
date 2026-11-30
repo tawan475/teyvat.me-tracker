@@ -106,13 +106,16 @@
     "scope": "Yalnızca haritanın şu an gösterdikleri: açık türler.",
     "scopeIn": "Yalnızca haritanın şu an gösterdikleri: {names}, açık türler.",
     "capture": "Capture, hâlâ kapalı gördüğü sandığı \"açılmadı\"ya geri çevirir.",
-    "skipped": "Capture bunlardan {n} tanesini hâlâ kapalı gördü: işaretsiz kalırlar.",
+    "skipped": "Capture verilerinde {n} sandık hâlâ kapalı: işaretsiz kalırlar.",
     "progress": "{done}/{total}",
     "doneFound": "{n} bulundu olarak işaretlendi.",
     "doneOpened": "{n} açıldı olarak işaretlendi.",
     "undo": "Geri Al",
     "cancel": "İptal",
-    "none": "Gösterilen her şey zaten işaretli"
+    "none": "Gösterilen her şey zaten işaretli",
+    "loading": "Capture verilerin hâlâ yükleniyor",
+    "off": "Bu grupta açık olan bir şey yok",
+    "closed": "Kalanlar Capture verilerinde hâlâ kapalı"
   },
   "comments": {
     "title": "Yorumlar",

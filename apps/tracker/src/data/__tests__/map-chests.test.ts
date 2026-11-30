@@ -1,22 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { encodeChestStore, handChest, toBase64, type ChestRecord } from '@gdt/shared'
+import { MarkQueue, type MarkTimers } from '../map-marks'
 import {
   CHEST_MATCH_DISTANCE,
   OWN_CHEST_BASE,
   OWN_KIND_BASE,
+  afterFailedChange,
+  bulkBlock,
   bulkPick,
   chestCandidates,
   chestFacts,
+  chestMatchOf,
+  chestPositions,
   closedByCapture,
   decodeChestScene,
   dropItems,
+  findOwnChest,
   isOwnChest,
+  markBatch,
   matchChests,
   orderDrops,
   ownChestGroup,
+  ownChestKeyOf,
   ownChestKinds,
+  samePlaces,
   shownFound,
 } from '../map-chests'
+import { matchChestColumns } from '../chest-match'
 import { markerGroup, type MarkerGroup, type MarkerKind } from '../map-markers'
 
 // Synthetic layouts only: made-up positions, groups and configs.
@@ -31,6 +41,8 @@ const record = (x: number, z: number, over: Partial<ChestRecord> = {}): ChestRec
   status: 'seen',
   at: 1_796_000_000,
   seenAt: 1_796_000_000,
+  closedAt: 1_796_000_000,
+  hand: false,
   state: 0,
   openedAt: 0,
   gadget: 0,
@@ -53,8 +65,7 @@ function group(points: [number, number, number, number, number?, number?][]): Ma
   return g
 }
 
-const all = () => true
-const candidates = (...groups: MarkerGroup[]) => chestCandidates(groups, all)
+const candidates = (...groups: MarkerGroup[]) => chestCandidates(groups)
 
 describe('matching chests to markers', () => {
   it('matches a chest to the marker on its spot', () => {
@@ -156,22 +167,73 @@ describe('matching chests to markers', () => {
     expect([...m.byMarker]).toEqual([[900, 0]])
   })
 
-  it("keeps only a picked floor's markers and those of unknown floor", () => {
+  it('matches over every floor at once (the floor picked never takes part)', () => {
     const markers = group([
       [1, 1, 0, 0, 0],
       [2, 1, 300, 0, 5001],
       [3, 1, 600, 0, -1],
     ])
-    const picked = (floor: number) => floor === 5001 || floor === -1
     const m = matchChests(
       [record(0, 0), record(300, 0, { config: 2 }), record(600, 0, { config: 3 })],
-      chestCandidates([markers], picked),
+      chestCandidates([markers]),
     )
     expect([...m.byMarker].sort((a, b) => a[0] - b[0])).toEqual([
+      [1, 0],
       [2, 1],
       [3, 2],
     ])
-    expect(m.own).toEqual([0])
+    expect(m.own).toEqual([])
+  })
+
+  it('takes the nearest of markers stacked on other floors (equal: the surface one), never an own pin', () => {
+    // A surface marker and one underground on the very same spot.
+    const stacked = group([
+      [1, 1, 0, 0, 5001],
+      [2, 1, 0, 0, 0],
+    ])
+    const m = matchChests([record(0.5, 0)], candidates(stacked))
+    expect([...m.byMarker]).toEqual([[2, 0]])
+    expect(m.own).toEqual([])
+    // The underground one nearer, the surface one 3 units away: the nearer.
+    const near = group([
+      [1, 1, 1, 0, 5001],
+      [2, 1, 3, 0, 0],
+    ])
+    expect([...matchChests([record(0, 0)], candidates(near)).byMarker]).toEqual([[1, 0]])
+    // Stacked, with a second chest underneath: each marker its own nearest chest, the rest own.
+    const two = matchChests([record(0.5, 0), record(0.5, 0, { config: 2 })], candidates(stacked))
+    expect([...two.byMarker]).toEqual([[2, 0]])
+    expect(two.own).toEqual([1])
+  })
+
+  it('still needs a same-floor second-nearest twice as far', () => {
+    // Nearest on floor 5001 at 3, another on 5001 at 5, a surface one at 4: not sure.
+    const m = matchChests(
+      [record(0, 0)],
+      candidates(
+        group([
+          [1, 1, 3, 0, 5001],
+          [2, 1, -5, 0, 5001],
+          [3, 1, 0, 4, 0],
+        ]),
+      ),
+    )
+    expect(m.byMarker.size).toBe(0)
+  })
+
+  it('gives the same match whatever floor would be picked: one match per scene', () => {
+    const markers = group([
+      [1, 1, 0, 0, 0],
+      [2, 1, 0, 0, 5001],
+      [3, 1, 50, 0, 5001],
+      [4, 1, 100, 0, -1],
+    ])
+    const records = [record(0, 0), record(50, 1, { config: 2 }), record(100, 0, { config: 3 })]
+    const { x, z } = chestPositions(records)
+    const columns = matchChestColumns(x, z, candidates(markers))
+    expect(chestMatchOf(columns)).toEqual(matchChests(records, candidates(markers)))
+    expect([...columns.marker]).toEqual([1, 3, 4])
+    expect([...columns.own]).toEqual([])
   })
 
   it('never reads the tier (the gadget level is not the reward tier)', () => {
@@ -315,6 +377,26 @@ describe('the card', () => {
     expect(facts.drops).toEqual([])
   })
 
+  it('never says "Your Capture saw it" for a hand "not opened"', () => {
+    // Only ever reported opened, then "not opened" by hand: no Capture row.
+    const reported = record(0, 0, {
+      status: 'opened',
+      seenAt: 0,
+      closedAt: 0,
+      openedAt: 1_796_000_000,
+    })
+    const closed = handChest(reported, false, 1_796_005_000)!
+    const back = decodeChestScene(toBase64(encodeChestStore([closed])))!
+    expect(chestFacts(back[0]!)).toEqual({ opened: false, seenAt: null, openedAt: null, drops: [] })
+    // Seen by Capture before: that sighting's own time, not the hand change's.
+    const seenFirst = handChest(
+      handChest(record(0, 0), true, 1_796_001_000)!,
+      false,
+      1_796_009_000,
+    )!
+    expect(chestFacts(seenFirst).seenAt).toBe(1_796_000_000_000)
+  })
+
   it('orders drops Mora, Primogems, then by rarity, unknown ids last as plain counts', () => {
     const rarity = new Map([
       [104002, 3],
@@ -343,7 +425,7 @@ describe('bulk mark', () => {
 
   it('picks the kinds switched on, inside the filter, not found yet', () => {
     const pick = bulkPick(file, new Set([1]), new Set([10]), new Set([5]), new Set())
-    expect(pick).toEqual({ ns: [1, 4, 6], skipped: 0 })
+    expect(pick).toEqual({ ns: [1, 4, 6], skipped: 0, anyOn: true })
   })
 
   it('takes the whole map without a filter', () => {
@@ -354,12 +436,155 @@ describe('bulk mark', () => {
 
   it('leaves chests Capture saw still closed unmarked, and counts them', () => {
     const pick = bulkPick(file, new Set([1]), null, new Set(), new Set([2, 6]))
-    expect(pick).toEqual({ ns: [1, 4, 5], skipped: 2 })
+    expect(pick).toEqual({ ns: [1, 4, 5], skipped: 2, anyOn: true })
   })
 
   it('is empty when everything shown is found', () => {
     const pick = bulkPick(file, new Set([2]), null, new Set([3]), new Set())
-    expect(pick).toEqual({ ns: [], skipped: 0 })
+    expect(pick).toEqual({ ns: [], skipped: 0, anyOn: true })
+  })
+
+  it('skips chests the store has closed by hand as well as by Capture', () => {
+    const chests = [
+      record(0, 0, { config: 1 }),
+      // Reported opened, then "not opened" by hand.
+      handChest(
+        record(100, 0, { config: 2, status: 'opened', openedAt: 1_796_000_000 }),
+        false,
+        1_796_000_500,
+      )!,
+      record(200, 0, { config: 3, status: 'opened', openedAt: 1_796_000_000 }),
+    ]
+    const markers = group([
+      [1, 1, 0, 0],
+      [2, 1, 100, 0],
+      [3, 1, 200, 0],
+      [4, 1, 300, 0],
+    ])
+    const match = matchChests(chests, candidates(markers))
+    const closed = closedByCapture(chests, match)
+    expect([...closed].sort()).toEqual([1, 2])
+    const pick = bulkPick(markers, new Set([1]), null, shownFound(new Set(), chests, match), closed)
+    expect(pick).toEqual({ ns: [4], skipped: 2, anyOn: true })
+  })
+
+  it("says why there is nothing to mark, and waits for the account's chests", () => {
+    const off = bulkPick(file, new Set([9]), null, new Set(), new Set())
+    expect(bulkBlock(off, false)).toBe('off')
+    const marked = bulkPick(file, new Set([2]), null, new Set([3]), new Set())
+    expect(bulkBlock(marked, false)).toBe('marked')
+    const closed = bulkPick(file, new Set([2]), null, new Set(), new Set([3]))
+    expect(bulkBlock(closed, false)).toBe('closed')
+    const some = bulkPick(file, new Set([1]), null, new Set(), new Set())
+    expect(bulkBlock(some, false)).toBeNull()
+    expect(bulkBlock(some, true)).toBe('loading')
+  })
+
+  it('keeps the batch before sending, so a failure part way still has its Undo', async () => {
+    const timers: MarkTimers = { now: () => 0, set: () => 1, clear: () => {} }
+    const sent: { add: number[]; remove: number[] }[] = []
+    let fail = true
+    const queue = new MarkQueue(async (_scene, add, remove) => {
+      // The first part goes through, the second fails.
+      if (fail && sent.length === 1) throw new Error('offline')
+      sent.push({ add, remove })
+    }, timers)
+    const batch = Array.from({ length: 6_000 }, (_, i) => i + 1)
+    let kept: readonly number[] = []
+    const result = await markBatch(
+      () => batch,
+      (b) => (kept = b),
+      (b) => {
+        queue.changeMany(3, b, true)
+        return queue.flush()
+      },
+    )
+    expect(result.ok).toBe(false)
+    expect(kept).toEqual(batch)
+    expect(sent).toHaveLength(1)
+    // Undo: exactly that batch, the part sent and the part still queued.
+    fail = false
+    queue.changeMany(3, kept, false)
+    expect(await queue.flush()).toBe(true)
+    const removed = sent.slice(1).flatMap((r) => r.remove)
+    expect(removed.sort((a, b) => a - b)).toEqual(batch)
+    expect(sent.slice(1).flatMap((r) => r.add)).toEqual([])
+    expect(queue.overlay(3, new Set()).size).toBe(0)
+    // Nothing picked: nothing kept or sent.
+    let called = false
+    expect(
+      await markBatch(
+        () => [],
+        () => (called = true),
+        async () => (called = true),
+      ),
+    ).toEqual({ batch: [], ok: true })
+    expect(called).toBe(false)
+  })
+})
+
+describe('own chests keep their identity', () => {
+  const markers = group([[1, 1, 0, 0]])
+  const a = record(500, 0, { group: 10, config: 1 })
+  const b = record(900, 0, { group: 10, config: 2 })
+  const c = record(1300, 0, { group: 11, config: 1 })
+
+  it('finds the selected own chest again after a recompute moved its pin', () => {
+    const before = [a, b, c]
+    const m1 = matchChests(before, candidates(markers))
+    // The card opened on b (the second own pin).
+    const key = ownChestKeyOf(OWN_CHEST_BASE + 1, 3, before, m1)!
+    expect(key).toEqual({ scene: 3, group: 10, config: 2 })
+    // A reload: a new chest first in the store, b now the third own pin.
+    const fresh = record(100, 0, { group: 9, config: 1 })
+    const after = [fresh, a, b, c]
+    const m2 = matchChests(after, candidates(markers))
+    const found = findOwnChest(key, 3, after, m2)!
+    expect(found.record).toBe(b)
+    expect(found.n).toBe(OWN_CHEST_BASE + 2)
+    // The old pin number now names another chest: never the card's.
+    expect(ownChestKeyOf(OWN_CHEST_BASE + 1, 3, after, m2)).not.toEqual(key)
+  })
+
+  it('is gone when the chest left the store, became a marker or the map changed', () => {
+    const m1 = matchChests([a, b], candidates(markers))
+    const key = ownChestKeyOf(OWN_CHEST_BASE, 3, [a, b], m1)!
+    expect(findOwnChest(key, 3, [b], matchChests([b], candidates(markers)))).toBeNull()
+    const moved = group([[1, 1, 500, 0]])
+    expect(findOwnChest(key, 3, [a, b], matchChests([a, b], candidates(moved)))).toBeNull()
+    expect(findOwnChest(key, 4, [a, b], m1)).toBeNull()
+    expect(ownChestKeyOf(7, 3, [a, b], m1)).toBeNull()
+  })
+
+  it('keeps the match for a hand change: the same chests at the same places', () => {
+    const list = [a, b]
+    const changed = [a, handChest(b, true, 1_796_001_000)!]
+    expect(samePlaces(list, changed)).toBe(true)
+    expect(samePlaces(list, [b, a])).toBe(false)
+    expect(samePlaces(list, [a, { ...b, x: 901 }])).toBe(false)
+    expect(samePlaces(list, [a])).toBe(false)
+  })
+})
+
+describe('a failed hand change', () => {
+  const before = record(0, 0)
+  const shown = handChest(before, true, 1_796_001_000)!
+
+  it('puts the record back only while nothing newer replaced it', () => {
+    expect(afterFailedChange({ moved: false, readSince: false, held: shown, shown })).toBe(
+      'restore',
+    )
+  })
+
+  it('reads again when a newer read or change came meanwhile, or the store moved', () => {
+    // A read landed (even with an equal record): never the old one over it.
+    expect(afterFailedChange({ moved: false, readSince: true, held: shown, shown })).toBe('reread')
+    const newer = { ...shown, at: shown.at + 5 }
+    expect(afterFailedChange({ moved: false, readSince: false, held: newer, shown })).toBe('reread')
+    expect(afterFailedChange({ moved: false, readSince: false, held: undefined, shown })).toBe(
+      'reread',
+    )
+    expect(afterFailedChange({ moved: true, readSince: false, held: shown, shown })).toBe('reread')
   })
 })
 

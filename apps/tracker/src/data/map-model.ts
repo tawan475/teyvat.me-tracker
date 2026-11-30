@@ -87,21 +87,84 @@ export function floorsShownAt(level: number): boolean {
 
 /**
  * The farthest level the area names show at (design R1): from the
- * waypoints' level out to this one, each level-1 area's name; farther out,
- * the region (nation) names. Measured on Teyvat's 65 named areas: at 7 no
- * two names meet at 1366 or 1920 px wide; at 8 three pairs do at 1366 (at
- * 390 px three pairs meet from 6 on).
+ * waypoints' level out to about where one nation fills the view, each
+ * level-1 area's name; farther out, the region (nation) names. The user
+ * (2026-11-30, 2,000 px wide): Fontaine filling the view (about level 12)
+ * should show its areas, the whole of Teyvat (about level 40) the nations.
+ * Names that would meet are left out (`LabelBoxes`), so the switch no longer
+ * has to keep them apart.
  */
-export const AREA_LABELS_UP_TO_LEVEL = 7
+export const AREA_LABELS_UP_TO_LEVEL = 18
 
-/** Area names show on the map past the waypoints' level, up to `AREA_LABELS_UP_TO_LEVEL`. */
-export function areaLabelsShownAt(level: number): boolean {
-  return !kindShownAt('waypoint', level) && level <= AREA_LABELS_UP_TO_LEVEL + 1e-6
+/**
+ * Where the switch sits for a box whose whole map fits at `farthest`
+ * (`farthestLevel` with the canvas's `screenUnit`): `AREA_LABELS_UP_TO_LEVEL`, but at most 0.6 of the way
+ * out, so a map that fits sooner still shows its nation names when it is
+ * all in view (Frost Moon fits at about 20), and never nearer than 7, so
+ * the small maps (which stop at 6) keep their area names as before. Teyvat
+ * fits at level 27 or farther in every box (about 42 on a desktop, 62 on a
+ * 390 px phone), so it switches at 16 to 18.
+ */
+export function areaLabelsUpTo(farthest: number = Infinity): number {
+  return Math.min(AREA_LABELS_UP_TO_LEVEL, Math.max(7, 0.6 * farthest))
+}
+
+/** Area names show on the map past the waypoints' level, up to `areaLabelsUpTo(farthest)`. */
+export function areaLabelsShownAt(level: number, farthest?: number): boolean {
+  return !kindShownAt('waypoint', level) && level <= areaLabelsUpTo(farthest) + 1e-6
 }
 
 /** Region names show on the map farther out than the area names (T4, design G2; R1). */
-export function regionLabelsShownAt(level: number): boolean {
-  return !kindShownAt('waypoint', level) && !areaLabelsShownAt(level)
+export function regionLabelsShownAt(level: number, farthest?: number): boolean {
+  return !kindShownAt('waypoint', level) && !areaLabelsShownAt(level, farthest)
+}
+
+/**
+ * The map names placed this frame (CSS px boxes: centre, half width, half
+ * height), so a name is drawn only where it meets none placed before it
+ * with `LABEL_GAP` px between them. Names are offered in a fixed order, so
+ * the same ones win every frame. The buffers are reused across frames.
+ */
+export const LABEL_GAP = 4
+export class LabelBoxes {
+  private x = new Float64Array(32)
+  private y = new Float64Array(32)
+  private w = new Float64Array(32)
+  private h = new Float64Array(32)
+  count = 0
+
+  clear(): void {
+    this.count = 0
+  }
+
+  /** Places the box when it meets none placed already; whether it did. */
+  place(x: number, y: number, halfW: number, halfH: number): boolean {
+    for (let i = 0; i < this.count; i++) {
+      if (
+        Math.abs(x - this.x[i]!) < halfW + this.w[i]! + LABEL_GAP &&
+        Math.abs(y - this.y[i]!) < halfH + this.h[i]! + LABEL_GAP
+      ) {
+        return false
+      }
+    }
+    if (this.count === this.x.length) {
+      const grow = (a: Float64Array) => {
+        const b = new Float64Array(a.length * 2)
+        b.set(a)
+        return b
+      }
+      this.x = grow(this.x)
+      this.y = grow(this.y)
+      this.w = grow(this.w)
+      this.h = grow(this.h)
+    }
+    this.x[this.count] = x
+    this.y[this.count] = y
+    this.w[this.count] = halfW
+    this.h[this.count] = halfH
+    this.count++
+    return true
+  }
 }
 
 /** The slider (0 = far, 1 = near) moves 1 / scale linearly between the map's limits. */

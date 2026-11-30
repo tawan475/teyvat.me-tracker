@@ -828,7 +828,10 @@ const onlyIn = computed(() => {
   return filterLine(filterNames(areasHere.value, regions, areaName))
 })
 
-/** The current map's area names for the canvas (mid zoom), each with its % when known. */
+/**
+ * The current map's area names for the canvas (mid zoom), each with its %
+ * when known; the filter's areas first, so they are placed before the others.
+ */
 const areaLabels = computed<AreaLabel[]>(() =>
   data.value && map.value
     ? makeAreaLabels(
@@ -840,6 +843,7 @@ const areaLabels = computed<AreaLabel[]>(() =>
           props.account ? explorationRes.data.value?.explore : null,
         ),
         pct,
+        areaFilter.value,
       )
     : [],
 )

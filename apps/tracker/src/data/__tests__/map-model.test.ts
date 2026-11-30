@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   AREA_LABELS_UP_TO_LEVEL,
+  areaLabelsUpTo,
+  LabelBoxes,
+  LABEL_GAP,
   areaLabelsShownAt,
   clampLevel,
   clampView,
@@ -33,6 +36,7 @@ import {
   tileIndex,
   tileLevel,
   tileUrl,
+  screenUnit,
   uiUnit,
   visibleTiles,
   worldToPx,
@@ -101,20 +105,83 @@ describe('the game zoom', () => {
     expect(floorsShownAt(6)).toBe(true)
     expect(floorsShownAt(6.01)).toBe(false)
     // Farther out the nation names stay.
-    expect(regionLabelsShownAt(9)).toBe(true)
+    expect(regionLabelsShownAt(19)).toBe(true)
   })
 
   it('shows area names past the waypoints, then the region names farther out (R1)', () => {
-    expect(AREA_LABELS_UP_TO_LEVEL).toBe(7)
+    expect(AREA_LABELS_UP_TO_LEVEL).toBe(18)
     expect(areaLabelsShownAt(4.4)).toBe(false)
     expect(regionLabelsShownAt(4.4)).toBe(false)
     expect(areaLabelsShownAt(4.5)).toBe(true)
     expect(areaLabelsShownAt(6)).toBe(true)
-    expect(areaLabelsShownAt(7)).toBe(true)
-    expect(regionLabelsShownAt(7)).toBe(false)
-    expect(areaLabelsShownAt(7.1)).toBe(false)
-    expect(regionLabelsShownAt(7.1)).toBe(true)
+    expect(areaLabelsShownAt(12)).toBe(true)
+    expect(areaLabelsShownAt(18)).toBe(true)
+    expect(regionLabelsShownAt(18)).toBe(false)
+    expect(areaLabelsShownAt(18.1)).toBe(false)
+    expect(regionLabelsShownAt(18.1)).toBe(true)
     expect(regionLabelsShownAt(45)).toBe(true)
+  })
+
+  it('switches to nation names between one nation filling the view and the whole map', () => {
+    // The user's report: Fontaine filling the view is about level 12, the whole of Teyvat ~40.
+    for (const [w, h] of [
+      [1366, 704],
+      [1750, 950],
+      [1920, 1000],
+      [390, 780],
+      [1000, 900],
+    ] as const) {
+      const far = farthestLevel(teyvat, w, h, screenUnit(w, h))
+      expect(far).toBeGreaterThan(27)
+      expect(areaLabelsShownAt(12, far)).toBe(true)
+      expect(regionLabelsShownAt(12, far)).toBe(false)
+      expect(regionLabelsShownAt(far, far)).toBe(true)
+      expect(areaLabelsShownAt(far, far)).toBe(false)
+    }
+    // Desktop and phone boxes switch at 18 (Teyvat fits at about 42 and 62 there).
+    expect(areaLabelsUpTo(farthestLevel(teyvat, 1750, 950, screenUnit(1750, 950)))).toBe(18)
+    expect(areaLabelsUpTo(farthestLevel(teyvat, 390, 780, screenUnit(390, 780)))).toBe(18)
+    // A squarish box where Teyvat fits at about 27 switches a little nearer.
+    const near = farthestLevel(teyvat, 1000, 900, screenUnit(1000, 900))
+    expect(areaLabelsUpTo(near)).toBeCloseTo(0.6 * near, 9)
+    expect(areaLabelsUpTo(near)).toBeGreaterThan(12)
+    // A map that fits sooner still shows its nation names when all in view.
+    expect(areaLabelsUpTo(20)).toBe(12)
+    expect(regionLabelsShownAt(20, 20)).toBe(true)
+    // The small maps (which stop at 6) keep their area names out to 6.
+    expect(areaLabelsUpTo(6)).toBe(7)
+    expect(areaLabelsShownAt(6, 6)).toBe(true)
+    expect(areaLabelsUpTo()).toBe(18)
+  })
+
+  it('places names in the order offered, leaving out one that would meet another', () => {
+    const boxes = new LabelBoxes()
+    expect(boxes.place(100, 100, 40, 10)).toBe(true)
+    // The same spot: the first stays, the second is left out.
+    expect(boxes.place(100, 100, 40, 10)).toBe(false)
+    // Closer than the 4 px gap: left out; just past it: placed.
+    expect(boxes.place(100 + 80 + LABEL_GAP - 0.5, 100, 40, 10)).toBe(false)
+    expect(boxes.place(100 + 80 + LABEL_GAP, 100, 40, 10)).toBe(true)
+    expect(boxes.place(100, 100 + 20 + LABEL_GAP, 40, 10)).toBe(true)
+    expect(boxes.count).toBe(3)
+    // Many boxes grow the buffers; a new frame starts empty.
+    for (let i = 0; i < 100; i++) expect(boxes.place(1000 + i * 100, 0, 10, 10)).toBe(true)
+    expect(boxes.count).toBe(103)
+    boxes.clear()
+    expect(boxes.count).toBe(0)
+    expect(boxes.place(100, 100, 40, 10)).toBe(true)
+    // The same order every frame places the same names.
+    const frame = () => {
+      boxes.clear()
+      return [
+        [0, 0],
+        [30, 5],
+        [200, 0],
+        [210, 8],
+      ].map(([x, y]) => boxes.place(x!, y!, 40, 10))
+    }
+    expect(frame()).toEqual([true, false, true, false])
+    expect(frame()).toEqual([true, false, true, false])
   })
 
   it('goes out until the whole map fits, never short of the game level 6 (D36)', () => {

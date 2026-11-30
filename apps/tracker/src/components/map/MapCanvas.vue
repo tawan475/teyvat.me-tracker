@@ -19,7 +19,9 @@
  * it, the canvas clamps it).
  *
  * Area names (design R1) between the waypoints' level and
- * `AREA_LABELS_UP_TO_LEVEL`, the region names farther out. An area name
+ * `areaLabelsUpTo` (about where one nation fills the view), the region names
+ * farther out; names are placed in the order given and one that would meet
+ * a name placed before it is left out (`LabelBoxes`). A drawn area name
  * answers a left-click (`area-pick`) and a right-click or a long press
  * (`area-filter`); the browser's own menu is held back only over a name.
  *
@@ -73,6 +75,7 @@ import {
   areaLabelsShownAt,
   clampLevel,
   farthestLevel,
+  LabelBoxes,
   floorDrawPlan,
   floorGroupInView,
   floorPictureBox,
@@ -475,9 +478,9 @@ function draw() {
   const selectedPin = drawMarkers(g, k)
   if (selectedPoint >= 0) drawSelectedPoint(g, selectedPoint, sx, sy)
   labelN = 0
-  if (props.areaLabels?.length && areaLabelsShownAt(level)) {
+  if (props.areaLabels?.length && areaLabelsShownAt(level, farthest)) {
     drawRegionLabels(g, props.areaLabels, sx, sy, AREA_LABEL_SIZES)
-  } else if (props.regionLabels?.length && regionLabelsShownAt(level)) {
+  } else if (props.regionLabels?.length && regionLabelsShownAt(level, farthest)) {
     drawRegionLabels(g, props.regionLabels, sx, sy, REGION_LABEL_SIZES)
   }
   // The selected pin above everything.
@@ -533,9 +536,14 @@ function labelAt(x: number, y: number): AreaLabel | null {
   return null
 }
 
+/** The names placed this frame, so none is drawn over another. */
+const placed = new LabelBoxes()
+
 /**
  * Region and area names (design G2, R1): bold white with a dark shadow, the
- * % in a dark pill under it. Area names (those with `area`) are kept for clicks.
+ * % in a dark pill under it, placed in the order given; a name whose box
+ * (name and pill) would meet one placed before it is left out. Drawn area
+ * names (those with `area`) are kept for clicks.
  */
 function drawRegionLabels(
   g: CanvasRenderingContext2D,
@@ -549,6 +557,9 @@ function drawRegionLabels(
   const pctSize = sizes.pct[small ? 1 : 0]
   fontFamily ||= getComputedStyle(canvasRef.value!).fontFamily || 'sans-serif'
   const family = fontFamily
+  const nameFont = `700 ${nameSize}px ${family}`
+  const pctFont = `600 ${pctSize}px ${family}`
+  placed.clear()
   g.save()
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -558,31 +569,35 @@ function drawRegionLabels(
     const y = sy(at.py)
     if (x < -200 || y < -60 || x > W + 200 || y > H + 60) continue
     const nameY = label.percent ? y - pctSize * 0.75 : y
-    g.font = `700 ${nameSize}px ${family}`
+    g.font = nameFont
+    const nameW = g.measureText(label.name).width
+    const area = 'area' in label ? label : null
+    if (!label.percent) {
+      if (!placed.place(x, nameY, nameW / 2, nameSize / 2)) continue
+      g.shadowColor = 'rgba(0, 0, 0, 0.85)'
+      g.shadowBlur = 4
+      g.shadowOffsetY = 1
+      g.fillStyle = '#ffffff'
+      g.fillText(label.name, x, nameY)
+      if (area) keepLabel(area, x, y, nameW / 2 + 4, nameSize / 2 + 4)
+      continue
+    }
+    g.font = pctFont
+    const w = g.measureText(label.percent).width + 16
+    const h = pctSize + 6
+    const py = nameY + nameSize * 0.6 + 2 + h / 2
+    const top = nameY - nameSize / 2
+    const bottom = py + h / 2
+    const half = Math.max(nameW, w) / 2
+    if (!placed.place(x, (top + bottom) / 2, half, (bottom - top) / 2)) continue
+    if (area) keepLabel(area, x, (top - 4 + bottom + 2) / 2, half + 4, (bottom + 2 - top + 4) / 2)
+    g.font = nameFont
     g.shadowColor = 'rgba(0, 0, 0, 0.85)'
     g.shadowBlur = 4
     g.shadowOffsetY = 1
     g.fillStyle = '#ffffff'
     g.fillText(label.name, x, nameY)
-    const area = 'area' in label ? label : null
-    if (!label.percent) {
-      if (area) {
-        keepLabel(area, x, y, g.measureText(label.name).width / 2 + 4, nameSize / 2 + 4)
-      }
-      continue
-    }
-    g.font = `600 ${pctSize}px ${family}`
-    const w = g.measureText(label.percent).width + 16
-    const h = pctSize + 6
-    const py = nameY + nameSize * 0.6 + 2 + h / 2
-    if (area) {
-      g.font = `700 ${nameSize}px ${family}`
-      const half = Math.max(g.measureText(label.name).width, w) / 2 + 4
-      g.font = `600 ${pctSize}px ${family}`
-      const top = nameY - nameSize / 2 - 4
-      const bottom = py + h / 2 + 2
-      keepLabel(area, x, (top + bottom) / 2, half, (bottom - top) / 2)
-    }
+    g.font = pctFont
     g.shadowColor = 'transparent'
     g.fillStyle = 'rgba(15, 23, 42, 0.62)'
     g.beginPath()

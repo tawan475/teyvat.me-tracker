@@ -466,6 +466,21 @@ describe('area names on the map (R1)', () => {
     const plain = areaLabels(surface, 3, (a) => names[a] ?? '', new Map(), String)
     expect(plain[0]!.percent).toBeNull()
   })
+
+  it('orders the names: the filter first, then more points, then area id', () => {
+    const many = [
+      point({ id: 300201, x: 0, z: 0, area: 7 }),
+      point({ id: 300202, x: 0, z: 0, area: 9 }),
+      point({ id: 300203, x: 0, z: 0, area: 9 }),
+      point({ id: 300204, x: 0, z: 0, area: 8 }),
+      point({ id: 300205, x: 0, z: 0, area: 6 }),
+    ]
+    const order = (first: ReadonlySet<number> | null = null) =>
+      areaLabels(many, 3, (a) => `A${a}`, new Map(), String, first).map((l) => l.area)
+    expect(order()).toEqual([9, 6, 7, 8])
+    expect(order()).toEqual(order())
+    expect(order(new Set([8, 7]))).toEqual([7, 8, 9, 6])
+  })
 })
 
 describe('the region filter (R1)', () => {

@@ -367,6 +367,18 @@ export function areaCentres(
   points: readonly MapPoint[],
   scene: number,
 ): Map<number, { x: number; z: number }> {
+  const out = new Map<number, { x: number; z: number }>()
+  for (const [area, sum] of areaSums(points, scene)) {
+    out.set(area, { x: sum.x / sum.n, z: sum.z / sum.n })
+  }
+  return out
+}
+
+/** Each level-1 area's surface points on one scene: position sums and count. */
+function areaSums(
+  points: readonly MapPoint[],
+  scene: number,
+): Map<number, { x: number; z: number; n: number }> {
   const sums = new Map<number, { x: number; z: number; n: number }>()
   for (const p of points) {
     if (p.scene !== scene || p.floor || !p.area) continue
@@ -377,9 +389,7 @@ export function areaCentres(
       sum.n++
     } else sums.set(p.area, { x: p.x, z: p.z, n: 1 })
   }
-  const out = new Map<number, { x: number; z: number }>()
-  for (const [area, sum] of sums) out.set(area, { x: sum.x / sum.n, z: sum.z / sum.n })
-  return out
+  return sums
 }
 
 /**
@@ -410,6 +420,9 @@ export interface AreaLabel extends RegionLabel {
 /**
  * The area names for one map: every level-1 area with surface points on its
  * scene and a name, at its centre (`areaCentres`), with its % when known.
+ * In the order the canvas places them (names that would meet one placed
+ * before are left out): the filter's areas (`first`) first, then areas with
+ * more points first, ties by area id.
  */
 export function areaLabels(
   points: readonly MapPoint[],
@@ -417,21 +430,27 @@ export function areaLabels(
   name: (area: number) => string,
   percents: ReadonlyMap<number, number>,
   pct: (n: number) => string,
+  first: ReadonlySet<number> | null = null,
 ): AreaLabel[] {
-  const out: AreaLabel[] = []
-  for (const [area, at] of areaCentres(points, scene)) {
+  const out: { label: AreaLabel; n: number; first: boolean }[] = []
+  for (const [area, sum] of areaSums(points, scene)) {
     const label = name(area)
     if (!label) continue
     const percent = percents.get(area)
     out.push({
-      area,
-      x: at.x,
-      z: at.z,
-      name: label,
-      percent: percent === undefined ? null : pct(percent),
+      label: {
+        area,
+        x: sum.x / sum.n,
+        z: sum.z / sum.n,
+        name: label,
+        percent: percent === undefined ? null : pct(percent),
+      },
+      n: sum.n,
+      first: !!first?.has(area),
     })
   }
-  return out
+  out.sort((a, b) => Number(b.first) - Number(a.first) || b.n - a.n || a.label.area - b.label.area)
+  return out.map((o) => o.label)
 }
 
 /**

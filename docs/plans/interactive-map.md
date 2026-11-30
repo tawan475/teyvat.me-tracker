@@ -225,6 +225,15 @@ Ideas from community maps (we take no data from them; their markers, comments an
   - publishing one is a one-way lock, so it can't be edited into bait later;
   - the share quota grows with likes.
 
+**Comments on every point (decided by the user, 2026-11-30; not built, the design step comes first):**
+- Every point of every kind can be commented on. Everyone can read.
+- A comment is plain text. Links in it are highlighted. A YouTube link is embedded in place, and a link to a picture is shown as a picture, both by the reader's browser. No uploads for now (screenshots are a later step).
+- Posting needs a signed-in user who is a real player (a Genshin account here with at least one capture or import) and whose account is at least 7 days old.
+- Votes up and down. The order mixes votes with newest first (a popularity sort). A comment voted below zero is collapsed, as on Reddit.
+- Rate limits per user (figures to set: comments a day and a minute, one comment per user per point, a length cap).
+- Reports: a comment reported by several different real players is hidden until staff look. Staff get a queue, delete, and a comment ban per user.
+- Open: a picture link makes every reader's browser fetch a host we do not control (it sees their IP, and the picture is unmoderated). Options for the design step: any host at once, a list of known picture hosts only, or a click to load.
+
 Its detailed plan still needs research and costing:
 - moderation load;
 - storage of user images (R2);

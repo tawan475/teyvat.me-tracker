@@ -219,6 +219,15 @@ watch([() => map.value?.id, selected], ([id, point]) => {
   void router.replace({ query, hash: route.hash })
 })
 
+/**
+ * The region panel's folded button. Beside an open card the panel is folded
+ * (the two would cover the map), so showing it closes the card.
+ */
+function showRegions() {
+  regionsFolded.value = false
+  selected.value = null
+}
+
 function onSelect(id: number | null) {
   selected.value = id
   const point = id === null ? null : pointById.value.get(id)
@@ -677,17 +686,18 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
 
           <!-- Right edge: the region panel (desktop), zoom, then the floor picker while a layer group is in view. -->
           <div
-            class="pointer-events-none absolute top-3 right-3 bottom-3 z-10 flex flex-col items-end gap-1.5 lg:top-4 lg:right-4 lg:bottom-4"
+            class="pointer-events-none absolute top-3 right-3 bottom-3 z-10 flex flex-col items-end gap-1.5 lg:top-4 lg:bottom-4"
+            :class="wide && detail ? 'lg:right-[24.75rem]' : 'lg:right-4'"
           >
             <template v-if="wide">
               <button
-                v-if="regionsFolded"
+                v-if="regionsFolded || detail"
                 type="button"
                 class="pointer-events-auto inline-flex min-h-10 max-w-[18rem] items-center gap-1.5 rounded-xl border border-border-default bg-surface-raised px-3 text-sm font-semibold text-text-primary shadow-lg hover:bg-surface-overlay"
                 :aria-label="`${$t('map.showRegions')}: ${placeLabel}`"
                 :title="$t('map.showRegions')"
                 :aria-expanded="false"
-                @click="regionsFolded = false"
+                @click="showRegions"
               >
                 <span class="truncate">{{ placeLabel }}</span>
                 <ChevronDown class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -760,14 +770,15 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             <MapDetail v-bind="detail" sheet @close="selected = null" @copy="copyLink" />
           </div>
         </template>
-      </div>
 
-      <aside
-        v-if="wide && detail"
-        class="w-[23.75rem] shrink-0 overflow-y-auto border-l border-border-default bg-surface-raised"
-      >
-        <MapDetail v-bind="detail" @close="selected = null" @copy="copyLink" />
-      </aside>
+        <!-- Desktop: the card lies over the map's right edge, so opening it never resizes or moves the map. -->
+        <aside
+          v-if="wide && detail"
+          class="absolute inset-y-0 right-0 z-20 w-[23.75rem] overflow-y-auto border-l border-border-default bg-surface-raised"
+        >
+          <MapDetail v-bind="detail" @close="selected = null" @copy="copyLink" />
+        </aside>
+      </div>
     </div>
 
     <!-- Phones (H-phone): the rail sideways over the picked group's tiles. -->

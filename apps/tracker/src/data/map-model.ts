@@ -55,7 +55,8 @@ export const GAME_ZOOM = {
   openLevel: 3.5,
   minLevel: 1,
   maxLevel: 6,
-  wheelLevelPerNotch: 1 / 12,
+  /** Ours, not the game's 1/12: ten notches cross the game's levels (the user: far too slow). */
+  wheelLevelPerNotch: 1 / 2,
   buttonLevelStep: 1,
   /** After a drag the map glides on, speed ×0.84 per 1/30 s. */
   panGlideTau: 0.194,

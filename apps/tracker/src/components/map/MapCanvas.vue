@@ -37,6 +37,7 @@ import {
   floorGroupInView,
   floorPictureBox,
   floorPictureUrl,
+  floorsShownAt,
   FLOOR_DIM,
   GAME_ZOOM,
   kForLevel,
@@ -342,7 +343,10 @@ function frame(now: number) {
   const kept = keepOnMap(props.map, { cx, cy, k: kNow(), width: W, height: H, level })
   cx = kept.cx
   cy = kept.cy
-  const group = floorGroupInView(props.map, props.groups, { cx, cy })?.id ?? null
+  // Past the game's level 6 no floor group is in view (D37).
+  const group = floorsShownAt(level)
+    ? (floorGroupInView(props.map, props.groups, { cx, cy })?.id ?? null)
+    : null
   if (group !== shownGroup) {
     shownGroup = group
     emit('floor-group', group)

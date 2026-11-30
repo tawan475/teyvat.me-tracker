@@ -22,6 +22,7 @@ import {
   loadTileIndex,
 } from '@/data/map-data'
 import {
+  floorsShownAt,
   GAME_ZOOM,
   hoyolabLink,
   pointName,
@@ -38,6 +39,7 @@ import {
   entranceLines,
   filterLine,
   filterNames,
+  filterOnMap,
   filterSet,
   floorChoices,
   hiddenByZoom,
@@ -245,7 +247,10 @@ function onFloorGroup(id: number | null) {
   if (!g?.floors.includes(floor.value)) floor.value = null
 }
 const choices = computed(() =>
-  group.value && data.value ? floorChoices(group.value, data.value.floors, text.value) : [],
+  // No picker past the game's level 6 (D37).
+  group.value && data.value && floorsShownAt(zoomLevel.value)
+    ? floorChoices(group.value, data.value.floors, text.value)
+    : [],
 )
 const groupName = computed(() =>
   group.value ? (places.value?.get(group.value.area)?.area ?? '') : '',
@@ -268,7 +273,14 @@ const lines = computed(() => {
  * saved with the view; null = none (the whole map). The flyout's counts
  * and the markers follow it.
  */
-const areaFilter = computed(() => filterSet(settings.value.areas))
+const areasHere = computed(() =>
+  map.value && data.value
+    ? filterOnMap(settings.value.areas, data.value.points, map.value.scene)
+    : [],
+)
+/** The filter on the current map only (D37); `filteredCards` rings by the whole list. */
+const areaFilter = computed(() => filterSet(areasHere.value))
+const wholeFilter = computed(() => filterSet(settings.value.areas))
 const groups = computed(() =>
   map.value && data.value
     ? menuGroups(map.value, pointsInAreas(data.value.points, areaFilter.value), states.value)
@@ -424,7 +436,7 @@ function pickArea(label: AreaLabel) {
   canvas.value?.centreOn(label.x, label.z, AREA_ZOOM_LEVEL)
 }
 const filteredCards = computed(() => {
-  const held = areaFilter.value
+  const held = wholeFilter.value
   const out = new Set<number>()
   if (!held) return out
   for (const card of [...regionLists.value.teyvat, ...regionLists.value.other]) {
@@ -441,7 +453,7 @@ const onlyIn = computed(() => {
     name: c.name,
     areas: regionAreas.value.get(c.id) ?? [],
   }))
-  return filterLine(filterNames(settings.value.areas, regions, areaName))
+  return filterLine(filterNames(areasHere.value, regions, areaName))
 })
 
 /** The current map's area names for the canvas (mid zoom), each with its % when known. */

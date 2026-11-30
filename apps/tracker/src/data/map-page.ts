@@ -468,6 +468,22 @@ export function filterSet(list: readonly number[]): ReadonlySet<number> | null {
 }
 
 /**
+ * The filter's areas on one map (D37), in the order picked: those with a
+ * point on its scene. Areas of another map never hide anything here; with
+ * none on this map the filter is off for it ([]).
+ */
+export function filterOnMap(
+  list: readonly number[],
+  points: readonly MapPoint[],
+  scene: number,
+): number[] {
+  if (!list.length) return []
+  const here = new Set<number>()
+  for (const p of points) if (p.scene === scene) here.add(p.area)
+  return list.filter((area) => here.has(area))
+}
+
+/**
  * The points the canvas gets under a filter: those inside its areas, and
  * the selected point wherever it is (it stays, like with Hide found).
  */

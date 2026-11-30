@@ -15,6 +15,7 @@ import {
   indexUrl,
   keepOnMap,
   kForLevel,
+  floorsShownAt,
   kindShownAt,
   levelForScale,
   mapViewToSave,
@@ -87,6 +88,18 @@ describe('the game zoom', () => {
     expect(kindShownAt('waypoint', 4.5)).toBe(false)
     expect(kindShownAt('statue', 6)).toBe(true)
     expect(kindShownAt('domain', 6)).toBe(true)
+  })
+
+  it('past level 6 draws no marks and has no floors (D37)', () => {
+    for (const kind of ['waypoint', 'statue', 'domain'] as const) {
+      expect(kindShownAt(kind, 6.01)).toBe(false)
+      expect(kindShownAt(kind, 12)).toBe(false)
+    }
+    expect(floorsShownAt(1)).toBe(true)
+    expect(floorsShownAt(6)).toBe(true)
+    expect(floorsShownAt(6.01)).toBe(false)
+    // Farther out the nation names stay.
+    expect(regionLabelsShownAt(9)).toBe(true)
   })
 
   it('shows area names past the waypoints, then the region names farther out (R1)', () => {

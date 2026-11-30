@@ -15,8 +15,8 @@ importers:
   apps/tracker:
     dependencies:
       '@gdt/game-data':
-        specifier: git+file:///E:/gdt-playground/wt/map-p1/game-data#map-p1-preview
-        version: git+file:///E:/gdt-playground/wt/map-p1/game-data#7ccadb472ee4339bb6b4ce1d83d224544db6e5cc
+        specifier: git+file:///E:/gdt-playground/wt/map-p1/game-data#map-p1-preview2
+        version: git+file:///E:/gdt-playground/wt/map-p1/game-data#de92ab1fbf05b769cb399078d7de29b3b46d34be
       '@gdt/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -997,9 +997,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@gdt/game-data@git+file:///E:/gdt-playground/wt/map-p1/game-data#7ccadb472ee4339bb6b4ce1d83d224544db6e5cc':
-    resolution: {commit: 7ccadb472ee4339bb6b4ce1d83d224544db6e5cc, repo: file:///E:/gdt-playground/wt/map-p1/game-data, type: git}
-    version: 7.2.9-map.0
+  '@gdt/game-data@git+file:///E:/gdt-playground/wt/map-p1/game-data#de92ab1fbf05b769cb399078d7de29b3b46d34be':
+    resolution: {commit: de92ab1fbf05b769cb399078d7de29b3b46d34be, repo: file:///E:/gdt-playground/wt/map-p1/game-data, type: git}
+    version: 7.2.9-map.1
     engines: {node: '>=24.12.0'}
 
   '@img/colour@1.1.0':
@@ -3519,7 +3519,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@gdt/game-data@git+file:///E:/gdt-playground/wt/map-p1/game-data#7ccadb472ee4339bb6b4ce1d83d224544db6e5cc': {}
+  '@gdt/game-data@git+file:///E:/gdt-playground/wt/map-p1/game-data#de92ab1fbf05b769cb399078d7de29b3b46d34be': {}
 
   '@img/colour@1.1.0': {}
 

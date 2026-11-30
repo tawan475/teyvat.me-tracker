@@ -11,6 +11,7 @@ import {
   EXPLORATION_SWITCH,
   filterLine,
   filterNames,
+  filterOnMap,
   filterSet,
   floorChoices,
   floorTag,
@@ -247,6 +248,14 @@ describe('the place line', () => {
     ])
     expect(placeParts(points[4]!, 'Teyvat', places, text)).toEqual(['Teyvat'])
     expect(placeParts(points[4]!, 'Teyvat', null, null)).toEqual(['Teyvat'])
+  })
+})
+
+describe('the zoom hint', () => {
+  it('shows past level 6 for any kind that is on (D37)', () => {
+    expect(hiddenByZoom(['statue', 'domain'], 6)).toBe(false)
+    expect(hiddenByZoom(['statue', 'domain'], 6.5)).toBe(true)
+    expect(hiddenByZoom([], 9)).toBe(false)
   })
 })
 
@@ -528,5 +537,18 @@ describe('the region filter (R1)', () => {
     expect(groups[0]!.kinds).toEqual([{ kind: 'waypoint', total: 2, unlocked: 1 }])
     expect(keepInAreas(points, held, 300001).map((p) => p.id)).toEqual([300001, 300003, 300004])
     expect(keepInAreas(points, null, null)).toBe(points)
+  })
+
+  it("never lets another map's areas hide anything here (D37)", () => {
+    // Area 9 is only on scene 6, areas 1 and 2 on scene 3.
+    const both = [...points, point({ id: 600002, scene: 6, x: 5, z: 5, area: 9 })]
+    expect(filterOnMap([9, 2], both, teyvat.scene)).toEqual([2])
+    expect(filterOnMap([9, 2], both, chasm.scene)).toEqual([9])
+    expect(filterOnMap([2, 1], both, teyvat.scene)).toEqual([2, 1])
+    // None on this map: the filter is off here, the map shows everything.
+    const here = filterSet(filterOnMap([9], both, teyvat.scene))
+    expect(here).toBeNull()
+    expect(keepInAreas(both, here, null)).toBe(both)
+    expect(filterOnMap([], both, teyvat.scene)).toEqual([])
   })
 })

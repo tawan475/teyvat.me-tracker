@@ -71,9 +71,17 @@ export const SHOW_POINTS_UP_TO_LEVEL: Record<PointKind, number> = {
   domain: Infinity,
 }
 
-/** Whether a kind is drawn at a zoom level. */
+/**
+ * Whether a kind is drawn at a zoom level. Past the game's level 6 (out
+ * until the whole map fits, D36) no kind is: only the region names (D37).
+ */
 export function kindShownAt(kind: PointKind, level: number): boolean {
-  return level <= SHOW_POINTS_UP_TO_LEVEL[kind] + 1e-6
+  return level <= Math.min(SHOW_POINTS_UP_TO_LEVEL[kind], GAME_ZOOM.maxLevel) + 1e-6
+}
+
+/** Floors (a group in view, the floor picker) only inside the game's own range, up to level 6 (D37). */
+export function floorsShownAt(level: number): boolean {
+  return level <= GAME_ZOOM.maxLevel + 1e-6
 }
 
 /**

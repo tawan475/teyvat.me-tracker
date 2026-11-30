@@ -1,5 +1,5 @@
 /* Service worker, emitted as /sw.js by the `service-worker` plugin in vite.config.ts,
- * which replaces the five placeholders below. Plain JS on purpose: it runs as-is.
+ * which replaces the six placeholders below. Plain JS on purpose: it runs as-is.
  *
  * - The hashed build files (/assets/*) live in one cache across builds: a
  *   file's name changes with its content, so install fetches only the startup
@@ -24,6 +24,14 @@
  *   panning the map never pushes the icons out of IMAGES. They are matched
  *   before the image hosts (gi-cdn is one of those too). Their URLs carry a
  *   revision, so a kept tile never goes stale. Bump MAP's version to drop them.
+ * - The map's marker files (gi-cdn's /markers/, src/data/map-marker-data.ts)
+ *   have a cache of their own, not MAP: they are JSON (MAP keeps only images)
+ *   and few, and a cache holding only them drops an old revision's files by
+ *   their path without walking thousands of tiles; MAP's tile cap never pushes
+ *   them out either. Files under markers/<rev>/ never change: cache-first.
+ *   markers/index.json names the live revision: network-first (the browser's
+ *   own max-age still applies), the kept copy only offline or on an error;
+ *   each index read drops the files of every other revision.
  * - Notifications (the planner's resin alerts) are shown by the open page
  *   through here; a click focuses a tab of the site or opens the page.
  */
@@ -49,7 +57,12 @@ const MAP_PREFIXES = __MAP_PREFIXES__
 const MAP = 'gdt-map-v1'
 /** Teyvat alone has ~6,000 tiles; a visitor sees a fraction of them. */
 const MAX_MAP = 6000
-const KEEP = [IMAGES, ASSETS, MAP]
+/** URL prefix of the map's marker files (checked before IMAGE_HOSTS). */
+const MARKER_PREFIX = __MARKER_PREFIX__
+const MARKERS = 'gdt-markers-v1'
+/** One revision is ~100 files (kinds, names, a file per map and group); a safety cap. */
+const MAX_MARKERS = 400
+const KEEP = [IMAGES, ASSETS, MAP, MARKERS]
 
 const isAsset = (path) => path.startsWith('/assets/')
 
@@ -208,6 +221,53 @@ async function cacheMap(request) {
   return response
 }
 
+/** Marker files: markers/<rev>/… cache-first, markers/index.json network-first; others passed through. */
+async function cacheMarkers(request) {
+  const cache = await caches.open(MARKERS)
+  const path = request.url.slice(MARKER_PREFIX.length)
+  if (path === 'index.json') return markerIndex(request, cache)
+  if (!/^[0-9a-f]{8}\//.test(path)) return fetch(request)
+  const hit = await cache.match(request.url)
+  if (hit) return hit
+  let response
+  try {
+    response = await fetch(request.url, { mode: 'cors', credentials: 'omit' })
+  } catch {
+    return fetch(request)
+  }
+  if (response.ok) {
+    await cache.put(request.url, response.clone())
+    trim(MARKERS, MAX_MARKERS)
+  }
+  return response
+}
+
+/** The marker index from the network, kept for offline; a new one drops other revisions' files. */
+async function markerIndex(request, cache) {
+  let response
+  try {
+    response = await fetch(request.url, { mode: 'cors', credentials: 'omit' })
+  } catch (error) {
+    const kept = await cache.match(request.url)
+    if (kept) return kept
+    throw error
+  }
+  if (!response.ok) return (await cache.match(request.url)) ?? response
+  let rev = null
+  try {
+    rev = (await response.clone().json())?.rev
+  } catch {
+    // Not JSON: passed on, not kept.
+  }
+  if (typeof rev !== 'string' || !/^[0-9a-f]{8}$/.test(rev)) return response
+  await cache.put(request.url, response.clone())
+  for (const key of await cache.keys()) {
+    const path = key.url.slice(MARKER_PREFIX.length)
+    if (path !== 'index.json' && !path.startsWith(`${rev}/`)) await cache.delete(key)
+  }
+  return response
+}
+
 async function navigate(event) {
   try {
     const preloaded = await event.preloadResponse
@@ -228,6 +288,10 @@ self.addEventListener('fetch', (event) => {
 
   if (MAP_PREFIXES.some((prefix) => request.url.startsWith(prefix))) {
     event.respondWith(cacheMap(request))
+    return
+  }
+  if (request.url.startsWith(MARKER_PREFIX)) {
+    event.respondWith(cacheMarkers(request))
     return
   }
   if (IMAGE_HOSTS.includes(url.hostname)) {

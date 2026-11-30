@@ -24,3 +24,10 @@ const MARK_HOST: string = (dev?.VITE_MAP_UI_HOST as string | undefined) || GI_CD
 
 /** A map mark's picture on gi-cdn (`UI_MarkTransPoint`…). */
 export const mapMarkUrl = (sprite: string): string => `${MARK_HOST}${sprite}.webp`
+
+/**
+ * The marker files on gi-cdn (`<origin>/markers/`, contract v1); in `vite dev`
+ * only, `VITE_MARKER_HOST` can point at a local copy of gi-cdn's build.
+ */
+export const MARKER_HOST: string =
+  (dev?.VITE_MARKER_HOST as string | undefined) || new URL('/markers/', GI_CDN_HOST).href

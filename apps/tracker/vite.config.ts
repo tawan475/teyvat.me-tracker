@@ -46,6 +46,8 @@ const migrations = readdirSync(new URL('./migrations', import.meta.url))
 const imageHosts = [IMAGE_HOST, GI_CDN_HOST].map((url) => new URL(url).hostname)
 /** Map tiles and floor pictures: their own service-worker cache, matched before the image hosts. */
 const mapPrefixes = [MAP_HOST]
+/** The map's marker files on gi-cdn (src/data/map-host.ts MARKER_HOST): their own cache, matched before the image hosts. */
+const markerPrefix = new URL('/markers/', GI_CDN_HOST).href
 
 /** index.html's preconnect to the image host. */
 function imageHostPreconnect(): Plugin {
@@ -139,6 +141,7 @@ function serviceWorker(): Plugin {
         )
         .replace('__IMAGE_HOSTS__', JSON.stringify(imageHosts))
         .replace('__MAP_PREFIXES__', JSON.stringify(mapPrefixes))
+        .replace('__MARKER_PREFIX__', JSON.stringify(markerPrefix))
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })
     },
   }

@@ -990,6 +990,44 @@ session's newest snapshot (§13.5, Capture 1.17.21).
 </details>
 
 <details>
+<summary><b>Map marks and chests</b></summary>
+
+Two stores per account for the interactive map (`/map`,
+`docs/plans/interactive-map.md`), each ONE row per account and map (scene),
+holding one blob, never a row per marker:
+
+- **`map_marks`** (migration 0045, `packages/shared/src/map-marks.ts`,
+  `worker/services/map-marks.ts`): markers marked found by hand. `GET` /
+  `PATCH /api/accounts/:id/map-marks` (`{scene, add, remove}`; view / edit),
+  `GET /api/v1/accounts/{id}/map-marks` (a map saved in a format the Worker
+  cannot read comes with `unreadable: true`). A change is a compare-and-swap
+  on the row's bytes; one that changes nothing writes nothing and sends no
+  live event. At most 200,000 marks a map and 5,000 numbers a request; scenes
+  0..99,999. Signed out they live in this browser (`localStorage`
+  `gdt:map:marks:<scene>`, the same blob); changes not yet saved when the map
+  leaves an account wait in `sessionStorage` and are sent when its marks are
+  next read; the save on leaving the page is a `keepalive` request.
+- **`map_chests`** (migration 0046, `packages/shared/src/chests.ts`,
+  `worker/services/map-chests.ts`): Teyvat.me Capture's `gi_chests` (the 17th
+  `gi_off` name), merged from every upload that carries it, never stored in a
+  snapshot or a live journal (a live change to it is dropped). The merge
+  runs after the upload is answered, on its own, through `waitUntil` and
+  caught: it can never fail or slow an upload, and an upload without
+  `gi_chests` runs none of it. Order is decided by one clock, the upload's
+  capture time (a hand change: the Worker's now); the opening's own time is
+  shown only. `GET` / `PATCH /api/accounts/:id/map-chests` (read; open or
+  close one stored chest by hand, edit). Limits: scenes 0..99,999, at most 64
+  rows an account, 12,000 chests and 1,000,000 bytes a map (past them the
+  oldest seen-only chests go first, then the drops of the oldest openings,
+  then the oldest openings), a blob is never inflated past 8 MB. Removable as
+  the part `chests`.
+
+**Never deploy a Worker older than this one once Capture sends `gi_chests`:**
+older code cannot read snapshot metas that name the 17th switch.
+
+</details>
+
+<details>
 <summary><b>Account recovery</b></summary>
 
 **Paused.** Email costs money, so the email features are off unless the Worker

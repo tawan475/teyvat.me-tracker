@@ -60,6 +60,7 @@ import {
 import { snapshotFacts } from '../services/alerts'
 import { deleteLiveData, endJournalBehind, endJournalOn, liveDb } from '../services/live-sync'
 import { collectAccountBlobs } from '../services/maintenance'
+import { mergeChestsAfter } from '../services/map-chests'
 import { countAccountParts, removeAccountPart } from '../services/remove-part'
 
 /** Work that must not hold the response (or fail it): logged when it fails. */
@@ -253,6 +254,11 @@ export const accounts = new Hono<AppEnv>()
         c.get('userId'),
       )
     }
+    // Capture's chests: merged after the answer, never able to fail it.
+    mergeChestsAfter(c, id, prepared.good.chests, response.takenAt, {
+      userId: c.get('userId'),
+      quiet: c.req.header('x-gdt-live') === 'quiet',
+    })
     stages.lap('after')
     stages.done(meter, { status: response.status })
     return c.json(response, response.status === 'created' ? 201 : 200)

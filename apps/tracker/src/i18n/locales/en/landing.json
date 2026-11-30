@@ -215,7 +215,7 @@
       "devices": "Browser or app name, IP address, country and city, last seen",
       "keys": "Import key, API tokens: stored as hashes",
       "alerts": "This browser's push address and keys",
-      "local": "Guest mode, card art you add, cached pages, preferences",
+      "local": "Guest mode, card art you add, map points you mark found while signed out, cached pages, preferences",
       "comments": "Your comments, votes and reports on map points, shown with your username",
       "chests": "Where Capture saw chests and when you opened them, with what they dropped. Sent only while its switch is on in Capture"
     },

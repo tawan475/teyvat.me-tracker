@@ -1,40 +1,45 @@
 /**
  * The chests Capture saw on the map (`gi_chests`, contract v1 + addition 1;
  * `@gdt/shared` chests.ts): ONE `map_chests` row per account and scene, every
- * upload that carries `gi_chests` merged in. The import (services/import.ts)
- * reads the rows inside its lookup batch and writes the changed ones inside
- * the batch it sends anyway (the store batch, or the "seen again" one); an
- * upload answered `unchanged` without a batch of its own gets one small
- * batch here. Every write is a compare-and-swap on the row's bytes: when a
- * concurrent write wins, the merge is read and done again on its own
- * (mergeChestsAlone). A row of a format this Worker cannot read is never
- * overwritten (the merge is skipped and logged). Never live batches, never a
- * snapshot, never a reason for an upload to fail.
+ * upload that carries `gi_chests` merged in. The merge never runs inside an
+ * import: once the import has its answer, the route hands the upload's
+ * chests to mergeChestsAfter, which reads the rows and writes what changed
+ * in its own batch, through `waitUntil` and caught, so nothing in it can fail
+ * or slow an upload. Every write is a compare-and-swap on the row's bytes:
+ * when a concurrent write wins, the merge is read and done again. A row of a
+ * format this Worker cannot read is never overwritten (the merge is skipped
+ * and logged). Never live batches, never a snapshot.
  *
  * `last_key` (fingerprint + capture time) is written on every row a merge
- * changes: a re-upload of the same file finds it and skips the merge unread.
+ * changes: a re-upload of the same file finds it and skips the merge.
  */
 
 import {
+  chestScenes,
   chestsFingerprint,
   decodeChestStore,
   encodeChestStore,
+  fitChestScene,
   handChest,
+  keepChestScenes,
+  knownGroupScenes,
   mergeChests,
   openedCount,
+  resolveChestScenes,
   toBase64,
   type ChestStore,
-  type ImportChests,
   type MapChestsPatchResponse,
   type MapChestsResponse,
   type NormalizedChests,
 } from '@gdt/shared'
+import type { Context } from 'hono'
+import type { AppEnv } from '../env'
 import { ApiError } from '../lib/http'
 import { dataVersionOf } from './accounts'
-import { listenerOf, listenerStatement, type Listener } from './live'
+import { listenerOf, listenerStatement, notifyAccount, type Listener } from './live'
 import { blobBytes } from './map-marks'
 
-/** The account's rows, for the import's lookup batch (?1 the account). */
+/** The account's rows (?1 the account). */
 export const CHEST_ROWS_SQL = `SELECT scene, data, count, opened, last_key, updated_at
   FROM map_chests WHERE account_id = ?1 ORDER BY scene`
 
@@ -60,61 +65,102 @@ interface ChestWrite {
 export interface ChestPlan {
   key: string
   writes: ChestWrite[]
-  /** The store after the merge, as the upload's answer gives it. */
-  answer: ImportChests
 }
 
 /** The upload's capture time in unix seconds (the snapshot's own `takenAt`, ms). */
 export const chestTime = (takenAt: number) => Math.max(1, Math.floor(takenAt / 1000))
 
-function answerOf(store: ChestStore): ImportChests {
-  let count = 0
-  let opened = 0
-  for (const records of store.values()) {
-    count += records.length
-    opened += openedCount(records)
+/**
+ * The rows of `scenes` decoded into `into` (those not in it yet), with the
+ * bytes read; null when one cannot be read (another format, damaged).
+ */
+function decodeRows(
+  rows: readonly ChestRow[],
+  scenes: Iterable<number>,
+  into: ChestStore,
+): Map<number, Uint8Array> | null {
+  const bytes = new Map<number, Uint8Array>()
+  const byScene = new Map(rows.map((row) => [row.scene, row]))
+  for (const scene of scenes) {
+    const row = byScene.get(scene)
+    if (!row || into.has(scene)) continue
+    const data = blobBytes(row.data)
+    const records = decodeChestStore(data)
+    if (records === null) return null
+    into.set(scene, records)
+    bytes.set(scene, data)
   }
-  return { seen: count - opened, opened }
+  return bytes
 }
 
 /**
- * What merging `chests` (captured at `takenAt`, ms) into `rows` writes. Null
- * when a row cannot be read (another format, damaged): nothing is merged.
+ * What merging `chests` (captured at `takenAt`, ms) into `rows` writes. Only
+ * the rows the upload touches are decoded and encoded again: its scenes,
+ * scene 0 when chests wait there, and every row only when one of its scene-0
+ * entries has to be resolved from the store. Entries past the account's
+ * limits are dropped (keepChestScenes), a scene is trimmed to fit
+ * (fitChestScene) or, if it cannot, not written; each is logged once. Null
+ * when a row it needs cannot be read: nothing is merged.
  */
 export async function planChests(
   rows: readonly ChestRow[],
   chests: NormalizedChests,
   takenAt: number,
+  accountId = 0,
 ): Promise<ChestPlan | null> {
   const time = chestTime(takenAt)
   const key = `${await chestsFingerprint(chests)}:${time}`
-  if (rows.some((row) => row.last_key === key)) {
-    const opened = rows.reduce((n, row) => n + row.opened, 0)
-    const count = rows.reduce((n, row) => n + row.count, 0)
-    return { key, writes: [], answer: { seen: count - opened, opened } }
-  }
+  if (rows.some((row) => row.last_key === key)) return { key, writes: [] }
+  const rowScenes = new Set(rows.map((row) => row.scene))
   const store: ChestStore = new Map()
   const before = new Map<number, Uint8Array>()
-  for (const row of rows) {
-    const bytes = blobBytes(row.data)
-    const records = decodeChestStore(bytes)
-    if (records === null) return null
-    store.set(row.scene, records)
-    before.set(row.scene, bytes)
+  const read = (scenes: Iterable<number>): boolean => {
+    const bytes = decodeRows(rows, scenes, store)
+    if (bytes === null) return false
+    for (const [scene, data] of bytes) before.set(scene, data)
+    return true
   }
-  const merged = mergeChests(store, chests, time)
+  // Scene 0 entries the upload itself cannot place need every row's groups.
+  let lists = resolveChestScenes(chests, new Map())
+  if (chestScenes(lists).has(0) && rows.length > 0) {
+    if (!read(rowScenes)) return null
+    lists = resolveChestScenes(lists, knownGroupScenes(store))
+  }
+  const { kept, dropped } = keepChestScenes(lists, rowScenes)
+  if (dropped > 0) console.warn('chests_scenes_dropped', JSON.stringify({ accountId, dropped }))
+  const scenes = chestScenes(kept)
+  if (scenes.size === 0) return { key, writes: [] }
+  if (!read([...scenes, 0])) return null
+  const merged = mergeChests(store, kept, time)
   const writes: ChestWrite[] = []
   for (const [scene, records] of merged) {
+    if (records === store.get(scene)) continue
     const was = before.get(scene) ?? null
     if (records.length === 0) {
       if (was) writes.push({ scene, before: was, data: null, count: 0, opened: 0 })
       continue
     }
-    const data = encodeChestStore(records)
-    if (was && sameBytes(was, data)) continue
-    writes.push({ scene, before: was, data, count: records.length, opened: openedCount(records) })
+    const fitted = fitChestScene(records)
+    if (!fitted) {
+      console.warn('chests_scene_too_big', JSON.stringify({ accountId, scene }))
+      continue
+    }
+    if (fitted.trimmed > 0) {
+      console.warn(
+        'chests_scene_trimmed',
+        JSON.stringify({ accountId, scene, trimmed: fitted.trimmed }),
+      )
+    }
+    if (was && sameBytes(was, fitted.bytes)) continue
+    writes.push({
+      scene,
+      before: was,
+      data: fitted.bytes,
+      count: fitted.records.length,
+      opened: openedCount(fitted.records),
+    })
   }
-  return { key, writes, answer: answerOf(merged) }
+  return { key, writes }
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -127,7 +173,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
  * The plan's writes, each only over the row it read (or where there was
  * none); `meta.changes` 0 on any of them means another write came first.
  */
-export function chestStatements(
+function chestStatements(
   d1: D1Database,
   accountId: number,
   plan: ChestPlan,
@@ -165,9 +211,9 @@ export function chestStatements(
   })
 }
 
-/** Whether every write of a batch's results (`from`, `count` of them) went through. */
-export function chestsWritten(results: readonly D1Result[], from: number, count: number): boolean {
-  for (let i = from; i < from + count; i++) {
+/** Whether every write of a batch's results (the first `count`) went through. */
+function chestsWritten(results: readonly D1Result[], count: number): boolean {
+  for (let i = 0; i < count; i++) {
     if ((results[i]?.meta.changes ?? 0) === 0) return false
   }
   return true
@@ -176,32 +222,32 @@ export function chestsWritten(results: readonly D1Result[], from: number, count:
 /** Tries before a merge that keeps meeting another write gives up. */
 const TRIES = 3
 
-export interface ChestsAlone {
-  answer: ImportChests | null
+export interface ChestsMerged {
   /** The account's data version when the merge changed something (null: nothing written). */
   dataVersion: number | null
   listener?: Listener[]
 }
 
 /**
- * The merge in batches of its own: one read, then one batch with the writes,
- * the data version's bump and the listener read (the map re-reads on the
- * live `data` event). For an upload whose own batch could not carry it.
+ * The merge on its own, never inside an import's batches: one read, then one
+ * batch with the writes (compare-and-swap on each row's bytes), the data
+ * version's bump and the listener read (the map re-reads on the live `data`
+ * event); read and planned again when another write came first.
  */
 export async function mergeChestsAlone(
   d1: D1Database,
   accountId: number,
   chests: NormalizedChests,
   takenAt: number,
-): Promise<ChestsAlone> {
+): Promise<ChestsMerged> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const { results } = await d1.prepare(CHEST_ROWS_SQL).bind(accountId).all<ChestRow>()
-    const plan = await planChests(results, chests, takenAt)
+    const plan = await planChests(results, chests, takenAt, accountId)
     if (!plan) {
       console.warn('chests_unreadable', JSON.stringify({ accountId }))
-      return { answer: null, dataVersion: null }
+      return { dataVersion: null }
     }
-    if (plan.writes.length === 0) return { answer: plan.answer, dataVersion: null }
+    if (plan.writes.length === 0) return { dataVersion: null }
     const statements = chestStatements(d1, accountId, plan, Date.now())
     const written = await d1.batch([
       ...statements,
@@ -213,16 +259,54 @@ export async function mergeChestsAlone(
         .bind(accountId),
       listenerStatement(d1, accountId),
     ])
-    if (chestsWritten(written, 0, statements.length)) {
+    if (chestsWritten(written, statements.length)) {
       return {
-        answer: plan.answer,
         dataVersion: dataVersionOf(written.at(-2)) ?? null,
         listener: listenerOf(written.at(-1)),
       }
     }
   }
   console.warn('chests_busy', JSON.stringify({ accountId }))
-  return { answer: null, dataVersion: null }
+  return { dataVersion: null }
+}
+
+/**
+ * An upload's chests merged after its answer, once the import has done all
+ * of its own work: through `waitUntil`, so the answer never waits for it,
+ * and caught, so nothing in it (a missing table, a refused write) reaches
+ * the upload. An upload without chests runs none of it. The live `data`
+ * event goes out when the merge changed something, unless `quiet` (a
+ * website import run announces once at its end). Returns the work, or null.
+ */
+export function mergeChestsAfter(
+  c: Context<AppEnv>,
+  accountId: number,
+  chests: NormalizedChests | undefined,
+  takenAt: number,
+  options: { userId: number; quiet?: boolean },
+): Promise<void> | null {
+  if (!chests) return null
+  const work = (async () => {
+    try {
+      const merged = await mergeChestsAlone(c.env.DB, accountId, chests, takenAt)
+      if (merged.dataVersion !== null && !options.quiet) {
+        notifyAccount(
+          c,
+          merged.listener,
+          { type: 'data', accountId, dataVersion: merged.dataVersion, takenAt },
+          options.userId,
+        )
+      }
+    } catch (error) {
+      console.warn('chests_failed', JSON.stringify({ accountId }), String(error))
+    }
+  })()
+  try {
+    c.executionCtx.waitUntil(work)
+  } catch {
+    // No execution context (a direct app.fetch in a test): the promise still runs.
+  }
+  return work
 }
 
 /** Every scene of the account's store (GET …/map-chests). */

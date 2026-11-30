@@ -215,7 +215,7 @@
       "devices": "Nama browser atau aplikasi, alamat IP, negara dan kota, terakhir terlihat",
       "keys": "Kunci impor, token API: disimpan sebagai hash",
       "alerts": "Alamat push dan kunci browser ini",
-      "local": "Mode tamu, gambar kartu yang kamu tambahkan, halaman tersimpan, preferensi",
+      "local": "Mode tamu, gambar kartu yang kamu tambahkan, titik peta yang kamu tandai ditemukan saat belum masuk, halaman tersimpan, preferensi",
       "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu",
       "chests": "Di mana Capture melihat peti dan kapan kamu membukanya, beserta isinya. Hanya dikirim selama tombolnya aktif di Capture"
     },

@@ -215,7 +215,7 @@
       "devices": "Nome do navegador ou do app, endereço IP, país e cidade, último uso",
       "keys": "Chave de importação, tokens de API: guardados como hashes",
       "alerts": "O endereço push e as chaves deste navegador",
-      "local": "Modo convidado, artes de cartão que você adiciona, páginas em cache, preferências",
+      "local": "Modo convidado, artes de cartão que você adiciona, pontos do mapa que você marca como encontrados sem entrar, páginas em cache, preferências",
       "comments": "Seus comentários, votos e denúncias em pontos do mapa, mostrados com seu nome de usuário",
       "chests": "Onde o Capture viu baús e quando você os abriu, com o que deram. Enviado só enquanto o interruptor estiver ligado no Capture"
     },

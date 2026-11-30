@@ -450,14 +450,22 @@ export const api = {
     isDemoAccount(id)
       ? demoRead<MapMarksResponse>('map-marks')
       : requestJson<MapMarksResponse>(accountRead(id, 'map-marks')),
-  /** `add` before `remove` on one scene. Answers the scene's new count. */
-  updateMapMarks: (id: number, body: { scene: number; add?: number[]; remove?: number[] }) =>
+  /**
+   * `add` before `remove` on one scene. Answers the scene's new count.
+   * `keepalive`: sent while the page is being left, so it outlives the page.
+   */
+  updateMapMarks: (
+    id: number,
+    body: { scene: number; add?: number[]; remove?: number[] },
+    options: { keepalive?: boolean } = {},
+  ) =>
     accountWrite(
       id,
       () =>
         requestJson<MapMarksPatchResponse>(`/api/accounts/${id}/map-marks`, {
           method: 'PATCH',
           json: body,
+          ...(options.keepalive ? { keepalive: true } : {}),
         }),
       () => demoMapMarks(body),
     ),

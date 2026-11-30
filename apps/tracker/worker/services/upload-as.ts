@@ -29,6 +29,7 @@ import { importSnapshot, parseUpload, type Upload } from './import'
 import { snapshotFacts } from './alerts'
 import { anyListening, notifyAccount, notifyUser, tellAlertFacts } from './live'
 import { liveDb, liveUsage, openJournal } from './live-sync'
+import { mergeChestsAfter } from './map-chests'
 
 export async function uploadAs(
   c: Context<AppEnv>,
@@ -166,6 +167,8 @@ async function store(
       server: account.server,
     })
   }
+  // Capture's chests: merged after the answer, never able to fail it.
+  mergeChestsAfter(c, account.id, result.prepared.good.chests, response.takenAt, { userId })
   stages?.lap('after')
   stages?.done(meter, { status: response.status })
   return c.json<ImportResponse>(

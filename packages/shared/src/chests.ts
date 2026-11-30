@@ -12,14 +12,14 @@
  * record, sorted by (group, config): the group's gap from the record before
  * (varint; the first as is), the config (varint), the length of the rest
  * (varint), then the rest: a flags byte (bit 0 = opened), tier, x, y, z
- * (×100, zigzag varints), state, seenAt, openedAt (unix s, 0 = none),
- * gadget (0 = unknown), the drop pairs' count and the pairs (item id,
- * count). A reader takes the fields it knows and skips to the record's end:
+ * (×100, zigzag varints), state, at, seenAt, openedAt, dropsAt (unix s,
+ * 0 = none; see ChestRecord), gadget (0 = unknown), the drop pairs' count
+ * and the pairs (item id, count). A reader takes the fields it knows and skips to the record's end:
  * fields appended later need no new format. A blob of another format, or a
  * damaged one, reads as null: never overwrite it.
  */
 
-import { deflate, inflate } from './codec/deflate'
+import { deflate, inflateLimited } from './codec/deflate'
 import { sha256Hex128 } from './hash'
 import { GOOD_LIMITS } from './import'
 
@@ -68,8 +68,16 @@ export const CHEST_LIMITS = {
   seen: GOOD_LIMITS.chestsSeen,
   opened: GOOD_LIMITS.chestsOpened,
   dropPairs: GOOD_LIMITS.chestDropPairs,
-  /** Records one account keeps on one scene; past it the oldest seen-only ones go. */
-  perScene: 20_000,
+  /** Records one account keeps on one scene; past it the oldest seen-only ones go (fitChestScene). */
+  perScene: 12_000,
+  /** A scene's blob at most (fitChestScene trims to it). */
+  sceneBytes: 1_000_000,
+  /** A blob's body is never inflated past this (decodeChestStore reads it as null). */
+  inflated: 8_000_000,
+  /** `map_chests` rows one account has at most; entries of a scene past them are dropped. */
+  scenes: 64,
+  /** The highest scene id kept (as `map_marks`); entries of a larger one are dropped. */
+  maxScene: 99_999,
   /**
    * A position's largest size in game units: the store keeps it as a
    * fixed-point varint (×100). Real maps stay within ±20,000; a value past
@@ -264,26 +272,42 @@ export const chestsFingerprint = (chests: NormalizedChests): Promise<string> =>
 
 // ------------------------------------------------------------------ the store
 
-/** One chest of the store. */
+/**
+ * One chest of the store. Its order is decided by ONE clock, `T`: the capture
+ * time of the upload that mentioned it (the snapshot's own time, the PC's
+ * clock), or the Worker's now for a hand change. Within one upload a chest is
+ * in exactly one list, so its status is that of the newest upload that
+ * mentions it (at equal `T`, opened). The opening's own packet time (the
+ * server's clock) is kept for display only and never compared with a `T`.
+ */
 export interface ChestRecord {
   group: number
   config: number
+  /** Place and tier: the newest observation's. */
   tier: number
   x: number
   y: number
   z: number
-  /** Opened: an opening stands (`openedAt` > 0). */
+  /** The newest observation's status (at equal `T`, opened). */
   status: 'seen' | 'opened'
-  /** The gadget state of the newest capture that saw it closed (0 when none did). */
-  state: number
-  /** Unix s of the newest capture that saw it closed, 0 if none did. */
+  /** `T` (unix s) of the newest observation. */
+  at: number
+  /** `T` of the newest observation of it closed (a sighting), 0 when none. */
   seenAt: number
-  /** Unix s of the opening that stands, 0 when it is not opened. */
+  /** That sighting's gadget state (0 when none). */
+  state: number
+  /** Opened: the opening's own time (unix s, display only); 0 when not opened. */
   openedAt: number
   /** The gadget id, 0 = unknown. */
   gadget: number
-  /** That opening's drops, item id / count pairs; empty = unknown. */
+  /**
+   * Opened: the item / count pairs of the newest opening observation that had
+   * some, whatever opened it since (a hand opening keeps them); empty =
+   * unknown, and always empty once it is seen closed again.
+   */
   drops: number[]
+  /** `T` of the observation those drops came with, 0 when there are none. */
+  dropsAt: number
 }
 
 export const CHEST_STORE_FORMAT = 1
@@ -300,6 +324,12 @@ function writeVarint(out: number[], value: number): void {
     v = Math.floor(v / 0x80)
   }
   out.push(v)
+}
+
+const varintSize = (value: number): number => {
+  let size = 1
+  for (let v = value; v >= 0x80; v = Math.floor(v / 0x80)) size++
+  return size
 }
 
 const zigzag = (v: number) => (v >= 0 ? v * 2 : -v * 2 - 1)
@@ -330,6 +360,24 @@ class Reader {
 const sortScene = (records: ChestRecord[]) =>
   records.sort((a, b) => a.group - b.group || a.config - b.config)
 
+/** A record's fields after its (group, config) and length. */
+function restOf(r: ChestRecord): number[] {
+  const rest: number[] = [r.status === 'opened' ? 1 : 0]
+  writeVarint(rest, r.tier)
+  writeVarint(rest, zigzag(Math.round(r.x * 100)))
+  writeVarint(rest, zigzag(Math.round(r.y * 100)))
+  writeVarint(rest, zigzag(Math.round(r.z * 100)))
+  writeVarint(rest, r.state)
+  writeVarint(rest, r.at)
+  writeVarint(rest, r.seenAt)
+  writeVarint(rest, r.openedAt)
+  writeVarint(rest, r.dropsAt)
+  writeVarint(rest, r.gadget)
+  writeVarint(rest, r.drops.length / 2)
+  for (const n of r.drops) writeVarint(rest, n)
+  return rest
+}
+
 /** A scene's blob (any order of records; one per chest). */
 export function encodeChestStore(records: readonly ChestRecord[]): Uint8Array {
   const sorted = sortScene([...records])
@@ -340,17 +388,7 @@ export function encodeChestStore(records: readonly ChestRecord[]): Uint8Array {
     writeVarint(body, r.group - previous)
     previous = r.group
     writeVarint(body, r.config)
-    const rest: number[] = [r.status === 'opened' ? 1 : 0]
-    writeVarint(rest, r.tier)
-    writeVarint(rest, zigzag(Math.round(r.x * 100)))
-    writeVarint(rest, zigzag(Math.round(r.y * 100)))
-    writeVarint(rest, zigzag(Math.round(r.z * 100)))
-    writeVarint(rest, r.state)
-    writeVarint(rest, r.seenAt)
-    writeVarint(rest, r.openedAt)
-    writeVarint(rest, r.gadget)
-    writeVarint(rest, r.drops.length / 2)
-    for (const n of r.drops) writeVarint(rest, n)
+    const rest = restOf(r)
     writeVarint(body, rest.length)
     for (const b of rest) body.push(b)
   }
@@ -361,13 +399,20 @@ export function encodeChestStore(records: readonly ChestRecord[]): Uint8Array {
   return out
 }
 
-/** A scene's records from its blob; null for another format or damaged bytes. */
+/**
+ * A scene's records from its blob; null for another format, damaged bytes,
+ * or a body that would inflate past CHEST_LIMITS.inflated (never inflated
+ * whole).
+ */
 export function decodeChestStore(bytes: Uint8Array): ChestRecord[] | null {
   if (bytes.length < 1 || bytes[0] !== CHEST_STORE_FORMAT) return null
   try {
-    const body = inflate(bytes.subarray(1))
+    const body = inflateLimited(bytes.subarray(1), CHEST_LIMITS.inflated)
+    if (body === null) return null
     const reader = new Reader(body)
     const count = reader.varint()
+    // Every record takes at least 3 bytes: a larger count is not one.
+    if (count > body.length) return null
     const out: ChestRecord[] = []
     let group = 0
     for (let i = 0; i < count; i++) {
@@ -383,8 +428,10 @@ export function decodeChestStore(bytes: Uint8Array): ChestRecord[] | null {
       const y = unzigzag(reader.varint(end)) / 100
       const z = unzigzag(reader.varint(end)) / 100
       const state = reader.varint(end)
+      const at = reader.varint(end)
       const seenAt = reader.varint(end)
       const openedAt = reader.varint(end)
+      const dropsAt = reader.varint(end)
       const gadget = reader.varint(end)
       const pairs = reader.varint(end)
       if (pairs > CHEST_LIMITS.dropPairs) return null
@@ -393,7 +440,9 @@ export function decodeChestStore(bytes: Uint8Array): ChestRecord[] | null {
       // Fields a later writer appended: skipped.
       reader.at = end
       const opened = (flags & 1) === 1
-      if (opened !== openedAt > 0 || group < 1 || config < 1) return null
+      if (group < 1 || config < 1 || at < 1) return null
+      if (opened !== openedAt > 0 || (drops.length > 0) !== dropsAt > 0) return null
+      if (opened ? at < seenAt : at !== seenAt || drops.length > 0) return null
       out.push({
         group,
         config,
@@ -402,11 +451,13 @@ export function decodeChestStore(bytes: Uint8Array): ChestRecord[] | null {
         y,
         z,
         status: opened ? 'opened' : 'seen',
-        state,
+        at,
         seenAt,
+        state,
         openedAt,
         gadget,
         drops,
+        dropsAt,
       })
     }
     if (reader.at !== body.length) return null
@@ -423,37 +474,50 @@ function compareDrops(a: readonly number[], b: readonly number[]): number {
   return 0
 }
 
-/** The position fields compared for a tie (any fixed order makes the merge order-free). */
-function comparePlace(a: ChestRecord, b: ChestRecord): number {
-  return a.tier - b.tier || a.x - b.x || a.y - b.y || a.z - b.z
+/** The newest observation first: `T`, then opened over seen, then a fixed order of the place. */
+function compareNewest(a: ChestRecord, b: ChestRecord): number {
+  return (
+    a.at - b.at ||
+    (a.status === 'opened' ? 1 : 0) - (b.status === 'opened' ? 1 : 0) ||
+    a.tier - b.tier ||
+    a.x - b.x ||
+    a.y - b.y ||
+    a.z - b.z
+  )
 }
 
 /**
- * Two records of one chest as one (both are sets of observations; this is
- * their union, so merging is commutative, associative and idempotent):
- * - seenAt: the newest capture that saw it closed;
- * - an opening stands when no capture after it saw the chest closed again
- *   (openedAt ≥ seenAt; an opening and a closed sighting in the same second:
- *   the opening), the newest such opening; else it is forgotten;
- * - its drops: those of that opening (known ones win a tie);
- * - place and tier: the newest observation's; state: the newest sighting's;
+ * Two records of one chest as one. Each is a summary of observations
+ * (uploads and hand changes), each picked by a total order, so the join is
+ * commutative, associative and idempotent:
+ * - status: opened when the newest opening's `T` is at least the newest
+ *   sighting's (at equal `T`, opened); `at` the newest `T`;
+ * - place and tier: the newest observation's;
+ * - state: the newest sighting's;
+ * - openedAt (display): the newest opening's own time (the larger at a tie);
+ * - drops: while opened, those of the newest opening observation that had
+ *   some and is not older than the newest sighting (known pairs win a tie);
+ *   seen closed after it, they are gone;
  * - gadget: once known it is kept (the larger id on a disagreement).
  */
 export function joinChest(a: ChestRecord, b: ChestRecord): ChestRecord {
   const seenAt = Math.max(a.seenAt, b.seenAt)
-  const newest = Math.max(a.openedAt, b.openedAt)
-  const openedAt = newest > 0 && newest >= seenAt ? newest : 0
-  let drops: number[] = []
-  if (openedAt > 0) {
-    const from = [a, b].filter((r) => r.openedAt === openedAt)
-    drops = from.reduce<number[]>(
-      (best, r) => (compareDrops(r.drops, best) > 0 ? r.drops : best),
-      [],
-    )
+  const openAt = Math.max(a.status === 'opened' ? a.at : 0, b.status === 'opened' ? b.at : 0)
+  const opened = openAt > 0 && openAt >= seenAt
+  let openedAt = 0
+  let drops: readonly number[] = []
+  let dropsAt = 0
+  if (opened) {
+    for (const r of [a, b]) {
+      if (r.status === 'opened' && r.at === openAt) openedAt = Math.max(openedAt, r.openedAt)
+      if (r.dropsAt === 0 || r.dropsAt < seenAt) continue
+      if (r.dropsAt > dropsAt || (r.dropsAt === dropsAt && compareDrops(r.drops, drops) > 0)) {
+        drops = r.drops
+        dropsAt = r.dropsAt
+      }
+    }
   }
-  const latestA = Math.max(a.seenAt, a.openedAt)
-  const latestB = Math.max(b.seenAt, b.openedAt)
-  const place = latestA !== latestB ? (latestA > latestB ? a : b) : comparePlace(a, b) >= 0 ? a : b
+  const place = compareNewest(a, b) >= 0 ? a : b
   const sighting =
     a.seenAt !== b.seenAt ? (a.seenAt > b.seenAt ? a : b) : a.state >= b.state ? a : b
   return {
@@ -463,17 +527,19 @@ export function joinChest(a: ChestRecord, b: ChestRecord): ChestRecord {
     x: place.x,
     y: place.y,
     z: place.z,
-    status: openedAt > 0 ? 'opened' : 'seen',
-    state: sighting.seenAt > 0 ? sighting.state : 0,
+    status: opened ? 'opened' : 'seen',
+    at: Math.max(a.at, b.at),
     seenAt,
+    state: seenAt > 0 ? sighting.state : 0,
     openedAt,
     gadget: Math.max(a.gadget, b.gadget),
     drops: [...drops],
+    dropsAt,
   }
 }
 
-/** A `seen` entry of a capture taken at `takenAt` (unix s) as a record. */
-export const seenRecord = (entry: ChestSeen, takenAt: number): ChestRecord => ({
+/** A `seen` entry of an upload captured at `T` (unix s) as a record. */
+export const seenRecord = (entry: ChestSeen, T: number): ChestRecord => ({
   group: entry.group,
   config: entry.config,
   tier: entry.tier,
@@ -481,15 +547,17 @@ export const seenRecord = (entry: ChestSeen, takenAt: number): ChestRecord => ({
   y: entry.y,
   z: entry.z,
   status: 'seen',
+  at: T,
+  seenAt: T,
   state: entry.state,
-  seenAt: takenAt,
   openedAt: 0,
   gadget: entry.gadget,
   drops: [],
+  dropsAt: 0,
 })
 
-/** An `opened` entry as a record. */
-export const openedRecord = (entry: ChestOpened): ChestRecord => ({
+/** An `opened` entry of an upload captured at `T` (unix s) as a record. */
+export const openedRecord = (entry: ChestOpened, T: number): ChestRecord => ({
   group: entry.group,
   config: entry.config,
   tier: entry.tier,
@@ -497,14 +565,16 @@ export const openedRecord = (entry: ChestOpened): ChestRecord => ({
   y: entry.y,
   z: entry.z,
   status: 'opened',
-  state: 0,
+  at: T,
   seenAt: 0,
+  state: 0,
   openedAt: entry.time,
   gadget: entry.gadget,
   drops: entry.drops ? [...entry.drops] : [],
+  dropsAt: entry.drops ? T : 0,
 })
 
-/** Scene → its records: an account's whole store. */
+/** Scene → its records: an account's whole store (or the part of it read). */
 export type ChestStore = Map<number, ChestScene>
 
 /** group → scene, from every record stored on a known scene. */
@@ -517,37 +587,59 @@ export function knownGroupScenes(store: ChestStore): Map<number, number> {
   return out
 }
 
-/** Past CHEST_LIMITS.perScene: the oldest seen-only records go first, then the oldest openings. */
-function capped(records: ChestRecord[]): ChestRecord[] {
-  if (records.length <= CHEST_LIMITS.perScene) return records
-  const order = [...records].sort((a, b) => {
-    const openA = a.openedAt > 0 ? 1 : 0
-    const openB = b.openedAt > 0 ? 1 : 0
-    return (
-      openA - openB ||
-      Math.max(a.seenAt, a.openedAt) - Math.max(b.seenAt, b.openedAt) ||
-      a.group - b.group ||
-      a.config - b.config
-    )
-  })
-  const gone = new Set(order.slice(0, records.length - CHEST_LIMITS.perScene).map(chestKey))
-  return records.filter((r) => !gone.has(chestKey(r)))
+/** Scenes an upload's entries name (after resolution). */
+export function chestScenes(lists: NormalizedChests): Set<number> {
+  const out = new Set<number>()
+  for (const entry of [...(lists.seen ?? []), ...(lists.opened ?? [])]) out.add(entry.scene)
+  return out
 }
 
 /**
- * `store` with an upload taken at `takenAt` (unix s, the snapshot's own
- * capture time) merged in: scene 0 entries resolved first
- * (resolveChestScenes), each entry joined into its chest (joinChest), and
- * records waiting on scene 0 moved to their scene once a record of their
- * group has one. Returns the new store; the input is not changed. Merging
- * the same upload twice changes nothing, and uploads of different capture
- * times give the same store in any order (below the per-scene cap).
+ * The entries an account may keep: scenes 0..CHEST_LIMITS.maxScene, and at
+ * most CHEST_LIMITS.scenes rows with the ones it has (`rows`); new scenes are
+ * taken in ascending order while there is room. `dropped` counts the entries
+ * left out.
  */
-export function mergeChests(
-  store: ChestStore,
-  upload: NormalizedChests,
-  takenAt: number,
-): ChestStore {
+export function keepChestScenes(
+  lists: NormalizedChests,
+  rows: ReadonlySet<number>,
+): { kept: NormalizedChests; dropped: number } {
+  const allowed = new Set<number>()
+  let room = CHEST_LIMITS.scenes - rows.size
+  for (const scene of [...chestScenes(lists)].sort((a, b) => a - b)) {
+    if (scene > CHEST_LIMITS.maxScene) continue
+    if (rows.has(scene)) allowed.add(scene)
+    else if (room > 0) {
+      allowed.add(scene)
+      room--
+    }
+  }
+  let dropped = 0
+  const keep = <T extends { scene: number }>(list: T[] | undefined): T[] | undefined => {
+    if (!list) return undefined
+    const out = list.filter((entry) => allowed.has(entry.scene))
+    dropped += list.length - out.length
+    return out.length > 0 ? out : undefined
+  }
+  const kept: NormalizedChests = {}
+  const seen = keep(lists.seen)
+  const opened = keep(lists.opened)
+  if (seen) kept.seen = seen
+  if (opened) kept.opened = opened
+  return { kept, dropped }
+}
+
+/**
+ * `store` with an upload captured at `T` (unix s, the snapshot's own capture
+ * time) merged in: scene 0 entries resolved first (resolveChestScenes), each
+ * entry joined into its chest (joinChest), and records waiting on scene 0
+ * moved to their scene once a record of their group has one. Returns the
+ * new store; the input is not changed, and a scene the merge did not touch
+ * keeps its very array. Merging the same upload twice changes nothing, and
+ * uploads give the same store in any order (no limit is applied here:
+ * fitChestScene does that when a scene is written).
+ */
+export function mergeChests(store: ChestStore, upload: NormalizedChests, T: number): ChestStore {
   const resolved = resolveChestScenes(upload, knownGroupScenes(store))
   const scenes = new Map<number, Map<number, ChestRecord>>()
   const sceneOf = (scene: number) => {
@@ -564,11 +656,11 @@ export function mergeChests(
     const was = held.get(key)
     held.set(key, was ? joinChest(was, record) : record)
   }
-  for (const entry of resolved.seen ?? []) put(entry.scene, seenRecord(entry, takenAt))
-  for (const entry of resolved.opened ?? []) put(entry.scene, openedRecord(entry))
+  for (const entry of resolved.seen ?? []) put(entry.scene, seenRecord(entry, T))
+  for (const entry of resolved.opened ?? []) put(entry.scene, openedRecord(entry, T))
 
   // Records waiting on scene 0 whose group now has a scene.
-  const waiting = scenes.get(0) ?? (store.has(0) ? sceneOf(0) : null)
+  const waiting = scenes.get(0) ?? (store.has(0) && scenes.size > 0 ? sceneOf(0) : null)
   if (waiting && waiting.size > 0) {
     const out = new Map(store)
     for (const [scene, held] of scenes) out.set(scene, [...held.values()])
@@ -582,40 +674,129 @@ export function mergeChests(
   }
 
   const out: ChestStore = new Map(store)
-  for (const [scene, held] of scenes) out.set(scene, sortScene(capped([...held.values()])))
+  for (const [scene, held] of scenes) out.set(scene, sortScene([...held.values()]))
   return out
 }
 
+/** Oldest observation first (then a fixed order). */
+const byAge = (a: ChestRecord, b: ChestRecord) =>
+  a.at - b.at || a.group - b.group || a.config - b.config
+
+/** Bytes a record's drops take in the body (an estimate's part). */
+const dropsSize = (r: ChestRecord) =>
+  r.drops.reduce((n, v) => n + varintSize(v), 0) + varintSize(r.drops.length / 2) - 1
+
+/** Bytes a record takes in the body before compression (its group gap counted as 2). */
+function recordSize(r: ChestRecord): number {
+  const rest = restOf(r).length
+  return 2 + varintSize(r.config) + varintSize(rest) + rest
+}
+
+export interface FittedChestScene {
+  records: ChestRecord[]
+  /** Their blob. */
+  bytes: Uint8Array
+  /** Records left out and drops lists emptied to fit. */
+  trimmed: number
+}
+
 /**
- * A hand change to one stored chest (the map card's button): `opened`
- * records an opening now (`now` unix s; it keeps an opening that stands, and
- * it is never before the newest sighting), `!opened` brings it back to seen
- * as if a capture now saw it closed (so no older file re-opens it). Null when
- * nothing changes.
+ * A scene's records within the store's limits, with their blob: at most
+ * CHEST_LIMITS.perScene records (the oldest seen-only records go first, then
+ * the oldest openings) and a blob of at most CHEST_LIMITS.sceneBytes, for
+ * which this order goes until it fits: seen-only records oldest `at` first,
+ * then the drops of the oldest openings, then the oldest openings. Null when
+ * it still does not fit after a few rounds (the scene is not written).
+ */
+export function fitChestScene(records: readonly ChestRecord[]): FittedChestScene | null {
+  let kept = sortScene([...records])
+  let trimmed = 0
+  if (kept.length > CHEST_LIMITS.perScene) {
+    const order = [
+      ...kept.filter((r) => r.status === 'seen').sort(byAge),
+      ...kept.filter((r) => r.status === 'opened').sort(byAge),
+    ]
+    const gone = new Set(order.slice(0, kept.length - CHEST_LIMITS.perScene).map(chestKey))
+    kept = kept.filter((r) => !gone.has(chestKey(r)))
+    trimmed += gone.size
+  }
+  let bytes = encodeChestStore(kept)
+  if (bytes.length <= CHEST_LIMITS.sceneBytes) return { records: kept, bytes, trimmed }
+
+  const openings = kept.filter((r) => r.status === 'opened').sort(byAge)
+  const steps: { record: ChestRecord; strip: boolean }[] = [
+    ...kept.filter((r) => r.status === 'seen').sort(byAge).map((record) => ({ record, strip: false })),
+    ...openings.filter((r) => r.drops.length > 0).map((record) => ({ record, strip: true })),
+    ...openings.map((record) => ({ record, strip: false })),
+  ]
+  let raw = kept.reduce((n, r) => n + recordSize(r), 0)
+  let applied = 0
+  const gone = new Set<number>()
+  const stripped = new Set<number>()
+  for (let round = 0; round < 8 && applied < steps.length; round++) {
+    // Compressed bytes per raw byte, as the last blob had them.
+    const target = (CHEST_LIMITS.sceneBytes * raw) / bytes.length
+    do {
+      const { record, strip } = steps[applied++]!
+      const key = chestKey(record)
+      if (strip) {
+        stripped.add(key)
+        raw -= dropsSize(record)
+      } else {
+        gone.add(key)
+        raw -= stripped.has(key) ? recordSize(record) - dropsSize(record) : recordSize(record)
+      }
+    } while (applied < steps.length && raw > target * 0.97)
+    const next = kept
+      .filter((r) => !gone.has(chestKey(r)))
+      .map((r) => (stripped.has(chestKey(r)) ? { ...r, drops: [], dropsAt: 0 } : r))
+    bytes = encodeChestStore(next)
+    if (bytes.length <= CHEST_LIMITS.sceneBytes) {
+      return { records: next, bytes, trimmed: trimmed + applied }
+    }
+  }
+  return null
+}
+
+/**
+ * A hand change to one stored chest (the map card's button), as an
+ * observation at the Worker's `now` (unix s) joined in: `opened` = an
+ * opening without drops (drops already known stay), `!opened` = a sighting
+ * closed (drops go). Its `T` is moved past the record's newest observation
+ * when a clock ahead put that later than `now`, so the change always takes.
+ * Null when nothing changes.
  */
 export function handChest(record: ChestRecord, opened: boolean, now: number): ChestRecord | null {
   if (opened) {
-    if (record.openedAt > 0) return null
-    return {
+    if (record.status === 'opened') return null
+    const at = Math.max(now, record.at, 1)
+    return joinChest(record, {
       ...record,
       status: 'opened',
-      openedAt: Math.max(now, record.seenAt, 1),
+      at,
+      seenAt: 0,
+      state: 0,
+      openedAt: at,
       drops: [],
-    }
+      dropsAt: 0,
+    })
   }
-  if (record.openedAt === 0) return null
-  return {
+  if (record.status === 'seen') return null
+  const at = Math.max(now, record.at + 1)
+  return joinChest(record, {
     ...record,
     status: 'seen',
-    seenAt: Math.max(now, record.openedAt + 1, record.seenAt),
+    at,
+    seenAt: at,
     openedAt: 0,
     drops: [],
-  }
+    dropsAt: 0,
+  })
 }
 
 /** How many records of a scene are opened. */
 export const openedCount = (records: readonly ChestRecord[]): number =>
-  records.reduce((n, r) => n + (r.openedAt > 0 ? 1 : 0), 0)
+  records.reduce((n, r) => n + (r.status === 'opened' ? 1 : 0), 0)
 
 // ------------------------------------------------------------------ answers
 
@@ -638,10 +819,4 @@ export interface MapChestsPatchResponse {
   count: number
   opened: number
   updatedAt: number
-}
-
-/** What an upload's answer says of the store after its merge (`ImportResponse.chests`). */
-export interface ImportChests {
-  seen: number
-  opened: number
 }

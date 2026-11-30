@@ -6,7 +6,7 @@
  * project has no DOM): components/map/use-map-marks.ts runs it.
  */
 
-import { MAP_MARK_LIMITS, decodeMarks, encodeMarks } from '@gdt/shared/map-marks'
+import { MAP_MARK_LIMITS, decodeMarks, encodeMarks, isMarkNumber } from '@gdt/shared/map-marks'
 import { fromBase64, toBase64 } from '@gdt/shared/base64'
 import { markerGroup, type MarkerGroup } from './map-markers'
 
@@ -39,6 +39,82 @@ export function writeLocalMarks(store: MarksStore, scene: number, marks: Iterabl
   store.write(localMarksKey(scene), list.length ? toBase64(encodeMarks(list)) : null)
 }
 
+/**
+ * Marks (`on`) or unmarks marker `n` over what the browser holds NOW (not
+ * what this tab read at its start, so another tab's marks are never lost)
+ * and keeps the result. Null, and nothing written, when the value there is
+ * of a format this build can't read.
+ */
+export function changeLocalMark(
+  store: MarksStore,
+  scene: number,
+  n: number,
+  on: boolean,
+): Set<number> | null {
+  const marks = readLocalMarks(store, scene)
+  if (marks === null) return null
+  if (on) marks.add(n)
+  else marks.delete(n)
+  writeLocalMarks(store, scene, marks)
+  return marks
+}
+
+/** The scene a `storage` event's key names (`gdt:map:marks:<scene>`), else null. */
+export function localMarksScene(storageKey: string | null): number | null {
+  const match = storageKey ? /^gdt:map:marks:(\d{1,5})$/.exec(storageKey) : null
+  return match ? Number(match[1]) : null
+}
+
+// ---- changes kept for later ---------------------------------------------------------------
+
+/**
+ * Where an account's changes wait when they could not be saved before the
+ * map left them (another account shown, the map closed): sessionStorage,
+ * `map:marks:pending:<account>`, as `{scene: {n: found}}`. They are sent
+ * when that account's marks are next read.
+ */
+export const pendingMarksKey = (accountId: number): string => `map:marks:pending:${accountId}`
+
+/** Keeps `changes` for `accountId`, on top of those kept already (the newer wins). */
+export function keepPendingMarks(store: MarksStore, accountId: number, changes: Changes): void {
+  const all = readPending(store, accountId)
+  for (const [scene, held] of changes) {
+    const into = all.get(scene) ?? new Map<number, boolean>()
+    for (const [n, found] of held) into.set(n, found)
+    all.set(scene, into)
+  }
+  const json: Record<string, Record<string, boolean>> = {}
+  for (const [scene, held] of all) json[scene] = Object.fromEntries(held)
+  store.write(pendingMarksKey(accountId), all.size ? JSON.stringify(json) : null)
+}
+
+/** The changes kept for `accountId`, taken out (empty when none, or unreadable). */
+export function takePendingMarks(store: MarksStore, accountId: number): Changes {
+  const all = readPending(store, accountId)
+  store.write(pendingMarksKey(accountId), null)
+  return all
+}
+
+function readPending(store: MarksStore, accountId: number): Changes {
+  const out: Changes = new Map()
+  const raw = store.read(pendingMarksKey(accountId))
+  if (raw === null) return out
+  try {
+    const json = JSON.parse(raw) as Record<string, Record<string, unknown>>
+    for (const [scene, held] of Object.entries(json)) {
+      const changes = new Map<number, boolean>()
+      for (const [n, found] of Object.entries(held)) {
+        if (isMarkNumber(Number(n)) && typeof found === 'boolean') changes.set(Number(n), found)
+      }
+      const id = Number(scene)
+      if (Number.isInteger(id) && id >= 0 && changes.size) out.set(id, changes)
+    }
+  } catch {
+    // Not ours to read: nothing kept.
+  }
+  return out
+}
+
 // ---- the account's queue ------------------------------------------------------------------
 
 /** Ordinary changes wait at most this long, so marking is about one request a minute. */
@@ -60,17 +136,37 @@ export const browserTimers: MarkTimers = {
   clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
-/** Sends one request: marker numbers added and removed on a scene (together within the request limit). */
-export type MarkSend = (scene: number, add: number[], remove: number[]) => Promise<unknown>
+/** A save made while the page is being left goes out as `keepalive` (it outlives the page). */
+export interface MarkSendOptions {
+  keepalive: boolean
+}
 
-type Changes = Map<number, Map<number, boolean>>
+/** Sends one request: marker numbers added and removed on a scene (together within the request limit). */
+export type MarkSend = (
+  scene: number,
+  add: number[],
+  remove: number[],
+  options: MarkSendOptions,
+) => Promise<unknown>
+
+/** Changes by scene, then marker number: found or not. */
+export type Changes = Map<number, Map<number, boolean>>
+
+/**
+ * Marker numbers in one `keepalive` request: browsers cap the bodies of
+ * such requests in flight at 64 KiB together, and a number with its comma
+ * takes at most 11 bytes of JSON, so a part stays under 12 KB.
+ */
+export const KEEPALIVE_PART = 1_000
 
 /**
  * The changes not yet saved, by scene and marker number (the last change of
  * a marker wins). They are sent together when the timer runs: a minute after
  * the first change, 2 s after a press of the card's button (`urgent`), at
- * once on `flush()` (the page hidden). One request runs at a time; a failed
- * one goes back under the newer changes and is tried again a minute later.
+ * once on `flush()` (the page hidden: `keepalive`). One request runs at a
+ * time (a `keepalive` flush sends its parts at once); a failed one goes back
+ * under the newer changes and is tried again a minute later. Once the queue
+ * is disposed, what it could not save goes to `keep`, never dropped.
  */
 export class MarkQueue {
   private queued: Changes = new Map()
@@ -79,12 +175,15 @@ export class MarkQueue {
   private timer: unknown = null
   private due = Infinity
   private failing = false
+  private closed = false
 
   constructor(
     private readonly send: MarkSend,
     private readonly timers: MarkTimers = browserTimers,
     /** Called once when saving starts failing (not again until a save works). */
     private readonly onError: (cause: unknown) => void = () => {},
+    /** Changes left unsaved once the queue is disposed (kept for later). */
+    private readonly keep: (changes: Changes) => void = () => {},
   ) {}
 
   /** Marks (`found`) or unmarks marker `n` of `scene`. */
@@ -121,18 +220,22 @@ export class MarkQueue {
     return [...new Set([...(this.sending?.keys() ?? []), ...this.queued.keys()])]
   }
 
-  /** Sends what waits now; resolves false when a request failed (the changes stay queued). */
-  flush(): Promise<boolean> {
+  /**
+   * Sends what waits now; resolves false when a request failed (the changes
+   * stay queued). `keepalive`: the page is being left (hidden, closed), so
+   * the requests are made to outlive it.
+   */
+  flush(options: { keepalive?: boolean } = {}): Promise<boolean> {
     this.cancel()
     if (this.running) {
       // Behind the request on its way: then what came meanwhile (after a failure, the retry's timer).
-      return this.running.then((ok) => (ok && this.queued.size ? this.flush() : ok))
+      return this.running.then((ok) => (ok && this.queued.size ? this.flush(options) : ok))
     }
     if (!this.queued.size) return Promise.resolve(true)
     const batch = this.queued
     this.queued = new Map()
     this.sending = batch
-    this.running = this.sendAll(batch).then(
+    this.running = this.sendAll(batch, options.keepalive === true).then(
       () => {
         this.sending = null
         this.running = null
@@ -150,30 +253,56 @@ export class MarkQueue {
         this.running = null
         if (!this.failing) this.onError(cause)
         this.failing = true
-        this.schedule(MARK_RETRY_MS)
+        if (this.closed) this.keepQueued()
+        else this.schedule(MARK_RETRY_MS)
         return false
       },
     )
     return this.running
   }
 
-  /** Stops the timer (what waits stays: call `flush()` first to keep it). */
-  dispose(): void {
-    this.cancel()
+  /**
+   * Saves what waits, then disposes: what could not be saved goes to `keep`.
+   * For the account the map leaves (another one shown, the map closed).
+   */
+  close(): Promise<void> {
+    return this.flush().then(() => this.dispose())
   }
 
-  private async sendAll(batch: Changes): Promise<void> {
+  /**
+   * Stops the queue: no timer, no retry. Anything not saved (waiting now, or
+   * a request on its way that fails) goes to `keep`, never dropped.
+   */
+  dispose(): void {
+    this.closed = true
+    this.cancel()
+    this.keepQueued()
+  }
+
+  private keepQueued(): void {
+    if (!this.queued.size) return
+    const left = this.queued
+    this.queued = new Map()
+    this.keep(left)
+  }
+
+  private async sendAll(batch: Changes, keepalive: boolean): Promise<void> {
+    const size = keepalive ? KEEPALIVE_PART : MAP_MARK_LIMITS.perRequest
+    const parts: [number, [number, boolean][]][] = []
     for (const [scene, changes] of batch) {
       const all = [...changes]
-      for (let at = 0; at < all.length; at += MAP_MARK_LIMITS.perRequest) {
-        const part = all.slice(at, at + MAP_MARK_LIMITS.perRequest)
-        await this.send(
-          scene,
-          part.filter(([, found]) => found).map(([n]) => n),
-          part.filter(([, found]) => !found).map(([n]) => n),
-        )
-      }
+      for (let at = 0; at < all.length; at += size) parts.push([scene, all.slice(at, at + size)])
     }
+    const one = ([scene, part]: [number, [number, boolean][]]) =>
+      this.send(
+        scene,
+        part.filter(([, found]) => found).map(([n]) => n),
+        part.filter(([, found]) => !found).map(([n]) => n),
+        { keepalive },
+      )
+    // Leaving the page: every part at once (a later one might never start).
+    if (keepalive) await Promise.all(parts.map(one))
+    else for (const part of parts) await one(part)
   }
 
   /** Runs `flush` within `ms`: an earlier time replaces a later one, never the other way. */

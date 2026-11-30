@@ -415,14 +415,16 @@ export const progress = new Hono<AppEnv>()
     const meter = new D1Meter()
     const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
-    const { answer, listeners } = await changeMapMarks(d1, id, body)
+    const { answer, listeners, changed } = await changeMapMarks(d1, id, body)
     meter.report(c)
-    notifyAccount(
-      c,
-      listeners,
-      { type: 'planner', accountId: id, ...senderTab(c) },
-      c.get('userId'),
-    )
+    if (changed) {
+      notifyAccount(
+        c,
+        listeners,
+        { type: 'planner', accountId: id, ...senderTab(c) },
+        c.get('userId'),
+      )
+    }
     return c.json<MapMarksPatchResponse>(answer)
   })
 

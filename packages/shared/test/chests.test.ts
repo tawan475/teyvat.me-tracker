@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   CHEST_LIMITS,
   CHEST_STORE_FORMAT,
+  chestScenes,
   chestsFingerprint,
   decodeChestStore,
   encodeChestStore,
+  fitChestScene,
   handChest,
   joinChest,
+  keepChestScenes,
   mergeChests,
   normalizeChests,
   normalizeGood,
@@ -17,6 +20,7 @@ import {
   type ChestStore,
   type NormalizedChests,
 } from '../src'
+import { deflate, inflateLimited } from '../src/codec/deflate'
 import fixture from './fixtures/gi-chests-fixture.json'
 
 // gi_chests, contract v1 + addition 1 (E:/gdt-playground/refs/map-p2/contract):
@@ -263,11 +267,13 @@ describe('the store blob', () => {
     y: -250.5,
     z: 0,
     status: 'seen',
-    state: 101,
+    at: T,
     seenAt: T,
+    state: 101,
     openedAt: 0,
     gadget: 70210011,
     drops: [],
+    dropsAt: 0,
     ...over,
   })
 
@@ -277,11 +283,13 @@ describe('the store blob', () => {
         group: 9,
         config: 2,
         status: 'opened',
-        openedAt: T + 1,
+        at: T + 5,
+        openedAt: T - 40,
         drops: [201, 2, 104002, 3],
+        dropsAt: T + 5,
       }),
       record(),
-      record({ group: 9, config: 1, x: -99_999.99, y: 0.01, z: 1e6, seenAt: 0, gadget: 0 }),
+      record({ group: 9, config: 1, x: -99_999.99, y: 0.01, z: 1e6, gadget: 0 }),
     ]
     const bytes = encodeChestStore(records)
     expect(bytes[0]).toBe(CHEST_STORE_FORMAT)
@@ -295,37 +303,56 @@ describe('the store blob', () => {
     expect(decodeChestStore(encodeChestStore([]))).toEqual([])
   })
 
-  it('reads another format byte, or damaged bytes, as null', () => {
+  it('reads another format byte, damaged bytes or a record that breaks the rules as null', () => {
     const bytes = encodeChestStore([record()])
     expect(decodeChestStore(Uint8Array.of(2, ...bytes.subarray(1)))).toBeNull()
     expect(decodeChestStore(new Uint8Array())).toBeNull()
     expect(decodeChestStore(bytes.subarray(0, bytes.length - 2))).toBeNull()
     expect(decodeChestStore(Uint8Array.of(1, 0xff, 0xff))).toBeNull()
+    // Seen with drops, opened without a time, drops without their T.
+    for (const bad of [
+      record({ drops: [1, 1], dropsAt: T }),
+      record({ status: 'opened' }),
+      record({ status: 'opened', openedAt: T, drops: [1, 1] }),
+      record({ at: T + 1 }),
+    ]) {
+      expect(decodeChestStore(encodeChestStore([bad])), JSON.stringify(bad)).toBeNull()
+    }
   })
 
-  it('skips fields a later writer appends to a record', async () => {
-    const { deflate } = await import('../src/codec/deflate')
+  it('skips fields a later writer appends to a record', () => {
     // One record (group 5, config 6, seen at 100) whose rest has two more
-    // bytes than format 1 writes: flags, tier, x, y, z, state, seenAt,
-    // openedAt, gadget, pairs, then 7 and 9.
-    const rest = [0, 1, 0, 0, 0, 0, 100, 0, 0, 0, 7, 9]
+    // bytes than format 1 writes: flags, tier, x, y, z, state, at, seenAt,
+    // openedAt, dropsAt, gadget, pairs, then 7 and 9.
+    const rest = [0, 1, 0, 0, 0, 0, 100, 100, 0, 0, 0, 0, 7, 9]
     const body = Uint8Array.from([1, 5, 6, rest.length, ...rest])
     expect(decodeChestStore(Uint8Array.of(1, ...deflate(body)))).toEqual([
-      {
+      record({
         group: 5,
         config: 6,
         tier: 1,
         x: 0,
         y: 0,
         z: 0,
-        status: 'seen',
-        state: 0,
+        at: 100,
         seenAt: 100,
-        openedAt: 0,
+        state: 0,
         gadget: 0,
-        drops: [],
-      },
+      }),
     ])
+  })
+
+  it('never inflates a body past 8 MB (a small blob of zeros reads as null, quickly)', () => {
+    const packed = deflate(new Uint8Array(50_000_000))
+    expect(packed.length).toBeLessThan(100_000)
+    const started = performance.now()
+    expect(decodeChestStore(Uint8Array.of(1, ...packed))).toBeNull()
+    expect(performance.now() - started).toBeLessThan(5_000)
+    // The limited inflate gives the same bytes as the whole one below the limit.
+    const body = Uint8Array.from({ length: 300_000 }, (_, i) => (i * 7919) % 251)
+    expect(inflateLimited(deflate(body), CHEST_LIMITS.inflated)).toEqual(body)
+    expect(inflateLimited(deflate(body), 299_999)).toBeNull()
+    expect(() => inflateLimited(Uint8Array.of(0xff, 0xff, 0xff), 10)).toThrow()
   })
 })
 
@@ -336,11 +363,11 @@ describe('merging uploads into the store', () => {
   it('records seen and opened chests and is idempotent', () => {
     const first = upload({ seen: [seen(1, 1)], opened: [opened(1, 2, T - 10, [70, [201, 5]])] })
     const store = mergeChests(new Map(), first, T)
-    expect(scene3(store).map((r) => [r.config, r.status, r.seenAt, r.openedAt])).toEqual([
-      [1, 'seen', T, 0],
-      [2, 'opened', 0, T - 10],
+    expect(scene3(store).map((r) => [r.config, r.status, r.at, r.seenAt, r.openedAt])).toEqual([
+      [1, 'seen', T, T, 0],
+      [2, 'opened', T, 0, T - 10],
     ])
-    expect(scene3(store)[1]!.drops).toEqual([201, 5])
+    expect(scene3(store)[1]).toMatchObject({ drops: [201, 5], dropsAt: T })
     const again = mergeChests(store, first, T)
     expect(encodeChestStore(scene3(again))).toEqual(encodeChestStore(scene3(store)))
   })
@@ -348,31 +375,91 @@ describe('merging uploads into the store', () => {
   it('does not un-open a chest for an older upload arriving late', () => {
     let store = mergeChests(new Map(), upload({ opened: [opened(1, 1, T)] }), T + 60)
     store = mergeChests(store, upload({ seen: [seen(1, 1)] }), T - 3600)
-    expect(scene3(store)[0]).toMatchObject({ status: 'opened', openedAt: T, seenAt: T - 3600 })
+    expect(scene3(store)[0]).toMatchObject({
+      status: 'opened',
+      at: T + 60,
+      openedAt: T,
+      seenAt: T - 3600,
+    })
   })
 
-  it('takes a respawn: seen closed after the opening', () => {
+  it('orders by the uploads’ capture times only: a PC clock 30 s fast loses no opening', () => {
+    // The login snapshot, taken on a PC clock 30 s ahead of the server's.
+    const login = T + 30
+    let store = mergeChests(new Map(), upload({ seen: [seen(1, 1)] }), login)
+    // Opened 20 s after the login by the server's clock (before `login` as a
+    // number), carried by the logout snapshot an hour later.
+    store = mergeChests(store, upload({ opened: [opened(1, 1, T + 20)] }), login + 3600)
+    expect(scene3(store)[0]).toMatchObject({
+      status: 'opened',
+      at: login + 3600,
+      seenAt: login,
+      openedAt: T + 20,
+    })
+    // And the other way: a clock far behind does not re-open anything either.
+    store = mergeChests(store, upload({ seen: [seen(1, 1)] }), login + 7200)
+    store = mergeChests(store, upload({ opened: [opened(1, 1, login + 99_999)] }), login + 5000)
+    expect(scene3(store)[0]).toMatchObject({ status: 'seen', at: login + 7200, openedAt: 0 })
+  })
+
+  it('takes a respawn: seen closed by a later upload, its drops gone', () => {
     let store = mergeChests(new Map(), upload({ opened: [opened(1, 1, T, [0, [201, 1]])] }), T)
     store = mergeChests(store, upload({ seen: [seen(1, 1)] }), T + 86_400)
     expect(scene3(store)[0]).toMatchObject({
       status: 'seen',
+      at: T + 86_400,
       openedAt: 0,
       seenAt: T + 86_400,
       drops: [],
+      dropsAt: 0,
     })
-    // An opening older than that sighting is forgotten.
-    store = mergeChests(store, upload({ opened: [opened(1, 1, T + 10)] }), T + 20)
+    // An upload captured before that sighting is older, whatever its opening's own time.
+    store = mergeChests(store, upload({ opened: [opened(1, 1, T + 90_000)] }), T + 20)
     expect(scene3(store)[0]).toMatchObject({ status: 'seen', openedAt: 0 })
+    // At an equal capture time the opening wins.
+    store = mergeChests(store, upload({ opened: [opened(1, 1, T + 5)] }), T + 86_400)
+    expect(scene3(store)[0]).toMatchObject({ status: 'opened', openedAt: T + 5 })
   })
 
-  it('keeps known drops through a re-upload without them, and the gadget once known', () => {
+  it('keeps known drops through a later opening without them, and the gadget once known', () => {
     let store = mergeChests(
       new Map(),
       upload({ opened: [opened(1, 1, T, [70210011, [201, 2, 202, 9]])] }),
       T,
     )
     store = mergeChests(store, upload({ opened: [opened(1, 1, T)] }), T + 5)
-    expect(scene3(store)[0]).toMatchObject({ drops: [201, 2, 202, 9], gadget: 70210011 })
+    expect(scene3(store)[0]).toMatchObject({
+      drops: [201, 2, 202, 9],
+      dropsAt: T,
+      at: T + 5,
+      gadget: 70210011,
+    })
+    // A newer opening with pairs of its own replaces them.
+    store = mergeChests(store, upload({ opened: [opened(1, 1, T, [0, [104002, 1]])] }), T + 9)
+    expect(scene3(store)[0]).toMatchObject({ drops: [104002, 1], dropsAt: T + 9 })
+  })
+
+  it('keeps the drops of a Capture opening that lands behind a hand opening', () => {
+    let store = mergeChests(new Map(), upload({ seen: [seen(1, 1)] }), 1000)
+    const hand = handChest(scene3(store)[0]!, true, 2000)!
+    store = new Map([[3, [hand]]])
+    // Captured at 1500 (before the hand opening), uploaded after it.
+    store = mergeChests(
+      store,
+      upload({ opened: [opened(1, 1, 1490, [70210011, [202, 500, 104002, 2]])] }),
+      1500,
+    )
+    expect(scene3(store)[0]).toMatchObject({
+      status: 'opened',
+      at: 2000,
+      openedAt: 2000,
+      drops: [202, 500, 104002, 2],
+      dropsAt: 1500,
+    })
+    // A hand opening never clears them; seen closed again does.
+    expect(handChest(scene3(store)[0]!, true, 3000)).toBeNull()
+    const closed = handChest(scene3(store)[0]!, false, 3000)!
+    expect(closed).toMatchObject({ status: 'seen', drops: [], dropsAt: 0 })
   })
 
   it('moves a scene-0 chest to its scene once a later upload names the group', () => {
@@ -388,16 +475,26 @@ describe('merging uploads into the store', () => {
     expect(encodeChestStore(other.get(11)!)).toEqual(encodeChestStore(store.get(11)!))
   })
 
-  it('gives the same store for any order of uploads (property)', () => {
+  it('leaves a scene the upload does not touch as the very same array', () => {
+    const store: ChestStore = new Map([
+      [5, mergeChests(new Map(), upload({ seen: [[5, 1, 1, 1, 0, 0, 0, 0]] }), T).get(5)!],
+    ])
+    const after = mergeChests(store, upload({ seen: [seen(2, 2)] }), T + 1)
+    expect(after.get(5)).toBe(store.get(5))
+    expect(after.get(3)).toHaveLength(1)
+  })
+
+  it('gives the same store for any order of uploads, clocks skewed (property)', () => {
     let seed = 12345
     const rand = (n: number) => {
       seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31
       return seed % n
     }
-    for (let run = 0; run < 40; run++) {
+    for (let run = 0; run < 60; run++) {
       const uploads: [NormalizedChests, number][] = []
       for (let u = 0; u < 6; u++) {
-        const at = T + rand(50) * 60
+        // Few distinct capture times, so ties happen.
+        const at = T + rand(6) * 60
         const tuples: { seen: unknown[][]; opened: unknown[][] } = { seen: [], opened: [] }
         for (let c = 1; c <= 8; c++) {
           const pick = rand(4)
@@ -406,7 +503,9 @@ describe('merging uploads into the store', () => {
           if (pick === 1) tuples.seen.push([...place, rand(3) === 0 ? 101 : 0, rand(3)])
           if (pick === 2) {
             const drops = rand(2) === 0 ? [[200 + rand(3), 1 + rand(3)]] : []
-            tuples.opened.push([...place, at - rand(120), rand(3), ...drops])
+            // The opening's own time on another clock: far before or after `at`.
+            const skew = (rand(2) === 0 ? -1 : 1) * rand(7200)
+            tuples.opened.push([...place, at + skew, rand(3), ...drops])
           }
         }
         const read = normalizeChests(tuples)
@@ -429,63 +528,169 @@ describe('merging uploads into the store', () => {
     }
   })
 
-  it('joins records commutatively', () => {
-    const a = openedRecord({
-      scene: 3,
-      group: 1,
-      config: 1,
-      tier: 2,
-      x: 1,
-      y: 2,
-      z: 3,
-      time: T,
-      gadget: 5,
-      drops: [1, 1],
-    })
-    const b: ChestRecord = {
-      ...a,
+  it('joins records commutatively, associatively and idempotently', () => {
+    const at = (r: ChestRecord, over: Partial<ChestRecord>): ChestRecord => ({ ...r, ...over })
+    const base = openedRecord(
+      {
+        scene: 3,
+        group: 1,
+        config: 1,
+        tier: 2,
+        x: 1,
+        y: 2,
+        z: 3,
+        time: T - 999,
+        gadget: 5,
+        drops: [1, 1],
+      },
+      T,
+    )
+    const seenOne: ChestRecord = at(base, {
       status: 'seen',
-      state: 101,
+      at: T,
       seenAt: T,
+      state: 101,
       openedAt: 0,
       drops: [],
+      dropsAt: 0,
       x: 9,
-    }
-    expect(joinChest(a, b)).toEqual(joinChest(b, a))
-    expect(joinChest(a, b)).toMatchObject({
-      status: 'opened',
-      openedAt: T,
-      seenAt: T,
-      drops: [1, 1],
     })
-    expect(joinChest(a, a)).toEqual(a)
+    const later = at(base, { at: T + 9, openedAt: T + 3, drops: [], dropsAt: 0, x: 4 })
+    const records = [base, seenOne, later]
+    for (const a of records) {
+      expect(joinChest(a, a)).toEqual(a)
+      for (const b of records) {
+        expect(joinChest(a, b)).toEqual(joinChest(b, a))
+        for (const c of records) {
+          expect(joinChest(joinChest(a, b), c)).toEqual(joinChest(a, joinChest(b, c)))
+        }
+      }
+    }
+    expect(joinChest(base, seenOne)).toMatchObject({
+      status: 'opened',
+      openedAt: T - 999,
+      seenAt: T,
+      state: 101,
+      drops: [1, 1],
+      x: 1,
+    })
+    expect(joinChest(joinChest(base, seenOne), later)).toMatchObject({
+      status: 'opened',
+      at: T + 9,
+      openedAt: T + 3,
+      drops: [1, 1],
+      dropsAt: T,
+      x: 4,
+    })
+  })
+})
+
+describe('the limits of a store', () => {
+  const records = (n: number, over: (i: number) => Partial<ChestRecord> = () => ({})) =>
+    Array.from(
+      { length: n },
+      (_, i): ChestRecord => ({
+        group: 1 + Math.floor(i / 16),
+        config: 1 + (i % 16),
+        tier: 1,
+        x: 0,
+        y: 0,
+        z: 0,
+        status: 'seen',
+        at: T + i,
+        seenAt: T + i,
+        state: 0,
+        openedAt: 0,
+        gadget: 0,
+        drops: [],
+        dropsAt: 0,
+        ...over(i),
+      }),
+    )
+
+  it('keeps at most 12,000 records a scene, the oldest seen-only ones going first', () => {
+    const all = [
+      ...records(CHEST_LIMITS.perScene),
+      ...records(2, (i) => ({
+        group: 99_999,
+        status: 'opened',
+        at: T - 50 + i,
+        seenAt: 0,
+        openedAt: T,
+      })),
+    ]
+    const fitted = fitChestScene(all)!
+    expect(fitted.records).toHaveLength(12_000)
+    expect(fitted.trimmed).toBe(2)
+    // The two oldest seen-only went; the older openings stayed.
+    expect(fitted.records.some((r) => r.group === 1 && r.config <= 2)).toBe(false)
+    expect(fitted.records.filter((r) => r.group === 99_999)).toHaveLength(2)
+    expect(decodeChestStore(fitted.bytes)).toEqual(fitted.records)
   })
 
-  it('caps a scene at 20,000, the oldest seen-only chests going first', () => {
-    const big: ChestStore = new Map([
-      [
-        3,
-        Array.from({ length: CHEST_LIMITS.perScene }, (_, i) => ({
-          group: 1,
-          config: i + 1,
-          tier: 1,
-          x: 0,
-          y: 0,
-          z: 0,
-          status: 'seen' as const,
-          state: 0,
-          seenAt: T + i,
-          openedAt: 0,
-          gadget: 0,
-          drops: [],
-        })),
-      ],
-    ])
-    const after = mergeChests(big, upload({ seen: [seen(2, 1)] }), T + 99_999)
-    const records = after.get(3)!
-    expect(records).toHaveLength(CHEST_LIMITS.perScene)
-    expect(records.some((r) => r.group === 1 && r.config === 1)).toBe(false)
-    expect(records.some((r) => r.group === 2)).toBe(true)
+  it('trims a scene past 1,000,000 bytes: seen-only, then drops of the oldest openings', () => {
+    let seed = 7
+    const rand = () => (seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31)
+    // 20,000 openings with 32 random pairs each (the review's store): about 5 MB as one blob.
+    const heavy = records(20_000, (i) => ({
+      status: 'opened',
+      at: T + i,
+      seenAt: 0,
+      openedAt: T + i,
+      drops: Array.from({ length: 64 }, (_, k) => (k % 2 === 0 ? 1 + rand() : 1 + (rand() % 1e9))),
+      dropsAt: T + i,
+    }))
+    const withSeen = [...heavy, ...records(10, (i) => ({ group: 50_000 + i }))]
+    expect(encodeChestStore(withSeen).length).toBeGreaterThan(4_500_000)
+    const fitted = fitChestScene(withSeen)!
+    expect(fitted.bytes.length).toBeLessThanOrEqual(CHEST_LIMITS.sceneBytes)
+    // 12,000 records at most (the seen-only went first, then the oldest
+    // openings), then openings lost their drops, oldest first.
+    expect(fitted.records.filter((r) => r.status === 'seen')).toHaveLength(0)
+    expect(fitted.records.filter((r) => r.status === 'opened')).toHaveLength(12_000)
+    const kept = fitted.records.filter((r) => r.drops.length > 0)
+    expect(kept.length).toBeGreaterThan(0)
+    expect(kept.length).toBeLessThan(12_000)
+    const oldestKept = Math.min(...kept.map((r) => r.at))
+    expect(fitted.records.every((r) => r.drops.length > 0 || r.at < oldestKept)).toBe(true)
+    expect(decodeChestStore(fitted.bytes)).toEqual(fitted.records)
+  })
+
+  it('keeps a realistic scene whole and quickly', () => {
+    const real = records(12_000, (i) => ({
+      group: 133_000_000 + Math.floor(i / 8) * 7,
+      config: 1 + (i % 8) * 3,
+      x: Math.round((-4000 + (i % 997) * 7.31) * 100) / 100,
+      ...(i % 2
+        ? {
+            status: 'opened' as const,
+            seenAt: 0,
+            openedAt: T + i * 17,
+            drops: [202, 300 + (i % 700), 104002, 1 + (i % 3)],
+            dropsAt: T + i,
+          }
+        : {}),
+    }))
+    const fitted = fitChestScene(real)!
+    expect(fitted.trimmed).toBe(0)
+    expect(fitted.records).toHaveLength(12_000)
+    expect(fitted.bytes.length).toBeLessThan(400_000)
+  })
+
+  it('keeps scenes 0..99,999 and at most 64 rows an account', () => {
+    const tuple = (scene: number, group: number) => [scene, group, 1, 1, 0, 0, 0, 0]
+    const lists = normalizeChests({
+      seen: [tuple(100_000, 1), tuple(3, 2), ...Array.from({ length: 70 }, (_, i) => tuple(200 + i, 10 + i))],
+    })!
+    const { kept, dropped } = keepChestScenes(lists, new Set([3, 5000]))
+    // 62 new scenes beside the 2 rows held: 200..261; 100,000 and 262..269 dropped.
+    expect(dropped).toBe(9)
+    expect(chestScenes(kept)).toEqual(new Set([3, ...Array.from({ length: 62 }, (_, i) => 200 + i)]))
+    // 5,000 scenes at once (the review's probe): 64 kept.
+    const many = normalizeChests({
+      seen: Array.from({ length: 5000 }, (_, i) => tuple(100 + i, 10 + i)),
+    })!
+    expect(chestScenes(keepChestScenes(many, new Set()).kept).size).toBe(64)
   })
 })
 
@@ -494,15 +699,22 @@ describe('a hand change', () => {
 
   it('opens a seen chest now, and brings it back to seen after', () => {
     const open = handChest(base, true, T + 100)!
-    expect(open).toMatchObject({ status: 'opened', openedAt: T + 100, seenAt: T })
+    expect(open).toMatchObject({ status: 'opened', at: T + 100, openedAt: T + 100, seenAt: T })
     expect(handChest(open, true, T + 200)).toBeNull()
     const closed = handChest(open, false, T + 300)!
-    expect(closed).toMatchObject({ status: 'seen', openedAt: 0, seenAt: T + 300 })
+    expect(closed).toMatchObject({ status: 'seen', at: T + 300, openedAt: 0, seenAt: T + 300 })
     expect(handChest(closed, false, T + 400)).toBeNull()
-    // A late file with the older opening does not re-open it.
-    expect(joinChest(closed, { ...open, openedAt: T + 100, seenAt: 0 })).toMatchObject({
-      status: 'seen',
-    })
+    // A late file with an older opening does not re-open it.
+    expect(joinChest(closed, open)).toMatchObject({ status: 'seen' })
+  })
+
+  it('takes even when an upload from a clock ahead is newer than now', () => {
+    const ahead = mergeChests(new Map(), normalizeChests({ seen: [seen(1, 1)] })!, T + 500).get(
+      3,
+    )![0]!
+    const open = handChest(ahead, true, T)!
+    expect(open).toMatchObject({ status: 'opened', at: T + 500 })
+    expect(handChest(open, false, T)).toMatchObject({ status: 'seen', at: T + 501 })
   })
 })
 

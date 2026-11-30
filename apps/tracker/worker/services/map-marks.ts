@@ -60,18 +60,26 @@ const TRIES = 3
  * Applies `add` then `remove` to the account's marks on `scene`: one read,
  * then one batch with the write and the listener read. 409 `marks_format`
  * when the stored blob is of a format this Worker can't read (it is never
- * overwritten), 422 `too_many_marks` past the per-scene limit.
+ * overwritten), 422 `too_many_marks` past the per-scene limit. A change
+ * that leaves the bytes as they are writes nothing (`changed` false: no
+ * live event either).
  */
 export async function changeMapMarks(
   d1: D1Database,
   accountId: number,
   body: { scene: number; add: readonly number[]; remove: readonly number[] },
-): Promise<{ answer: MapMarksPatchResponse; listeners: Listener[] | undefined }> {
+): Promise<{
+  answer: MapMarksPatchResponse
+  listeners: Listener[] | undefined
+  changed: boolean
+}> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const row = await d1
-      .prepare('SELECT data FROM map_marks WHERE account_id = ?1 AND scene = ?2')
+      .prepare(
+        'SELECT data, count, updated_at FROM map_marks WHERE account_id = ?1 AND scene = ?2',
+      )
       .bind(accountId, body.scene)
-      .first<{ data: unknown }>()
+      .first<{ data: unknown; count: number; updated_at: number }>()
     const before = row ? blobBytes(row.data) : null
     const existing = before ? decodeMarks(before) : []
     if (existing === null) {
@@ -86,6 +94,14 @@ export async function changeMapMarks(
       )
     }
     const data = encodeMarks(next)
+    // Nothing to change (marks already there, or not there to remove).
+    if (before ? sameBytes(before, data) : next.length === 0) {
+      return {
+        answer: { count: row?.count ?? 0, updatedAt: row?.updated_at ?? 0 },
+        listeners: undefined,
+        changed: false,
+      }
+    }
     const now = Date.now()
     // Written only over the row read (or where there was none): else read again.
     const write = before
@@ -106,8 +122,15 @@ export async function changeMapMarks(
       return {
         answer: { count: next.length, updatedAt: now },
         listeners: listenerOf(listeners),
+        changed: true,
       }
     }
   }
   throw new ApiError(409, 'marks_busy', 'The marks changed meanwhile. Try again')
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
 }

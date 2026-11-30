@@ -186,6 +186,34 @@ describe('map marks', () => {
     expect(cost(read)['round-trips']).toBe(1)
   })
 
+  it('writes nothing, and tells nobody, for a change that changes nothing', async () => {
+    const { client } = await signUp()
+    const account = await createAccount(client)
+    await patch(client, account.id, { scene: 3, add: [1, 2] })
+    const row = () =>
+      env.DB.prepare('SELECT hex(data) AS data, count, updated_at FROM map_marks WHERE account_id = ?1')
+        .bind(account.id)
+        .all()
+    const before = (await row()).results
+    for (const body of [
+      { scene: 3, add: [2, 1] },
+      { scene: 3, remove: [9] },
+      { scene: 5, remove: [1] },
+    ]) {
+      const same = await patch(client, account.id, body, { 'x-diag-key': DIAG })
+      expect(same.status).toBe(200)
+      // Only the row's read: no write, so no listener read and no event.
+      expect(same.headers.get('x-gdt-d1')).toMatch(/round-trips=1;/)
+      expect(same.headers.get('x-gdt-d1')).toMatch(/rows-written=0;/)
+      expect(await same.json()).toEqual(
+        body.scene === 3
+          ? { count: 2, updatedAt: (before[0] as { updated_at: number }).updated_at }
+          : { count: 0, updatedAt: 0 },
+      )
+    }
+    expect((await row()).results).toEqual(before)
+  })
+
   it('goes with the account when it is deleted', async () => {
     const { client } = await signUp()
     const account = await createAccount(client)

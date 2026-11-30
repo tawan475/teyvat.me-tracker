@@ -96,4 +96,29 @@ describe('the privacy page says what the code does', () => {
     expect(text(`${P}.notes.revoked.label`)).toContain(days(kept))
     expect(text(`${P}.notes.revoked.body`)).toContain(days(kept))
   })
+
+  it('this browser: names the map marks made while signed out (localStorage map:marks:<scene>)', () => {
+    expect(PRIVACY_ROWS.find((row) => row.key === 'local')?.what).toBe(`${P}.what.local`)
+    expect(text(`${P}.what.local`)).toContain('map points you mark found while signed out')
+    // Every language says it too: none still has the old text.
+    for (const [path, module] of Object.entries(locales)) {
+      const what = (module.default as { landing: { privacyPage: { what: { local: string } } } })
+        .landing.privacyPage.what.local
+      const lang = path.split('/')[4]!
+      expect(lang in OLD_LOCAL || /^[a-z]{2}(-[A-Z]{2})?$/.test(lang), path).toBe(true)
+      expect(what, path).not.toBe(OLD_LOCAL[lang])
+    }
+    expect(Object.keys(locales)).toHaveLength(15)
+  })
+})
+
+/** The row's text before map marks existed, per language. */
+const OLD_LOCAL: Record<string, string> = {
+  en: 'Guest mode, card art you add, cached pages, preferences',
+  de: 'Gastmodus, eigene Kartenbilder, zwischengespeicherte Seiten, Einstellungen',
+  ja: 'ゲストモード、追加したカードの画像、キャッシュしたページ、各種設定',
+  'zh-CN': '访客模式、你添加的卡片图片、缓存的页面、偏好设置',
+}
+const locales = import.meta.glob<{ default: unknown }>('../../i18n/locales/*/index.ts', {
+  eager: true,
 })

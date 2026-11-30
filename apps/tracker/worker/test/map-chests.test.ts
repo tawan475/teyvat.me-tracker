@@ -6,17 +6,19 @@ import {
   type Good,
   type GoodDelta,
   type ImportResponse,
+  type LiveJournalResponse,
   type MapChestsPatchResponse,
   type MapChestsResponse,
   type PartsResponse,
   type RemovePartResponse,
 } from '@gdt/shared'
 import { env, SELF } from 'cloudflare:test'
-import { describe, expect, it } from 'vitest'
-import { Client, ORIGIN, irminsulForm, sampleGood, signUp } from './client'
+import { describe, expect, it, vi } from 'vitest'
+import { Client, ORIGIN, irminsulForm, sampleGood, signUp, withEnv } from './client'
 
 // Capture's gi_chests (contract v1 + addition 1): every upload that carries
-// it is merged into the account's chest store (map_chests), never a snapshot.
+// it is merged into the account's chest store (map_chests), never a snapshot,
+// after the upload is answered (waitUntil: `send` waits for that work).
 // Made-up chests and the placeholder UID only.
 
 const DIAG = 'test-diag-key-test-diag-key-test-diag-key'
@@ -35,9 +37,12 @@ async function setup() {
   return { client, me, account, importKey }
 }
 
-/** An upload by import key, with the D1 meter's figures. */
+/** The Worker called directly, waiting for the work it does after answering (the merge). */
+const direct = withEnv({})
+
+/** An upload by import key, with the D1 meter's figures, once its chests are merged. */
 async function send(key: string, good: unknown, at: number) {
-  const response = await SELF.fetch(`${ORIGIN}/api/genshin-accounts-public/import-by-key`, {
+  const response = await direct(`${ORIGIN}/api/genshin-accounts-public/import-by-key`, {
     method: 'POST',
     headers: { 'x-import-key': key, 'x-diag-key': DIAG },
     body: irminsulForm(good, at),
@@ -125,12 +130,11 @@ describe('chests merged from uploads', () => {
       T,
     )
     expect(first.body.status).toBe('created')
-    expect(first.body.chests).toEqual({ seen: 2, opened: 1 })
     let store = await storeOf(client, account.id)
-    expect(store.get(3)!.map((r) => [r.config, r.status, r.seenAt])).toEqual([
-      [1, 'seen', s(T)],
-      [2, 'seen', s(T)],
-      [3, 'opened', 0],
+    expect(store.get(3)!.map((r) => [r.config, r.status, r.at, r.openedAt])).toEqual([
+      [1, 'seen', s(T), 0],
+      [2, 'seen', s(T), 0],
+      [3, 'opened', s(T), s(T) - 5],
     ])
     expect(store.get(3)![2]!.drops).toEqual([201, 2])
 
@@ -142,7 +146,6 @@ describe('chests merged from uploads', () => {
       T + 60 * MIN,
     )
     expect(later.body.status).toBe('unchanged')
-    expect(later.body.chests).toEqual({ seen: 1, opened: 2 })
     expect(await dataVersion(account.id)).toBeGreaterThan(version)
     store = await storeOf(client, account.id)
     expect(store.get(3)!.map((r) => [r.config, r.status])).toEqual([
@@ -153,7 +156,7 @@ describe('chests merged from uploads', () => {
     expect(store.get(3)![1]!.seenAt).toBe(s(T + 60 * MIN))
   })
 
-  it('writes nothing for a re-upload of the same file, and still answers the counts', async () => {
+  it('writes nothing for a re-upload of the same file', async () => {
     const { account, importKey } = await setup()
     const file = withChests({ seen: [seen(10, 1)], opened: [opened(10, 2, s(T))] })
     await send(importKey, file, T)
@@ -162,7 +165,6 @@ describe('chests merged from uploads', () => {
     const version = await dataVersion(account.id)
     const again = await send(importKey, file, T)
     expect(again.body.status).toBe('unchanged')
-    expect(again.body.chests).toEqual({ seen: 1, opened: 1 })
     expect(await rows(account.id)).toEqual(before)
     expect(await dataVersion(account.id)).toBe(version)
     // The row names the upload it merged last.
@@ -175,7 +177,6 @@ describe('chests merged from uploads', () => {
     const version = await dataVersion(account.id)
     const again = await send(importKey, withChests({ seen: [seen(10, 1), seen(10, 9)] }), T)
     expect(again.body.status).toBe('unchanged')
-    expect(again.body.chests).toEqual({ seen: 2, opened: 0 })
     expect(await dataVersion(account.id)).toBe(version + 1)
     expect((await storeOf(client, account.id)).get(3)).toHaveLength(2)
   })
@@ -190,7 +191,12 @@ describe('chests merged from uploads', () => {
       T - 60 * MIN,
     )
     let chest = (await storeOf(client, account.id)).get(3)![0]!
-    expect(chest).toMatchObject({ status: 'opened', openedAt: s(T), seenAt: s(T - 60 * MIN) })
+    expect(chest).toMatchObject({
+      status: 'opened',
+      at: s(T + MIN),
+      openedAt: s(T),
+      seenAt: s(T - 60 * MIN),
+    })
     // A capture a day later sees it closed again.
     await send(importKey, withChests({ seen: [seen(10, 1)] }), T + 24 * 60 * MIN)
     chest = (await storeOf(client, account.id)).get(3)![0]!
@@ -220,7 +226,6 @@ describe('chests merged from uploads', () => {
     const off = { ...sampleGood({ materials: { Mora: 2 } }), gi_off: ['gi_chests'] }
     const answer = await send(importKey, off, T + MIN)
     expect(answer.body.status).toBe('created')
-    expect(answer.body.chests).toBeUndefined()
     // Malformed: one bad entry drops the list; nothing valid left.
     for (const [i, bad] of [
       { seen: [[3, 10, 1, 9, 0, 0, 0, 0]] },
@@ -234,7 +239,6 @@ describe('chests merged from uploads', () => {
         T + (2 + i) * MIN,
       )
       expect(upload.body.status).toBe('created')
-      expect(upload.body.chests).toBeUndefined()
     }
     expect(await rows(account.id)).toEqual(before)
     expect((await storeOf(client, account.id)).get(3)).toHaveLength(1)
@@ -250,7 +254,6 @@ describe('chests merged from uploads', () => {
       .run()
     const upload = await send(importKey, withChests({ seen: [seen(10, 1)] }), T)
     expect(upload.body.status).toBe('created')
-    expect(upload.body.chests).toBeUndefined()
     expect((await rows(account.id))[0]).toMatchObject({ count: 5, data: '09010203' })
     const refused = await client.fetch(path(account.id), {
       method: 'PATCH',
@@ -280,7 +283,11 @@ describe('chests merged from uploads', () => {
       body: irminsulForm(withChests({ seen: [seen(10, 1)] }), T),
     })
     expect(imported.status).toBe(201)
-    expect(((await imported.json()) as ImportResponse).chests).toEqual({ seen: 1, opened: 0 })
+    expect(((await imported.json()) as Record<string, unknown>).chests).toBeUndefined()
+    // Merged after the answer (SELF does not wait for it).
+    await vi.waitFor(async () =>
+      expect((await storeOf(owner.client, owner.account.id)).get(3)).toHaveLength(1),
+    )
     // Everyone who can view reads it; the editor may open it by hand, a viewer not.
     for (const who of [owner, editor, viewer]) {
       expect((await storeOf(who.client, owner.account.id)).get(3)).toHaveLength(1)
@@ -390,7 +397,7 @@ describe('removing the chests', () => {
 })
 
 describe('live batches', () => {
-  it('never merge chests: they ride on snapshots only', async () => {
+  it('never merge chests nor hold them: they ride on snapshots only', async () => {
     const { client, account, importKey } = await setup()
     const session = '01J9ZK5Q8W3E7R2T'
     const answer = await send(
@@ -425,28 +432,43 @@ describe('live batches', () => {
     expect(response.status, await response.clone().text()).toBe(200)
     expect(await rows(account.id)).toEqual(before)
     expect((await storeOf(client, account.id)).get(3)![0]!.status).toBe('seen')
+    // Dropped like gi_events: the journal holds the Mora change alone.
+    const journal = await client.json<LiveJournalResponse>(`/api/accounts/${account.id}/live`)
+    expect(journal.changes).toEqual([['set', ['materials', 'Mora'], 7]])
   })
 })
 
 describe('what chests cost an upload', () => {
-  it('adds no round trip to a stored upload or an unchanged one', async () => {
+  it('adds nothing to the import itself: the same D1 work with or without them', async () => {
     const plain = await setup()
     const chesty = await setup()
     const chests = { seen: [seen(10, 1)], opened: [opened(10, 2, s(T))] }
+    // Round trips and rows written (rows read follow the table's other rows).
+    const work = (u: { cost: Record<string, number> }) => [
+      u.cost['round-trips'],
+      u.cost['rows-written'],
+    ]
     const created = [
       await send(plain.importKey, sampleGood(), T),
       await send(chesty.importKey, withChests(chests), T),
     ]
     expect(created.map((u) => u.body.status)).toEqual(['created', 'created'])
-    expect(created[1]!.cost['round-trips']).toBe(created[0]!.cost['round-trips'])
-    // A later capture of the same inventory: the "seen again" batch carries the merge.
+    expect(work(created[1]!)).toEqual(work(created[0]!))
+    // A later capture of the same inventory ("seen again").
     const later = [
       await send(plain.importKey, sampleGood(), T + MIN),
       await send(chesty.importKey, withChests({ seen: [seen(10, 3)] }), T + MIN),
     ]
     expect(later.map((u) => u.body.status)).toEqual(['unchanged', 'unchanged'])
-    expect(later[1]!.cost['round-trips']).toBe(later[0]!.cost['round-trips'])
-    expect((await storeOf(chesty.client, chesty.account.id)).get(3)).toHaveLength(3)
+    expect(work(later[1]!)).toEqual(work(later[0]!))
+    // A re-upload of a stored capture time.
+    const again = [
+      await send(plain.importKey, sampleGood(), T + MIN),
+      await send(chesty.importKey, withChests({ seen: [seen(10, 4)] }), T + MIN),
+    ]
+    expect(again.map((u) => u.body.status)).toEqual(['unchanged', 'unchanged'])
+    expect(work(again[1]!)).toEqual(work(again[0]!))
+    expect((await storeOf(chesty.client, chesty.account.id)).get(3)).toHaveLength(4)
   })
 
   it('stores the same snapshot with or without them', async () => {
@@ -473,5 +495,25 @@ describe('what chests cost an upload', () => {
     const [left, right] = [await of(a.account.id), await of(b.account.id)]
     expect(right.blobs).toEqual(left.blobs)
     expect(right.snapshot).toEqual(left.snapshot)
+  })
+})
+
+describe('the limits of one account', () => {
+  it('keeps at most 64 maps from one upload spread over 5,000 of them', async () => {
+    const { account, importKey } = await setup()
+    const many = Array.from({ length: 5000 }, (_, i) => [100 + i, 10 + i, 1, 2, 1, 2, 3, 0])
+    const upload = await send(importKey, withChests({ seen: many }), T)
+    expect(upload.body.status).toBe('created')
+    const held = await rows(account.id)
+    expect(held).toHaveLength(64)
+    expect(held.map((row) => row.scene)).toEqual(Array.from({ length: 64 }, (_, i) => 100 + i))
+    // Scene 100,000 and up is no map: dropped, the rest kept.
+    const other = await setup()
+    await send(
+      other.importKey,
+      withChests({ seen: [[100_000, 5, 1, 2, 1, 2, 3, 0], seen(10, 1)] }),
+      T,
+    )
+    expect((await rows(other.account.id)).map((row) => row.scene)).toEqual([3])
   })
 })

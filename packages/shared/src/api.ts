@@ -8,7 +8,6 @@ import { z } from 'zod'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
 import { MAP_MARK_LIMITS } from './map-marks'
-import type { ImportChests } from './chests'
 import {
   MAX_FAVORITE_CHARACTERS,
   MAX_MAP_AREAS,
@@ -1163,12 +1162,6 @@ export interface ImportResponse {
   live?: ImportLive
   /** What the snapshot routes take (import-by-key and /irminsul/import). */
   upload?: UploadSupport
-  /**
-   * The account's chest store after this upload's `gi_chests` was merged
-   * (chests.ts): chests seen closed, and opened. Only when the upload had a
-   * `gi_chests` that passed and the merge went through.
-   */
-  chests?: ImportChests
 }
 
 export interface ImportLive {

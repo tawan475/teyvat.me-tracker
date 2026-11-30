@@ -962,7 +962,7 @@ export const V1_ROUTES: V1Route[] = [
     resource: 'Progress',
     summary: 'Map markers marked found',
     description:
-      'Markers on the interactive map marked found (chests opened) by hand, by map. Read only: marks are made on the map.',
+      'Markers on the interactive map marked found (chests opened) by hand, by map. Read only: marks are made on the map. A map whose marks this version cannot read (saved by a newer one) comes with `unreadable: true` and an empty `marked`.',
     area: 'progress',
     access: 'read',
     bucket: 'read',
@@ -974,11 +974,16 @@ export const V1_ROUTES: V1Route[] = [
       ).data
       return {
         data: {
-          scenes: Object.entries(scenes).map(([scene, row]) => ({
-            scene: Number(scene),
-            marked: decodeMarks(fromBase64(row.marks) ?? new Uint8Array()) ?? [],
-            updatedAt: iso(row.updatedAt)!,
-          })),
+          scenes: Object.entries(scenes).map(([scene, row]) => {
+            // A blob this build cannot read (a newer format) is never "no marks".
+            const marked = decodeMarks(fromBase64(row.marks) ?? new Uint8Array())
+            return {
+              scene: Number(scene),
+              marked: marked ?? [],
+              ...(marked === null ? { unreadable: true as const } : {}),
+              updatedAt: iso(row.updatedAt)!,
+            }
+          }),
         },
       }
     },

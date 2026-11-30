@@ -239,6 +239,12 @@ export const mapMarks = z.object({
           .describe(
             'Marker numbers marked found by hand, ascending (a marker id minus 1,000,000,000)',
           ),
+        unreadable: z
+          .literal(true)
+          .optional()
+          .describe(
+            'Present when the marks of this map were saved in a format this version cannot read: `marked` is then empty, not "none marked"',
+          ),
         updatedAt: time,
       }),
     )

@@ -127,6 +127,8 @@ describe('fields the tracker no longer keeps', () => {
     expect(isDroppedChange(['set', ['gi_tasks', 'respawns', '12'], [1]])).toBe(true)
     expect(isDroppedChange(['set', ['gi_events', '5'], {}])).toBe(true)
     expect(isDroppedChange(['del', ['gi_miliastra', 'cosmetics', '3']])).toBe(true)
+    expect(isDroppedChange(['set', ['gi_chests', 'opened'], [[3, 10, 1, 2, 0, 0, 0, 5]]])).toBe(true)
+    expect(isDroppedChange(['del', ['gi_chests']])).toBe(true)
     expect(isDroppedChange(['set', ['gi_collections', 'monstersSeen'], [1, 2]])).toBe(true)
     expect(isDroppedChange(['set', ['gi_tasks', 'resin'], { value: 1, nextAt: 2 }])).toBe(false)
     expect(isDroppedChange(['set', ['gi_collections', 'quests', '7'], 1])).toBe(false)

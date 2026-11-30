@@ -1,12 +1,13 @@
-import type {
-  AccountCreatedResponse,
-  AccountMemberResponse,
-  AccountResponse,
-  BootstrapResponse,
-  Good,
-  ImportKeyResponse,
-  ImportResponse,
-  InvitationResponse,
+import {
+  encodeChestStore,
+  type AccountCreatedResponse,
+  type AccountMemberResponse,
+  type AccountResponse,
+  type BootstrapResponse,
+  type Good,
+  type ImportKeyResponse,
+  type ImportResponse,
+  type InvitationResponse,
 } from '@gdt/shared'
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
@@ -199,6 +200,8 @@ describe('account sharing: what each role may do', () => {
     ['PATCH', '/achievement-marks', { done: [80001] }],
     ['PATCH', '/quest-marks', { done: [352] }],
     ['PATCH', '/map-marks', { scene: 3, add: [12] }],
+    // The chest below (a hand opening needs a chest Capture has seen).
+    ['PATCH', '/map-chests', { scene: 3, group: 10, config: 1, opened: true }],
   ]
   const OWNER_ONLY: [string, string, unknown][] = [
     ['PATCH', '', { name: 'Renamed' }],
@@ -218,6 +221,30 @@ describe('account sharing: what each role may do', () => {
 
   it('lets a viewer read, an editor also change, and only the owner manage', async () => {
     const { viewer, editor, stranger, account } = await sharedAccount()
+    const chest = encodeChestStore([
+      {
+        group: 10,
+        config: 1,
+        tier: 1,
+        x: 0,
+        y: 0,
+        z: 0,
+        status: 'seen',
+        at: 1_796_000_000,
+        seenAt: 1_796_000_000,
+        state: 0,
+        openedAt: 0,
+        gadget: 0,
+        drops: [],
+        dropsAt: 0,
+      },
+    ])
+    await env.DB.prepare(
+      `INSERT INTO map_chests (account_id, scene, data, count, opened, updated_at)
+       VALUES (?1, 3, ?2, 1, 0, 1)`,
+    )
+      .bind(account.id, chest)
+      .run()
     for (const [method, path] of READS) {
       for (const who of [viewer, editor]) {
         const response = await call(who.client, account.id, method, path)

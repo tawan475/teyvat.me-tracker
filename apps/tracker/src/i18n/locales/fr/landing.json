@@ -215,7 +215,7 @@
       "devices": "Nom du navigateur ou de l'appli, adresse IP, pays et ville, dernière utilisation",
       "keys": "Clé d'import, jetons d'API : gardés sous forme de hachages",
       "alerts": "L'adresse push et les clés de ce navigateur",
-      "local": "Mode invité, illustrations de carte ajoutées, pages en cache, préférences",
+      "local": "Mode invité, illustrations de carte ajoutées, points de la carte marqués comme trouvés sans être connecté, pages en cache, préférences",
       "comments": "Vos commentaires, votes et signalements sur les points de la carte, affichés avec votre nom d'utilisateur",
       "chests": "Où Capture a vu des coffres et quand tu les as ouverts, avec leur butin. Envoyé seulement si son interrupteur est activé dans Capture"
     },

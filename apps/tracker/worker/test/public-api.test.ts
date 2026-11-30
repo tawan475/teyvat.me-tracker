@@ -5,7 +5,7 @@ import type {
   ApiTokensResponse,
   Good,
 } from '@gdt/shared'
-import { SELF } from 'cloudflare:test'
+import { env, SELF } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { forgetBlockedIps } from '../api/v1/core'
 import { openApiDocument } from '../api/v1/openapi'
@@ -234,6 +234,31 @@ describe('/api/v1', () => {
     expect(marked.status).toBe(200)
     expect(((await marked.json()) as { data: { marked: number[] } }).data.marked).toEqual([
       84001, 84002,
+    ])
+  })
+
+  it('reads map marks, flagging a map it cannot read instead of answering none', async () => {
+    const { client } = await signUp(unlimited)
+    const { account } = await createAccount(client)
+    await client.fetch(`/api/accounts/${account.id}/map-marks`, {
+      method: 'PATCH',
+      json: { scene: 3, add: [7, 9] },
+    })
+    // A map saved by a newer version (another format byte).
+    await env.DB.prepare(
+      'INSERT INTO map_marks (account_id, scene, data, count, updated_at) VALUES (?1, 5, ?2, 4, 1)',
+    )
+      .bind(account.id, Uint8Array.of(2, 1, 2, 3))
+      .run()
+    const token = await makeToken(client)
+    const read = await bearer(token.secret, `/accounts/${account.id}/map-marks`, {}, unlimited)
+    expect(read.status).toBe(200)
+    const { data } = (await read.json()) as {
+      data: { scenes: { scene: number; marked: number[]; unreadable?: true }[] }
+    }
+    expect(data.scenes.map(({ scene, marked, unreadable }) => ({ scene, marked, unreadable }))).toEqual([
+      { scene: 3, marked: [7, 9], unreadable: undefined },
+      { scene: 5, marked: [], unreadable: true },
     ])
   })
 

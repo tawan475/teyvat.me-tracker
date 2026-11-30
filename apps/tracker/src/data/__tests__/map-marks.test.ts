@@ -4,12 +4,19 @@ import {
   MARK_FLUSH_MS,
   MARK_PRESS_MS,
   MARK_RETRY_MS,
+  KEEPALIVE_PART,
   MarkQueue,
+  changeLocalMark,
   foundByKind,
+  keepPendingMarks,
   localMarksKey,
+  localMarksScene,
   markersNotFound,
+  pendingMarksKey,
   readLocalMarks,
+  takePendingMarks,
   writeLocalMarks,
+  type Changes,
   type MarkTimers,
   type MarksStore,
 } from '../map-marks'
@@ -57,13 +64,21 @@ function fakeTimers() {
 /** Requests as sent; `fail` makes the next ones throw. */
 function recorder() {
   const sent: { scene: number; add: number[]; remove: number[] }[] = []
+  const keepalive: boolean[] = []
   let fail = false
   return {
     sent,
+    keepalive,
     set fail(value: boolean) {
       fail = value
     },
-    send: async (scene: number, add: number[], remove: number[]) => {
+    send: async (
+      scene: number,
+      add: number[],
+      remove: number[],
+      options: { keepalive: boolean } = { keepalive: false },
+    ) => {
+      keepalive.push(options.keepalive)
       if (fail) throw new Error('offline')
       sent.push({ scene, add, remove })
     },
@@ -167,6 +182,142 @@ describe('MarkQueue', () => {
     for (let n = 1; n <= 12_000; n++) queue.change(3, n, true)
     await queue.flush()
     expect(server.sent.map((r) => r.add.length)).toEqual([5_000, 5_000, 2_000])
+    expect(server.keepalive.every((k) => !k)).toBe(true)
+  })
+
+  it('sends a flush on leaving the page as keepalive parts, all at once', async () => {
+    let inFlight = 0
+    let most = 0
+    const parts: { size: number; keepalive: boolean }[] = []
+    const queue = new MarkQueue(async (_scene, add, remove, { keepalive }) => {
+      inFlight++
+      most = Math.max(most, inFlight)
+      parts.push({ size: add.length + remove.length, keepalive })
+      await new Promise((r) => setTimeout(r, 1))
+      inFlight--
+    }, fakeTimers().timers)
+    for (let n = 1; n <= 2_500; n++) queue.change(3, n, true)
+    queue.change(5, 1, false)
+    expect(await queue.flush({ keepalive: true })).toBe(true)
+    expect(parts.map((p) => p.size)).toEqual([KEEPALIVE_PART, KEEPALIVE_PART, 500, 1])
+    expect(parts.every((p) => p.keepalive)).toBe(true)
+    // Started together: nothing waits on an answer the closing page may never see.
+    expect(most).toBe(4)
+  })
+
+  it('keeps what it could not save when it is closed, and never drops it on dispose', async () => {
+    const clock = fakeTimers()
+    const server = recorder()
+    const kept: Changes[] = []
+    const queue = new MarkQueue(server.send, clock.timers, () => {}, (c) => kept.push(c))
+    queue.change(3, 10, true)
+    queue.change(3, 11, false)
+    server.fail = true
+    await queue.close()
+    expect(kept).toEqual([
+      new Map([
+        [
+          3,
+          new Map([
+            [10, true],
+            [11, false],
+          ]),
+        ],
+      ]),
+    ])
+    // Closed: no retry later, nothing left waiting.
+    expect(clock.waiting).toBe(0)
+    expect(queue.busy).toBe(false)
+
+    // Disposed with changes waiting (no flush first): kept, not dropped.
+    const other: Changes[] = []
+    const second = new MarkQueue(server.send, clock.timers, () => {}, (c) => other.push(c))
+    second.change(7, 1, true)
+    second.dispose()
+    expect(other).toEqual([new Map([[7, new Map([[1, true]])]])])
+
+    // A request on its way when disposed, that fails: kept too.
+    const third: Changes[] = []
+    let reject: (e: Error) => void = () => {}
+    const slow = new MarkQueue(
+      () => new Promise((_, no) => (reject = no)),
+      clock.timers,
+      () => {},
+      (c) => third.push(c),
+    )
+    slow.change(9, 4, true)
+    const flushed = slow.flush()
+    slow.dispose()
+    expect(third).toEqual([])
+    reject(new Error('offline'))
+    expect(await flushed).toBe(false)
+    expect(third).toEqual([new Map([[9, new Map([[4, true]])]])])
+    expect(clock.waiting).toBe(0)
+  })
+
+  it('saves everything and keeps nothing when the close works', async () => {
+    const server = recorder()
+    const kept: Changes[] = []
+    const queue = new MarkQueue(server.send, fakeTimers().timers, () => {}, (c) => kept.push(c))
+    queue.change(3, 10, true)
+    await queue.close()
+    expect(server.sent).toEqual([{ scene: 3, add: [10], remove: [] }])
+    expect(kept).toEqual([])
+  })
+})
+
+describe('changes kept for later (sessionStorage)', () => {
+  function memory(): MarksStore & { data: Map<string, string> } {
+    const data = new Map<string, string>()
+    return {
+      data,
+      read: (key) => data.get(key) ?? null,
+      write: (key, value) => (value === null ? data.delete(key) : data.set(key, value)),
+    }
+  }
+
+  it('keeps them per account, the newer on top, and hands them out once', () => {
+    const store = memory()
+    keepPendingMarks(store, 4, new Map([[3, new Map([[10, true]])]]))
+    keepPendingMarks(
+      store,
+      4,
+      new Map([
+        [
+          3,
+          new Map([
+            [10, false],
+            [12, true],
+          ]),
+        ],
+        [5, new Map([[1, true]])],
+      ]),
+    )
+    keepPendingMarks(store, 8, new Map([[3, new Map([[99, true]])]]))
+    expect(store.data.has(pendingMarksKey(4))).toBe(true)
+    expect(takePendingMarks(store, 4)).toEqual(
+      new Map([
+        [
+          3,
+          new Map([
+            [10, false],
+            [12, true],
+          ]),
+        ],
+        [5, new Map([[1, true]])],
+      ]),
+    )
+    expect(takePendingMarks(store, 4)).toEqual(new Map())
+    expect(store.data.has(pendingMarksKey(4))).toBe(false)
+    expect(takePendingMarks(store, 8)).toEqual(new Map([[3, new Map([[99, true]])]]))
+  })
+
+  it('ignores a value it cannot read', () => {
+    const store = memory()
+    store.data.set(pendingMarksKey(4), '{not json')
+    expect(takePendingMarks(store, 4)).toEqual(new Map())
+    store.data.set(pendingMarksKey(4), JSON.stringify({ 3: { 0: true, 5: 'yes', 6: false } }))
+    expect(takePendingMarks(store, 4)).toEqual(new Map([[3, new Map([[6, false]])]]))
   })
 })
 
@@ -197,6 +348,27 @@ describe('marks in this browser', () => {
     expect(readLocalMarks(store, 3)).toBeNull()
     store.data.set(localMarksKey(3), '%%%')
     expect(readLocalMarks(store, 3)).toBeNull()
+  })
+
+  it('marks over what the browser holds now, so another tab keeps its marks', () => {
+    const store = memory()
+    // This tab read scene 3 empty; another tab then marked 5 there.
+    writeLocalMarks(store, 3, [5])
+    expect([...changeLocalMark(store, 3, 9, true)!]).toEqual([5, 9])
+    expect([...readLocalMarks(store, 3)!].sort((a, b) => a - b)).toEqual([5, 9])
+    expect([...changeLocalMark(store, 3, 5, false)!]).toEqual([9])
+    // An unknown format is never overwritten.
+    store.data.set(localMarksKey(4), toBase64(new Uint8Array([9, 1])))
+    expect(changeLocalMark(store, 4, 1, true)).toBeNull()
+    expect(store.data.get(localMarksKey(4))).toBe(toBase64(new Uint8Array([9, 1])))
+  })
+
+  it("names the scene of another tab's change (the storage event's key)", () => {
+    expect(localMarksScene('gdt:map:marks:3')).toBe(3)
+    expect(localMarksScene('gdt:map:marks:99999')).toBe(99_999)
+    expect(localMarksScene('gdt:map:marks:pending:3')).toBeNull()
+    expect(localMarksScene('map:marks:3')).toBeNull()
+    expect(localMarksScene(null)).toBeNull()
   })
 })
 

@@ -3033,7 +3033,7 @@ Answer `data`:
 
 ### GET /api/v1/accounts/{id}/map-marks
 
-Map markers marked found. Markers on the interactive map marked found (chests opened) by hand, by map. Read only: marks are made on the map.
+Map markers marked found. Markers on the interactive map marked found (chests opened) by hand, by map. Read only: marks are made on the map. A map whose marks this version cannot read (saved by a newer one) comes with `unreadable: true` and an empty `marked`.
 
 - Scope: progress · Read
 
@@ -3070,6 +3070,11 @@ Answer `data`:
        "maximum": 9007199254740991
       },
       "description": "Marker numbers marked found by hand, ascending (a marker id minus 1,000,000,000)"
+     },
+     "unreadable": {
+      "description": "Present when the marks of this map were saved in a format this version cannot read: `marked` is then empty, not \"none marked\"",
+      "type": "boolean",
+      "const": true
      },
      "updatedAt": {
       "type": "string",

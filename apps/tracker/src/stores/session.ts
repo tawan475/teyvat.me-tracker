@@ -32,6 +32,13 @@ function hasSessionHint(): boolean {
 export const useSession = defineStore('session', () => {
   const me = ref<MeResponse | null>(null)
   const status = ref<Status>('unknown')
+  /**
+   * True once `me` is the server's own answer: false while a repeat visit
+   * shows the user this device kept (boot-cache) and the bootstrap is on its
+   * way. Code that writes from what it reads (the map's one-time upgrade)
+   * waits for it, so a stale copy never overwrites another device's save.
+   */
+  const fresh = ref(false)
   let loading: Promise<void> | null = null
 
   const settings = computed<UserSettings>(() => me.value?.settings ?? USER_SETTINGS_DEFAULTS)
@@ -47,7 +54,8 @@ export const useSession = defineStore('session', () => {
   /** One save at a time, the newest change kept on screen (lib/save-queue). */
   const settingsSaves = saveQueue<UserSettings>()
 
-  function adopt(user: MeResponse | null) {
+  /** `from`: the server's answer (fresh), this device's kept copy, or a local edit of either (unchanged). */
+  function adopt(user: MeResponse | null, from: 'server' | 'cache' | 'edit' = 'server') {
     // What this device keeps (boot-cache, idb-cache) is one user's: never
     // shown to another, nor kept past signing out.
     if (user?.id !== bootCacheUser()) forgetDevice()
@@ -56,6 +64,7 @@ export const useSession = defineStore('session', () => {
     if (user?.id !== me.value?.id) settingsSaves.forget()
     me.value = user
     status.value = user ? 'signed-in' : 'signed-out'
+    if (from !== 'edit') fresh.value = from === 'server'
     if (user) {
       updateBootCache({ me: user })
       applyTheme(user.settings.theme)
@@ -99,14 +108,14 @@ export const useSession = defineStore('session', () => {
     const boot = bootstrapOnce()
     const routeId = routeAccountId(window.location.pathname)
     if (routeId !== null) settingsFromBootstrap(routeId, boot)
-    const fresh = boot.then((answer) => {
+    const answered = boot.then((answer) => {
       adopt(answer.me)
       updateBootCache({ me: answer.me, accounts: answer.accounts }, true)
     })
     const kept = readBootCache()
-    if (!kept) return fresh.catch(() => adopt(null))
-    adopt(kept.me)
-    fresh.catch(() => undefined)
+    if (!kept) return answered.catch(() => adopt(null))
+    adopt(kept.me, 'cache')
+    answered.catch(() => undefined)
     return Promise.resolve()
   }
 
@@ -194,14 +203,14 @@ export const useSession = defineStore('session', () => {
   /** Applies the change at once and rolls it back if the server refuses it. */
   async function updateSettings(patch: Partial<UserSettings>) {
     const before = me.value
-    if (before) adopt({ ...before, settings: { ...before.settings, ...patch } })
+    if (before) adopt({ ...before, settings: { ...before.settings, ...patch } }, 'edit')
     await settingsSaves.save(
       before?.settings ?? null,
       () => api.updateUserSettings(patch),
       (answer) => answer.settings,
       (answer) => adopt(answer),
       (baseline) => {
-        if (me.value) adopt({ ...me.value, settings: baseline })
+        if (me.value) adopt({ ...me.value, settings: baseline }, 'edit')
       },
     )
   }
@@ -227,6 +236,7 @@ export const useSession = defineStore('session', () => {
   return {
     me,
     status,
+    fresh,
     settings,
     ensureLoaded,
     login,

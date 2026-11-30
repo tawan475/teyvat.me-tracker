@@ -154,6 +154,59 @@ export function pinExtent(geo: PinGeometry): { side: number; up: number; down: n
   return { side, up: Math.ceil(-geo.top + above + 4), down: 6 }
 }
 
+// ---- the pin atlas's boxes ------------------------------------------------------------------
+
+/** Atlas pages' side (device px): ~300 looks a page at a pixel ratio of 2. */
+export const ATLAS_PAGE = 2048
+
+/** A box in the atlas: its page and top-left corner (device px). */
+export interface AtlasBox {
+  page: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * Where pictures go in the atlas: rows left to right on pages of `side`
+ * px, a new page when one is full. A look painted again (its icon came)
+ * keeps its box when the size is the same (`reuse`), so repaints never grow
+ * the atlas. Pure (no canvas), so it can be tested.
+ */
+export class AtlasPacker {
+  pages = 0
+  private x = 0
+  private y = 0
+  private row = 0
+
+  constructor(readonly side = ATLAS_PAGE) {}
+
+  clear(): void {
+    this.pages = 0
+    this.x = this.y = this.row = 0
+  }
+
+  /** A box for a `w` × `h` picture (`reuse` when it is the same size), or null when it cannot fit a page. */
+  place(w: number, h: number, reuse?: AtlasBox | null): AtlasBox | null {
+    if (reuse && reuse.w === w && reuse.h === h && reuse.page < this.pages) return reuse
+    if (w > this.side || h > this.side) return null
+    if (this.x + w > this.side) {
+      this.x = 0
+      this.y += this.row
+      this.row = 0
+    }
+    if (!this.pages || this.y + h > this.side) {
+      this.pages++
+      this.x = this.y = this.row = 0
+    }
+    const box = { page: this.pages - 1, x: this.x, y: this.y, w, h }
+    this.x += w
+    this.row = Math.max(this.row, h)
+    return box
+  }
+}
+
 // ---- the markers of a map, projected ---------------------------------------------------------
 
 /** A group's points in picture px of one map (made once per group and map). */

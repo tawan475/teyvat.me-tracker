@@ -38,6 +38,7 @@ import {
   shownPoints,
   teyvatGroup,
   toggleAreas,
+  railLabelSize,
 } from '../map-page'
 import type {
   LayerFloor,
@@ -568,5 +569,23 @@ describe('the sea around the tiles', () => {
     expect(mapSea('no-such-map')).toBe(MAP_SEA_FALLBACK)
     expect(mapSea('toString')).toBe(MAP_SEA_FALLBACK)
     expect(mapSea('frost-moon')).toBe('#000000')
+  })
+})
+
+describe('the rail labels', () => {
+  it('sets a label smaller by its longest word, never breaking inside one', () => {
+    expect(railLabelSize('Chests')).toBe('normal')
+    expect(railLabelSize('Teleporte')).toBe('normal')
+    expect(railLabelSize('Wildtiere')).toBe('normal')
+    expect(railLabelSize('Materialien')).toBe('small')
+    expect(railLabelSize('Teleportieren')).toBe('smaller')
+    expect(railLabelSize('Besonderheiten')).toBe('smaller')
+    expect(railLabelSize('Коллекционное')).toBe('smaller')
+    expect(railLabelSize('Древесина')).toBe('normal')
+    // Words split at spaces and hyphens (soft ones too): each part is a word.
+    expect(railLabelSize('Pontos de Referência')).toBe('small')
+    expect(railLabelSize('Quebra-Cabeças')).toBe('normal')
+    expect(railLabelSize('Sammel\u00adobjekte')).toBe('normal')
+    expect(railLabelSize('')).toBe('normal')
   })
 })

@@ -2,7 +2,7 @@
 import { Search } from 'lucide-vue-next'
 import { mapMarkUrl } from '@/data/map-host'
 import { MAP_MARKS } from '@/data/map-model'
-import { kindsOn, type MapGroupId, type MenuGroup } from '@/data/map-page'
+import { kindsOn, railLabelSize, type MapGroupId, type MenuGroup } from '@/data/map-page'
 import type { PointKind } from '@/data/map-types'
 import { formatNumber } from '@/lib/format'
 
@@ -38,6 +38,13 @@ defineProps<{
 defineEmits<{ pick: [pick: RailPick] }>()
 
 const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
+
+/** The label's class: smaller for a long word (`railLabelSize`); its title says a long one whole. */
+const nameClass = (label: string) => {
+  const size = railLabelSize(label)
+  return size === 'normal' ? 'rail-name' : `rail-name ${size}`
+}
+const nameTitle = (label: string) => (railLabelSize(label) === 'normal' ? undefined : label)
 </script>
 
 <template>
@@ -49,7 +56,9 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
       @click="$emit('pick', 'search')"
     >
       <Search class="size-5" aria-hidden="true" />
-      <span class="rail-name">{{ $t('map.search') }}</span>
+      <span :class="nameClass($t('map.search'))" :title="nameTitle($t('map.search'))">{{
+        $t('map.search')
+      }}</span>
     </button>
     <span
       class="shrink-0 bg-border-subtle"
@@ -71,7 +80,11 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
         class="size-7.5 object-contain"
         data-skeleton="off"
       />
-      <span class="rail-name">{{ $t(`map.groups.${g.id}`) }}</span>
+      <span
+        :class="nameClass($t(`map.groups.${g.id}`))"
+        :title="nameTitle($t(`map.groups.${g.id}`))"
+        >{{ $t(`map.groups.${g.id}`) }}</span
+      >
       <span
         v-if="kindsOn(g, kinds) > 0"
         class="tabular absolute top-1 right-1.5 min-w-4 rounded-full bg-accent px-1 text-[0.625rem] leading-4 font-bold text-white"
@@ -98,7 +111,11 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
       <span v-else class="dot-pin" :style="{ background: g.fill }" aria-hidden="true">
         <span />
       </span>
-      <span class="rail-name">{{ $t(`map.group.${g.id}`) }}</span>
+      <span
+        :class="nameClass($t(`map.group.${g.id}`))"
+        :title="nameTitle($t(`map.group.${g.id}`))"
+        >{{ $t(`map.group.${g.id}`) }}</span
+      >
       <span
         v-if="g.on > 0"
         class="tabular absolute top-1 right-1.5 min-w-4 rounded-full bg-accent px-1 text-[0.625rem] leading-4 font-bold text-white"
@@ -155,9 +172,24 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
   border-radius: 9999px;
   background: #f8fafc;
 }
-/* A group's name is the game's word: long in some languages, so it wraps and breaks. */
+/*
+ * A group's name is the game's word: long in some languages. It wraps only
+ * between words (or at a soft hyphen), never inside one; a long word is set
+ * smaller (`nameClass`), and one still too wide is cut with an ellipsis.
+ */
 .rail-name {
   max-width: 100%;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  text-overflow: ellipsis;
+}
+.rail-name.small {
+  font-size: 0.625rem;
+}
+.rail-name.smaller {
+  font-size: 0.5rem;
+  letter-spacing: -0.01em;
 }
 </style>

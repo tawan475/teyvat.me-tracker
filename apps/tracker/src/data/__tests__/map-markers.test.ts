@@ -13,6 +13,7 @@ import {
   markerKindName,
   markerKindOfKey,
   markerNumber,
+  markerNumberBound,
   markerOnFloor,
   mergeMarkerNames,
   parseMarkerIndex,
@@ -22,7 +23,7 @@ import {
   searchMarkerKinds,
   type MarkerKinds,
 } from '../map-markers'
-import { createMarkerLoader } from '../map-marker-data'
+import { createMarkerLoader, isMarkerNotFound, MARKER_RECHECK_MS } from '../map-marker-data'
 // The contract's fixture, byte for byte (refs/map-p2/contract/markers-fixture in the playground).
 import indexText from './fixtures/markers/index.json?raw'
 import kindsText from './fixtures/markers/00000001/kinds.json?raw'
@@ -234,6 +235,35 @@ describe('reader rules', () => {
     expect(parseMarkerPoints({ v: 1, points: [2 ** 31, 1, 0, 0, 0, 0] }, kinds())).toBeNull()
   })
 
+  it('refuses points whose numbers are not strictly ascending', () => {
+    const k = kinds()
+    const point = (n: number) => [n, 1, 0, 0, 0, 0]
+    expect(
+      parseMarkerPoints({ v: 1, points: [...point(1), ...point(2), ...point(9)] }, k),
+    ).not.toBeNull()
+    expect(parseMarkerPoints({ v: 1, points: [...point(2), ...point(1)] }, k)).toBeNull()
+    expect(parseMarkerPoints({ v: 1, points: [...point(2), ...point(2)] }, k)).toBeNull()
+    // Checked over every point, the skipped kinds' too.
+    const unknownKind = [3, 999, 0, 0, 0, 0]
+    expect(parseMarkerPoints({ v: 1, points: [...point(5), ...unknownKind] }, k)).toBeNull()
+  })
+
+  it('reads map and group keys without the prototype, and ignores __proto__', () => {
+    const text =
+      '{"v":1,"rev":"00000001","idBase":1000000000,"langs":["en"],"maps":{' +
+      '"__proto__":{"scene":9,"groups":{}},' +
+      '"teyvat":{"scene":3,"groups":{"__proto__":{"n":1,"bytes":0},"chests":{"n":3,"bytes":0}}}}}'
+    const index = parseMarkerIndex(JSON.parse(text))!
+    expect(Object.keys(index.maps)).toEqual(['teyvat'])
+    expect(Object.keys(index.maps.teyvat!.groups)).toEqual(['chests'])
+    expect(Object.getPrototypeOf(index.maps)).toBeNull()
+    // Lookups by a prototype's own names find nothing.
+    expect(index.maps['toString']).toBeUndefined()
+    expect(index.maps.teyvat!.groups['constructor']).toBeUndefined()
+    expect(markerGroupCount(index, 'teyvat', 'hasOwnProperty')).toBe(0)
+    expect(markerGroupCount(index, 'constructor', 'chests')).toBe(0)
+  })
+
   it('ignores names keyed by anything but a kind id', () => {
     expect([...parseMarkerNames({ v: 1, kinds: { 1: 'A', x: 'B', '01': 'C' } })!.kinds]).toEqual([
       [1, 'A'],
@@ -379,22 +409,35 @@ describe('search and counts', () => {
   })
 })
 
+describe('the marker number bound', () => {
+  it('is twice the points over every map and group', () => {
+    const index = parseMarkerIndex(JSON.parse(indexText))!
+    expect(markerNumberBound(index)).toBe(10)
+    expect(markerNumberBound({ ...index, maps: {} })).toBe(0)
+  })
+})
+
 describe('the loader', () => {
   const HOST = 'https://cdn.example/markers/'
 
   function fake(files: Record<string, string> = FILES) {
     const asked: string[] = []
+    const modes: (string | undefined)[] = []
     let down = false
-    const get = async (url: string) => {
+    let clock = 1_000_000
+    const get = async (url: string, init?: RequestInit) => {
       asked.push(url.slice(HOST.length))
+      modes.push(init?.cache)
       if (down) throw new TypeError('offline')
       const body = files[url.slice(HOST.length)]
       return body === undefined ? new Response('no', { status: 404 }) : new Response(body)
     }
     return {
-      loader: createMarkerLoader(HOST, get),
+      loader: createMarkerLoader(HOST, get, () => clock),
       asked,
+      modes,
       setDown: (value: boolean) => (down = value),
+      tick: (ms: number) => (clock += ms),
     }
   }
 
@@ -460,5 +503,73 @@ describe('the loader', () => {
     await expect(loader.loadMarkerGroup('00000001', 'teyvat', 'chests')).rejects.toThrow()
     files['00000001/kinds.json'] = kindsText
     expect((await loader.loadMarkerGroup('00000001', 'teyvat', 'chests')).length).toBe(3)
+  })
+
+  it('falls back to English when a language file is missing or unreadable', async () => {
+    const files = { ...FILES }
+    delete files['00000001/names-th.json']
+    const { loader } = fake(files)
+    const th = await loader.loadMarkerNames('00000001', 'th')
+    expect(th.kinds.get(1)).toBe('Common Chest')
+    const broken = fake({ ...FILES, '00000001/names-th.json': '{"v":1,"kinds":[' })
+    expect((await broken.loader.loadMarkerNames('00000001', 'th')).kinds.get(1)).toBe(
+      'Common Chest',
+    )
+    const newer = fake({ ...FILES, '00000001/names-th.json': '{"v":2,"kinds":{}}' })
+    expect((await newer.loader.loadMarkerNames('00000001', 'th')).kinds.get(1)).toBe('Common Chest')
+  })
+
+  it('reads no names, without failing, when names-en.json is missing too', async () => {
+    const files = { ...FILES }
+    delete files['00000001/names-en.json']
+    const { loader } = fake(files)
+    expect((await loader.loadMarkerNames('00000001', 'en')).kinds.size).toBe(0)
+    // Thai still reads its own names, with no English under them.
+    const th = await loader.loadMarkerNames('00000001', 'th')
+    expect(th.kinds.get(1)).toBe('หีบสมบัติธรรมดา')
+    expect(th.kinds.get(4)).toBeUndefined()
+    // The kinds and points still load.
+    expect((await loader.loadMarkerGroup('00000001', 'teyvat', 'chests')).length).toBe(3)
+  })
+
+  it('says a 404 is a 404', async () => {
+    const files = { ...FILES }
+    delete files['00000001/teyvat/chests.json']
+    const { loader } = fake(files)
+    const error = await loader.loadMarkerGroup('00000001', 'teyvat', 'chests').catch((e) => e)
+    expect(isMarkerNotFound(error)).toBe(true)
+    expect(isMarkerNotFound(new Error('x'))).toBe(false)
+  })
+
+  it('re-reads the index past the kept answer, at most every 5 minutes', async () => {
+    const files: Record<string, string> = { ...FILES }
+    const { loader, asked, modes, tick } = fake(files)
+    expect((await loader.loadMarkerIndex()).rev).toBe('00000001')
+    // Same revision: nothing changes.
+    expect(await loader.recheckMarkerIndex()).toBe(false)
+    expect(modes.at(-1)).toBe('no-cache')
+    // A new revision is live, but a second re-read within 5 minutes asks nothing.
+    files['index.json'] = JSON.stringify({ ...JSON.parse(indexText), rev: '00000002' })
+    const before = asked.length
+    expect(await loader.recheckMarkerIndex()).toBe(false)
+    expect(asked.length).toBe(before)
+    expect((await loader.loadMarkerIndex()).rev).toBe('00000001')
+    tick(MARKER_RECHECK_MS)
+    expect(await loader.recheckMarkerIndex()).toBe(true)
+    expect((await loader.loadMarkerIndex()).rev).toBe('00000002')
+    expect(asked.filter((p) => p === 'index.json')).toHaveLength(3)
+  })
+
+  it('counts a failed re-read as one, and answers false', async () => {
+    const { loader, asked, setDown, tick } = fake()
+    await loader.loadMarkerIndex()
+    setDown(true)
+    expect(await loader.recheckMarkerIndex()).toBe(false)
+    setDown(false)
+    expect(await loader.recheckMarkerIndex()).toBe(false)
+    expect(asked.filter((p) => p === 'index.json')).toHaveLength(2)
+    tick(MARKER_RECHECK_MS)
+    expect(await loader.recheckMarkerIndex()).toBe(false)
+    expect(asked.filter((p) => p === 'index.json')).toHaveLength(3)
   })
 })

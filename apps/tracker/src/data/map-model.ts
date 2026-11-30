@@ -722,16 +722,20 @@ export function normalizeMapViewSettings(
 }
 
 /**
- * The view with the default marker kinds added, once (`v` below
- * MAP_VIEW_FORMAT): `defaults` (kind ids, map-marker-view.ts
- * `defaultMarkerKinds`) go after the kinds already on, and the view is
- * marked MAP_VIEW_FORMAT. Null for a view upgraded already (nothing to save).
+ * The view with the default marker kinds added, once: `defaults` (kind ids,
+ * map-marker-view.ts `defaultMarkerKinds`) go after the kinds already on,
+ * and the view is marked MAP_VIEW_FORMAT. What decides is `seen`, the
+ * upgrade remembered outside the view (the user setting `mapMarkersSeen`,
+ * or this browser's own key): an older build saves the view without `v`,
+ * and must not bring back a kind switched off. Null once `seen` is
+ * MAP_VIEW_FORMAT or more (nothing to save).
  */
 export function upgradeMapView(
   view: MapViewSettings,
   defaults: readonly number[],
+  seen: number,
 ): MapViewSettings | null {
-  if (view.v >= MAP_VIEW_FORMAT) return null
+  if (seen >= MAP_VIEW_FORMAT) return null
   const markers = [...view.markers]
   for (const id of defaults) if (!markers.includes(id)) markers.push(id)
   return { ...view, markers, v: MAP_VIEW_FORMAT }
@@ -978,6 +982,22 @@ export interface PendingCentre {
   x: number
   z: number
   level?: number
+  /** CSS px a card covers at the canvas's foot (`centreOn`'s `below`). */
+  below?: number
+}
+
+/** The share of the canvas's height a card over its foot may cover (the phone sheet's `max-h-[70%]`). */
+export const MAX_COVER_SHARE = 0.7
+
+/**
+ * How far down (picture px) to move the view's centre so a point centred
+ * on lands in the middle of the part of the canvas above a card covering
+ * `below` CSS px of its foot (a phone's sheet), at scale `k` (CSS px per
+ * picture px) on a canvas `height` CSS px tall. 0 without a card.
+ */
+export function coverShift(below: number, height: number, k: number): number {
+  if (!(below > 0) || !(height > 0) || !(k > 0)) return 0
+  return Math.min(below, height * MAX_COVER_SHARE) / 2 / k
 }
 
 /**

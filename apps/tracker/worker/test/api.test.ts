@@ -101,6 +101,7 @@ describe('auth', () => {
       tabBar: ['overview', 'characters', 'materials', 'planner'],
       progressionGraphs: null,
       mapView: null,
+      mapMarkersSeen: 0,
     })
     expect((await client.json<{ id: number }>('/api/auth/me')).id).toBe(me.id)
 

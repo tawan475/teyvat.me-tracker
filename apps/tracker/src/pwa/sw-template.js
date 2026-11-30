@@ -30,8 +30,13 @@
  *   their path without walking thousands of tiles; MAP's tile cap never pushes
  *   them out either. Files under markers/<rev>/ never change: cache-first.
  *   markers/index.json names the live revision: network-first (the browser's
- *   own max-age still applies), the kept copy only offline or on an error;
- *   each index read drops the files of every other revision.
+ *   own max-age still applies). A new revision is taken only once its
+ *   kinds.json is in the cache (fetched then if need be); until then, and
+ *   offline or on an error, the page gets the newest kept index whose
+ *   kinds.json is kept, so it works from the cache. Moving to a new revision
+ *   drops the files of every revision but it and the one before it (a tab
+ *   that read the old index keeps working offline): two revisions, ~200
+ *   files, stay well under MAX_MARKERS.
  * - Notifications (the planner's resin alerts) are shown by the open page
  *   through here; a click focuses a tab of the site or opens the page.
  */
@@ -242,28 +247,87 @@ async function cacheMarkers(request) {
   return response
 }
 
-/** The marker index from the network, kept for offline; a new one drops other revisions' files. */
+/** A kept index's copy per revision (`<rev>/index.json`, never asked for by the page). */
+const revIndexUrl = (rev) => `${MARKER_PREFIX}${rev}/index.json`
+
+/** The revision a kept index response names, or null. */
+async function revOf(response) {
+  try {
+    const rev = (await response.clone().json())?.rev
+    return typeof rev === 'string' && /^[0-9a-f]{8}$/.test(rev) ? rev : null
+  } catch {
+    return null
+  }
+}
+
+/** The newest kept index whose kinds.json is kept too (the page works from the cache), or undefined. */
+async function keptIndex(cache) {
+  const latest = await cache.match(`${MARKER_PREFIX}index.json`)
+  const candidates = latest ? [latest] : []
+  const copies = (await cache.keys())
+    .map((key) => key.url)
+    .filter((url) => /^[0-9a-f]{8}\/index\.json$/.test(url.slice(MARKER_PREFIX.length)))
+    .reverse()
+  for (const url of copies) {
+    const copy = await cache.match(url)
+    if (copy) candidates.push(copy)
+  }
+  for (const candidate of candidates) {
+    const rev = await revOf(candidate)
+    if (rev && (await cache.match(`${MARKER_PREFIX}${rev}/kinds.json`))) return candidate
+  }
+  return undefined
+}
+
+/**
+ * The marker index from the network. A new revision is taken (kept, with a
+ * copy under its own path) once its kinds.json is cached, then every
+ * revision but it and the previous one is dropped. Offline, or when the new
+ * revision's kinds.json can't be had, the newest kept index that works from
+ * the cache answers instead.
+ */
 async function markerIndex(request, cache) {
   let response
   try {
-    response = await fetch(request.url, { mode: 'cors', credentials: 'omit' })
+    response = await fetch(request.url, {
+      mode: 'cors',
+      credentials: 'omit',
+      ...(request.cache === 'no-cache' ? { cache: 'no-cache' } : {}),
+    })
   } catch (error) {
-    const kept = await cache.match(request.url)
+    const kept = await keptIndex(cache)
     if (kept) return kept
     throw error
   }
-  if (!response.ok) return (await cache.match(request.url)) ?? response
-  let rev = null
-  try {
-    rev = (await response.clone().json())?.rev
-  } catch {
-    // Not JSON: passed on, not kept.
+  if (!response.ok) return (await keptIndex(cache)) ?? response
+  const rev = await revOf(response)
+  // Not an index: passed on, not kept.
+  if (!rev) return response
+  const kinds = `${MARKER_PREFIX}${rev}/kinds.json`
+  if (!(await cache.match(kinds))) {
+    let ok = false
+    try {
+      const answer = await fetch(kinds, { mode: 'cors', credentials: 'omit' })
+      if (answer.ok) {
+        await cache.put(kinds, answer)
+        ok = true
+      }
+    } catch {
+      // Offline (the index came from the browser's own cache): below.
+    }
+    if (!ok) return (await keptIndex(cache)) ?? response
   }
-  if (typeof rev !== 'string' || !/^[0-9a-f]{8}$/.test(rev)) return response
-  await cache.put(request.url, response.clone())
+  const before = await cache.match(`${MARKER_PREFIX}index.json`)
+  const previous = before ? await revOf(before) : null
+  await cache.put(`${MARKER_PREFIX}index.json`, response.clone())
+  await cache.put(revIndexUrl(rev), response.clone())
+  // Only a change of revision drops files: the same one read again keeps the one before it.
+  if (previous === rev) return response
   for (const key of await cache.keys()) {
     const path = key.url.slice(MARKER_PREFIX.length)
-    if (path !== 'index.json' && !path.startsWith(`${rev}/`)) await cache.delete(key)
+    if (path === 'index.json' || path.startsWith(`${rev}/`)) continue
+    if (previous && path.startsWith(`${previous}/`)) continue
+    await cache.delete(key)
   }
   return response
 }

@@ -60,20 +60,24 @@ export interface MarkerRailGroup {
 
 /**
  * The rail's marker groups for one map: every group the index lists with
- * points on it, in kinds.json's group order. Each shows the icon of its
- * most numerous kind with an icon: counted on this map when the group's
- * file is in (`counts`), else over all maps (kinds.json `n`).
+ * points on it, in kinds.json's group order, among those `shown` passes (the
+ * page passes the groups its locales have a word for: a group a newer
+ * kinds.json added is left out everywhere, never shown as a raw key). Each
+ * shows the icon of its most numerous kind with an icon: counted on this map
+ * when the group's file is in (`counts`), else over all maps (kinds.json `n`).
  */
 export function markerRailGroups(
   index: MarkerIndex,
   kinds: MarkerKinds,
   mapId: string,
   counts: ReadonlyMap<string, ReadonlyMap<number, number>> = new Map(),
+  shown: (group: string) => boolean = () => true,
 ): MarkerRailGroup[] {
-  const listed = index.maps[mapId]?.groups ?? {}
+  const listed = index.maps[mapId]?.groups
   const out: MarkerRailGroup[] = []
   for (const id of kinds.groups) {
-    const total = listed[id]?.n ?? 0
+    if (!shown(id)) continue
+    const total = listed?.[id]?.n ?? 0
     if (total <= 0) continue
     const own = kinds.kinds.filter((k) => k.group === id)
     const here = counts.get(id)
@@ -99,15 +103,20 @@ export function groupCounts(
 
 /**
  * A group's tiles on one map: its kinds with a point there, the most
- * numerous first (then by id).
+ * numerous first (then by id). With `names`, a kind the names table lacks
+ * is left out (its pins still draw; it is never listed by its `ref`).
  */
 export function markerKindRows(
   kinds: MarkerKinds,
   group: string,
   counts: ReadonlyMap<number, number>,
+  names?: MarkerNames,
 ): MarkerKindRow[] {
   return kinds.kinds
-    .filter((k) => k.group === group && (counts.get(k.id) ?? 0) > 0)
+    .filter(
+      (k) =>
+        k.group === group && (counts.get(k.id) ?? 0) > 0 && (!names || !!names.kinds.get(k.id)),
+    )
     .map((kind) => ({ kind, total: counts.get(kind.id)! }))
     .sort((a, b) => b.total - a.total || a.kind.id - b.kind.id)
 }
@@ -236,13 +245,17 @@ export function findLoadedMarker(
 /**
  * Marker number `n` on a map (`?p=` links): the map's groups loaded one by
  * one in `order` (kinds.json's, chests first), stopping at the first that
- * has it. Null when none has it, or a group fails to load.
+ * has it. Null when none has it, or a group fails to load, and at once,
+ * with nothing loaded, when `n` is past `maxN` (`markerNumberBound`: no file
+ * can hold it). Each group is asked for once; `load` keeps what it loaded.
  */
 export async function findMarkerOnMap(
   order: readonly string[],
   load: (group: string) => Promise<MarkerGroup>,
   n: number,
+  maxN = Infinity,
 ): Promise<FoundMarker | null> {
+  if (!(n >= 1 && n <= maxN)) return null
   for (const id of order) {
     let group: MarkerGroup
     try {
@@ -254,6 +267,25 @@ export async function findMarkerOnMap(
     if (i >= 0) return markerAt(group, id, i)
   }
   return null
+}
+
+/**
+ * Whether a link's marker, found after its groups loaded, is still to be
+ * opened: only while the visitor has picked nothing else (`selected` null,
+ * and the page still waiting on that link), the address still names it
+ * (`p`) and the map is the one searched.
+ */
+export function linkStillWanted(
+  wanted: number,
+  searchedMap: string,
+  now: { selected: number | null; pending: number | null; p: unknown; map: string | undefined },
+): boolean {
+  return (
+    now.selected === null &&
+    now.pending === wanted &&
+    now.p === String(wanted) &&
+    now.map === searchedMap
+  )
 }
 
 // ---- the card -----------------------------------------------------------------------------

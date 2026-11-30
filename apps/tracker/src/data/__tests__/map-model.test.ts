@@ -4,6 +4,8 @@ import {
   areaLabelsShownAt,
   clampLevel,
   clampView,
+  coverShift,
+  MAX_COVER_SHARE,
   DEFAULT_MAP_VIEW_SETTINGS,
   farthestLevel,
   levelStop,
@@ -540,5 +542,21 @@ describe('saved filters', () => {
     expect(normalizeMapViewSettings({ map: 'enkanomiya' }, ['teyvat', 'enkanomiya']).map).toBe(
       'enkanomiya',
     )
+  })
+})
+
+describe('centring above a card (the phone sheet)', () => {
+  it('moves the centre down by half the covered height, in picture px', () => {
+    // 300 CSS px covered on a 700 px canvas at 2 CSS px per picture px: 75 picture px.
+    expect(coverShift(300, 700, 2)).toBe(75)
+    expect(coverShift(300, 700, 0.5)).toBe(300)
+  })
+
+  it('never more than the sheet can cover, and nothing without a card', () => {
+    expect(coverShift(1000, 700, 1)).toBe((700 * MAX_COVER_SHARE) / 2)
+    expect(coverShift(0, 700, 1)).toBe(0)
+    expect(coverShift(300, 0, 1)).toBe(0)
+    expect(coverShift(300, 700, 0)).toBe(0)
+    expect(coverShift(Number.NaN, 700, 1)).toBe(0)
   })
 })

@@ -734,6 +734,25 @@ export function cachedLoad<K, V>(load: (key: K) => Promise<V>): (key: K) => Prom
   }
 }
 
+// ---- the rail's labels ----------------------------------------------------------------------
+
+/** Letters of a word past which a rail label is set smaller, then smaller still. */
+export const RAIL_LONG_WORD = 9
+export const RAIL_LONGER_WORD = 12
+
+/**
+ * A rail label's size by its longest word (letters between spaces and
+ * hyphens, soft ones too): labels never break inside a word, so a long one
+ * ("Besonderheiten", "Коллекционное") is set smaller to fit the 4rem
+ * button; past that it is cut with an ellipsis (MapRail.vue).
+ */
+export function railLabelSize(label: string): 'normal' | 'small' | 'smaller' {
+  let longest = 0
+  for (const word of label.split(/[\s\-\u00ad\u2010]+/u))
+    longest = Math.max(longest, [...word].length)
+  return longest > RAIL_LONGER_WORD ? 'smaller' : longest > RAIL_LONG_WORD ? 'small' : 'normal'
+}
+
 // ---- the sea --------------------------------------------------------------------------------
 
 /** The canvas ground for a map not in `MAP_SEA`. */

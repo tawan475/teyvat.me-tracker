@@ -7,6 +7,7 @@ import {
   findMarkerOnMap,
   groupCounts,
   groupsToLoad,
+  linkStillWanted,
   markerFloor,
   markerFloorToShow,
   markerKindRows,
@@ -17,6 +18,7 @@ import {
 } from '../map-marker-view'
 import {
   markerGroup,
+  markerNumberBound,
   parseMarkerIndex,
   parseMarkerKinds,
   parseMarkerNames,
@@ -91,13 +93,13 @@ describe('the saved view (v)', () => {
     expect(normalizeMapViewSettings({ v: 1.5 }).v).toBe(0)
   })
 
-  it('adds the defaults once to a view without v: 2, and saves it as v: 2', () => {
+  it('adds the defaults once, while the upgrade is not remembered, and saves it as v: 2', () => {
     const old = normalizeMapViewSettings({
       map: 'chasm',
       kinds: ['statue', 'm7'],
       hideFound: true,
     })
-    const next = upgradeMapView(old, defaultMarkerKinds(live))!
+    const next = upgradeMapView(old, defaultMarkerKinds(live), 0)!
     expect(next.markers).toEqual([7, 1, 2, 3, 4, 5, 40, 41])
     expect(next.v).toBe(MAP_VIEW_FORMAT)
     expect(next.kinds).toEqual(['statue'])
@@ -109,14 +111,29 @@ describe('the saved view (v)', () => {
       areas: [],
       v: 2,
     })
-    // Read back: upgraded, nothing more to add, even after kinds are switched off.
+    // Remembered (mapMarkersSeen 2): nothing more to add, even after kinds are switched off.
     const back = normalizeMapViewSettings(saved)
-    expect(upgradeMapView(back, defaultMarkerKinds(live))).toBeNull()
-    expect(upgradeMapView({ ...back, markers: [] }, defaultMarkerKinds(live))).toBeNull()
+    expect(upgradeMapView(back, defaultMarkerKinds(live), MAP_VIEW_FORMAT)).toBeNull()
+    expect(
+      upgradeMapView({ ...back, markers: [] }, defaultMarkerKinds(live), MAP_VIEW_FORMAT),
+    ).toBeNull()
+  })
+
+  it('does not upgrade again a view an older build saved without v (the flag decides)', () => {
+    // The user switched Remarkable (5) off; an older build saved the view, dropping `v`.
+    const saved = { map: 'teyvat', kinds: ['waypoint', 'm1', 'm2'], hideFound: false }
+    const read = normalizeMapViewSettings(saved)
+    expect(read.v).toBe(0)
+    expect(upgradeMapView(read, defaultMarkerKinds(live), MAP_VIEW_FORMAT)).toBeNull()
+    // `v` alone no longer decides: a v: 2 view whose flag is unset is upgraded (once).
+    const marked = normalizeMapViewSettings({ ...saved, v: 2 })
+    expect(upgradeMapView(marked, defaultMarkerKinds(live), 0)?.markers).toEqual([
+      1, 2, 3, 4, 5, 40, 41,
+    ])
   })
 
   it('gives a new visitor the teleports and the default marker kinds', () => {
-    const next = upgradeMapView(normalizeMapViewSettings(null), defaultMarkerKinds(live))!
+    const next = upgradeMapView(normalizeMapViewSettings(null), defaultMarkerKinds(live), 0)!
     expect(mapViewToSave(next, null).kinds).toEqual([
       'waypoint',
       'statue',
@@ -201,6 +218,25 @@ describe('the menu', () => {
     expect(tierRows(rows).map((k) => k.tier)).toEqual([1, 4])
   })
 
+  it('leaves out a group the locales have no word for, everywhere the rail feeds', () => {
+    const worded = (g: string) => g !== 'enemies'
+    const rail = markerRailGroups(index, kinds, 'teyvat', new Map(), worded)
+    expect(rail.map((g) => g.id)).toEqual(['chests'])
+    // The canvas and the ?p= scan read the rail: an unworded group is neither loaded nor searched.
+    expect(groupsToLoad(rail, new Set([120]))).toEqual([])
+  })
+
+  it('leaves a kind the names table lacks out of the tiles (and so the tier legend)', () => {
+    const counts = groupCounts(new Map([['chests', chests]])).get('chests')!
+    const partial = { kinds: new Map([[4, 'Luxurious Chest']]) }
+    const rows = markerKindRows(kinds, 'chests', counts, partial)
+    expect(rows.map((r) => r.kind.id)).toEqual([4])
+    expect(tierRows(rows).map((k) => k.id)).toEqual([4])
+    expect(markerKindRows(kinds, 'chests', counts, { kinds: new Map() })).toEqual([])
+    // Without a table every kind with points is listed (the counts alone).
+    expect(markerKindRows(kinds, 'chests', counts).map((r) => r.kind.id)).toEqual([1, 4])
+  })
+
   it('counts the kinds on for a group’s badge and the groups to load', () => {
     const rail = markerRailGroups(index, kinds, 'teyvat')
     expect(markerKindsOn(rail[0]!, new Set([1, 5, 120]))).toBe(2)
@@ -271,6 +307,40 @@ describe('finding a marker', () => {
     expect(await findMarkerOnMap(['chests', 'enemies'], load, 99)).toBeNull()
     const failing = async () => Promise.reject(new Error('404'))
     expect(await findMarkerOnMap(['chests'], failing, 1)).toBeNull()
+  })
+
+  it('refuses at once, fetching nothing, a number past what any file can hold', async () => {
+    const asked: string[] = []
+    const load = async (id: string) => {
+      asked.push(id)
+      return id === 'chests' ? chests : enemies
+    }
+    const bound = markerNumberBound(index)
+    expect(bound).toBe(10)
+    expect(await findMarkerOnMap(['chests', 'enemies'], load, 900_000_000, bound)).toBeNull()
+    expect(await findMarkerOnMap(['chests', 'enemies'], load, 11, bound)).toBeNull()
+    expect(await findMarkerOnMap(['chests', 'enemies'], load, 0, bound)).toBeNull()
+    expect(asked).toEqual([])
+    // Within the bound: searched as before, stopping at the first group that has it.
+    expect((await findMarkerOnMap(['chests', 'enemies'], load, 7, bound))?.kind).toBe(4)
+    expect(asked).toEqual(['chests'])
+  })
+})
+
+describe('a link’s marker found after the scan', () => {
+  const at = { selected: null, pending: 1000000007, p: '1000000007', map: 'teyvat' }
+
+  it('opens only while nothing else was picked and the address still names it', () => {
+    expect(linkStillWanted(1000000007, 'teyvat', at)).toBe(true)
+    // The visitor picked a point (or a marker) meanwhile.
+    expect(linkStillWanted(1000000007, 'teyvat', { ...at, selected: 300012 })).toBe(false)
+    // …and closed it again: the page gave up waiting on the link then.
+    expect(linkStillWanted(1000000007, 'teyvat', { ...at, pending: null })).toBe(false)
+    // Another ?p= in the address, or none.
+    expect(linkStillWanted(1000000007, 'teyvat', { ...at, p: '1000000008' })).toBe(false)
+    expect(linkStillWanted(1000000007, 'teyvat', { ...at, p: undefined })).toBe(false)
+    // Another map shown.
+    expect(linkStillWanted(1000000007, 'teyvat', { ...at, map: 'chasm' })).toBe(false)
   })
 })
 

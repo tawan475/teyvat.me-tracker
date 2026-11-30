@@ -140,6 +140,13 @@ export interface UserSettings {
    * dropped), so what an older or newer build saved never breaks the page.
    */
   mapView: MapViewPreference | null
+  /**
+   * The map's one-time upgrade done (map-p2): 2 once the default marker
+   * kinds were added to `mapView`. Kept beside the view, not in it, so an
+   * older build that saves the view without its `v` never re-arms it (a kind
+   * switched off would come back). 0 = not yet.
+   */
+  mapMarkersSeen: number
 }
 
 /** What /map remembers (UserSettings `mapView`): map id, point kinds shown, Hide found, the region filter. */
@@ -209,6 +216,7 @@ export const USER_SETTINGS_DEFAULTS: UserSettings = {
   tabBar: ['overview', 'characters', 'materials', 'planner'],
   progressionGraphs: null,
   mapView: null,
+  mapMarkersSeen: 0,
 }
 
 export const MATERIALS_GRAPH_DEFAULTS: MaterialsGraphSettings = {

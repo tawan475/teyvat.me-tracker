@@ -30,15 +30,16 @@ import {
   pointStates,
   searchPoints,
   stepLevel,
-  upgradeMapView,
   type PointState,
   type TileIndex,
 } from '@/data/map-model'
 import {
+  isMarkerNotFound,
   loadMarkerGroup,
   loadMarkerIndex,
   loadMarkerKinds,
   loadMarkerNames,
+  recheckMarkerIndex,
 } from '@/data/map-marker-data'
 import {
   defaultMarkerKinds,
@@ -46,6 +47,7 @@ import {
   findMarkerOnMap,
   groupCounts,
   groupsToLoad,
+  linkStillWanted,
   markerFloor,
   markerFloorToShow,
   markerKindRows,
@@ -59,8 +61,8 @@ import {
 import {
   isMarkerId,
   markerId,
-  markerKindName,
   markerNumber,
+  markerNumberBound,
   searchMarkerKinds,
   type MarkerGroup,
   type MarkerKind,
@@ -104,7 +106,7 @@ import {
 import type { MapPoint, PointKind } from '@/data/map-types'
 import { useResource } from '@/data/use-resource'
 import { formatNumber } from '@/lib/format'
-import { t } from '@/i18n'
+import { t, te } from '@/i18n'
 import { locale } from '@/i18n/locale'
 import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
@@ -147,7 +149,7 @@ const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
 const accounts = useAccounts()
-const { settings, save, ready: settingsReady } = useMapSettings()
+const { settings, save, upgradeWith } = useMapSettings()
 const wide = useMediaQuery('(min-width: 64rem)')
 
 // ---- data -------------------------------------------------------------------------------------
@@ -227,12 +229,22 @@ function switchMap(id: string) {
   save({ ...settings.value, map: id })
 }
 
+/** The phone card's height (rem; `max-h-[calc(100%-18rem)]` keeps the floor picker clear of it). */
+const SHEET_REM = 18
+/** CSS px the phone card covers at the map's foot (the canvas caps it): 0 on desktop, where the card is beside. */
+function sheetCover(): number {
+  if (wide.value) return 0
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  return SHEET_REM * rem
+}
+
 /** A point from a link (`?p=`), a search or a click: its map, its floor, centred when asked. */
 function openPoint(point: MapPoint, centre: boolean) {
   const target = data.value ? mapOfPoint(data.value.maps, point) : undefined
   if (!target) return
   const level = Math.min(zoomLevel.value, 3)
-  if (centre) canvas.value?.centreOn(point.x, point.z, level, target.id)
+  // On a phone the card opens over the map's foot: centred in the part above it.
+  if (centre) canvas.value?.centreOn(point.x, point.z, level, target.id, sheetCover())
   if (target.id !== mapId.value) {
     mapId.value = target.id
     save({ ...settings.value, map: target.id })
@@ -253,11 +265,19 @@ watch(
   { once: true },
 )
 
-// The address names the map and the point.
-watch([() => map.value?.id, selected], ([id, point]) => {
+/** A link's marker id while its groups are searched (`?p=` stays in the address meanwhile). */
+const linkPending = ref<number | null>(linked !== null && isMarkerId(linked) ? linked : null)
+// The visitor picked something meanwhile: the link's marker is no longer wanted.
+watch(selected, (id) => {
+  if (id !== null) linkPending.value = null
+})
+
+// The address names the map and the point (a link's marker until it is found or given up).
+watch([() => map.value?.id, selected, linkPending], ([id, point, pending]) => {
   if (!id) return
   const query: Record<string, string> = { m: id }
   if (point !== null) query.p = String(point)
+  else if (pending !== null) query.p = String(pending)
   if (route.query.m === query.m && route.query.p === query.p) return
   void router.replace({ query, hash: route.hash })
 })
@@ -439,9 +459,11 @@ function loadGroup(mapKey: string, group: string): Promise<MarkerGroup> {
   const key = `${mapKey}\n${group}`
   const had = markerFiles.value.get(key)
   if (had) return Promise.resolve(had)
-  return loadMarkerGroup(base.index.rev, mapKey, group).then(
+  const rev = base.index.rev
+  return loadMarkerGroup(rev, mapKey, group).then(
     (file) => {
-      if (!markerFiles.value.has(key)) {
+      // A file of a revision given up meanwhile (`newRevision`) is not kept.
+      if (markerBase.value?.index.rev === rev && !markerFiles.value.has(key)) {
         const next = new Map(markerFiles.value)
         next.set(key, file)
         markerFiles.value = next
@@ -450,9 +472,22 @@ function loadGroup(mapKey: string, group: string): Promise<MarkerGroup> {
     },
     (error: unknown) => {
       groupFailed.value = true
+      if (isMarkerNotFound(error)) void newRevision()
       throw error
     },
   )
+}
+
+/**
+ * A marker file answered 404: this tab may hold a revision no longer
+ * deployed. The index is read once more (at most every 5 minutes: never a
+ * loop); a new revision reloads the kinds, the names and the groups in use.
+ */
+async function newRevision() {
+  if (!(await recheckMarkerIndex())) return
+  markerFiles.value = new Map()
+  groupFailed.value = false
+  await markerBaseRes.reload()
 }
 
 /** The current map's loaded groups, by group. */
@@ -467,6 +502,8 @@ const mapMarkers = computed(() => {
   return out
 })
 const markerCounts = computed(() => groupCounts(mapMarkers.value))
+/** A group the locales have no word for (a newer kinds.json's) is left out everywhere. */
+const groupWorded = (group: string) => te(`map.group.${group}`, 'en')
 /** The rail's marker groups on this map. */
 const markerRail = computed(() =>
   markerBase.value && map.value
@@ -475,6 +512,7 @@ const markerRail = computed(() =>
         markerBase.value.kinds,
         map.value.id,
         markerCounts.value,
+        groupWorded,
       )
     : [],
 )
@@ -482,16 +520,12 @@ const markerRail = computed(() =>
 const visitKinds = ref<number[]>([])
 const markersOn = computed(() => new Set([...settings.value.markers, ...visitKinds.value]))
 
-// The default kinds, once: a new view, or one saved before markers (v below 2).
-watch(
-  [() => markerBase.value?.kinds, settingsReady, () => settings.value.v],
-  ([kinds, ok]) => {
-    if (!kinds || !ok) return
-    const next = upgradeMapView(settings.value, defaultMarkerKinds(kinds))
-    if (next) save(next)
-  },
-  { immediate: true },
-)
+// The default kinds, once (mapMarkersSeen, or this browser's own record): only after the
+// server's answer is in, from the view it holds (never this device's kept copy).
+upgradeWith(() => {
+  const kinds = markerBase.value?.kinds
+  return kinds ? defaultMarkerKinds(kinds) : null
+})
 
 /** A group's file is needed when one of its kinds is on, or its flyout is open. */
 const neededGroups = computed(() => {
@@ -519,8 +553,8 @@ function retryMarkers() {
 }
 
 const markerKind = (id: number): MarkerKind | undefined => markerBase.value?.kinds.byId.get(id)
-const markerName = (kind: MarkerKind) =>
-  markerBase.value ? markerKindName(kind, markerBase.value.names, kind.ref) : kind.ref
+/** A kind's name; '' when the names table lacks it (never its `ref`: such a kind is left out of the menus). */
+const markerName = (kind: MarkerKind) => markerBase.value?.names.kinds.get(kind.id) ?? ''
 /** A kind's icon: gi-cdn's own (`host: 'g'`), else a game image ('' until known, or none). */
 const markerIcon = (kind: MarkerKind) =>
   !kind.icon ? '' : kind.host === 'g' ? mapMarkUrl(kind.icon) : gameIcon(kind.icon)
@@ -547,7 +581,7 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
   const base = markerBase.value
   if (!base || !pick || !markerRail.value.some((g) => g.id === pick)) return null
   const counts = markerCounts.value.get(pick)
-  const rows = counts ? markerKindRows(base.kinds, pick, counts) : null
+  const rows = counts ? markerKindRows(base.kinds, pick, counts, base.names) : null
   return {
     id: pick,
     rows:
@@ -580,7 +614,7 @@ function setMarkers(ids: readonly number[]) {
 
 /** Kinds found by name (every group the map has), listed before the places. */
 const MAX_KIND_RESULTS = 20
-const kindResults = computed<KindResult[]>(() => {
+const kindsFound = computed(() => {
   const base = markerBase.value
   if (!base || !query.value.trim()) return []
   const here = new Set(markerRail.value.map((g) => g.id))
@@ -589,9 +623,12 @@ const kindResults = computed<KindResult[]>(() => {
     base.names,
     query.value,
   )
-    .slice(0, MAX_KIND_RESULTS)
-    .map((kind) => ({ ...markerTile(kind), group: t(`map.group.${kind.group}`) }))
 })
+const kindResults = computed<KindResult[]>(() =>
+  kindsFound.value
+    .slice(0, MAX_KIND_RESULTS)
+    .map((kind) => ({ ...markerTile(kind), group: t(`map.group.${kind.group}`) })),
+)
 /** A kind from the search: on (saved), and its group's flyout open. */
 function pickKind(id: number) {
   const kind = markerKind(id)
@@ -638,22 +675,37 @@ function openMarker(found: FoundMarker) {
   const m = map.value
   if (!m) return
   if (!markersOn.value.has(found.kind)) visitKinds.value = [...visitKinds.value, found.kind]
-  canvas.value?.centreOn(found.x, found.z, Math.min(zoomLevel.value, 3), m.id)
+  canvas.value?.centreOn(found.x, found.z, Math.min(zoomLevel.value, 3), m.id, sheetCover())
   selected.value = markerId(found.n)
   floor.value = data.value ? markerFloorToShow(found.floor, data.value.floors) : null
 }
 
-// A link's marker: once the index is in, the map's groups are searched, chests first.
+// A link's marker: once the index is in, the map's groups are searched, chests first. An id
+// past what any file can hold is given up at once; each group is fetched once (loadGroup keeps it).
 watch(
   () => !!canvas.value && !!data.value && !!markerBase.value && !!map.value,
   async (ready) => {
-    if (!ready || linked === null || !isMarkerId(linked)) return
+    if (!ready || linkPending.value === null) return
+    const wanted = linkPending.value
     const base = markerBase.value!
     const id = map.value!.id
-    const listed = base.index.maps[id]?.groups ?? {}
-    const order = base.kinds.groups.filter((g) => (listed[g]?.n ?? 0) > 0)
-    const found = await findMarkerOnMap(order, (g) => loadGroup(id, g), markerNumber(linked)!)
-    if (found && map.value?.id === id) openMarker(found)
+    // The rail's groups: kinds.json's order, those with points here and a word in the locales.
+    const order = markerRail.value.map((g) => g.id)
+    const found = await findMarkerOnMap(
+      order,
+      (g) => loadGroup(id, g),
+      markerNumber(wanted)!,
+      markerNumberBound(base.index),
+    )
+    // Opened only while the visitor has picked nothing else and the address still names it.
+    const still = linkStillWanted(wanted, id, {
+      selected: selected.value,
+      pending: linkPending.value,
+      p: route.query.p,
+      map: map.value?.id,
+    })
+    if (linkPending.value === wanted) linkPending.value = null
+    if (found && still) openMarker(found)
   },
   { once: true },
 )
@@ -837,7 +889,8 @@ const markerDetail = computed(() => {
   const tile = markerTile(kind)
   return {
     marker: { icon: tile.icon, fill: tile.fill, round: tile.round, tier: tile.tier },
-    name: tile.name,
+    // A kind the names table lacks: its group's word.
+    name: tile.name || (groupWorded(kind.group) ? t(`map.group.${kind.group}`) : ''),
     place: placeLine(floorName, m.area, mapName(on.id), places.value).join(' · '),
     hoyolab: hoyolabLink(on, m.x, m.z, locale.value),
   }
@@ -1030,6 +1083,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :only="onlyIn"
                 :marker-group="railMarker"
                 :kind-results="kindResults"
+                :kind-more="Math.max(0, kindsFound.length - kindResults.length)"
                 :failed="markersFailed"
                 closable
                 @kind="toggleKind"
@@ -1177,6 +1231,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :only="onlyIn"
         :marker-group="sheetMarker"
         :kind-results="kindResults"
+        :kind-more="Math.max(0, kindsFound.length - kindResults.length)"
         :failed="markersFailed"
         @kind="toggleKind"
         @all="setKinds"

@@ -133,11 +133,14 @@ export function parseMarkerIndex(json: unknown): MarkerIndex | null {
   if (idBase !== MARKER_ID_BASE) return null
   if (!Array.isArray(langs) || !langs.every((l) => typeof l === 'string')) return null
   if (!isObject(maps)) return null
-  const out: Record<string, MarkerMapEntry> = {}
+  // Lookups by any map or group key (`toString`, `__proto__`) find nothing they weren't given.
+  const out: Record<string, MarkerMapEntry> = Object.create(null)
   for (const [id, entry] of Object.entries(maps)) {
+    if (id === '__proto__') continue
     if (!isObject(entry) || !isInt(entry.scene) || !isObject(entry.groups)) return null
-    const groups: MarkerMapEntry['groups'] = {}
+    const groups: MarkerMapEntry['groups'] = Object.create(null)
     for (const [group, g] of Object.entries(entry.groups)) {
+      if (group === '__proto__') continue
       if (!isObject(g) || !isCount(g.n) || !isCount(g.bytes)) return null
       groups[group] = { n: g.n, bytes: g.bytes }
     }
@@ -202,18 +205,22 @@ export function mergeMarkerNames(own: MarkerNames, english: MarkerNames): Marker
 const STRIDE = 6
 
 /**
- * `<map>/<group>.json`, or null when malformed or of a newer format. Points
- * whose kind `kinds` does not know are skipped.
+ * `<map>/<group>.json`, or null when malformed or of a newer format, or when
+ * its marker numbers are not strictly ascending (the contract sorts them;
+ * `findMarker` searches by halves). Points whose kind `kinds` does not know
+ * are skipped.
  */
 export function parseMarkerPoints(json: unknown, kinds: MarkerKinds): MarkerGroup | null {
   if (!isObject(json) || !readable(json)) return null
   const points = json.points
   if (!Array.isArray(points) || points.length % STRIDE !== 0) return null
   let kept = 0
+  let last = 0
   for (let i = 0; i < points.length; i += STRIDE) {
     for (let j = 0; j < STRIDE; j++) if (!isInt(points[i + j])) return null
     const n = points[i] as number
-    if (n < 1 || n > MAX_ID - MARKER_ID_BASE) return null
+    if (n < 1 || n > MAX_ID - MARKER_ID_BASE || n <= last) return null
+    last = n
     if (kinds.byId.has(points[i + 1] as number)) kept++
   }
   const group = markerGroup(kept)
@@ -436,6 +443,21 @@ export function countByKind(group: MarkerGroup): Map<number, number> {
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   return counts
+}
+
+/**
+ * A loose upper bound on any marker number the live files can hold: twice
+ * the points over every map and group. Numbers are never reused, so
+ * removed markers leave gaps; twice the count leaves room for them while a
+ * made-up `?p=` far past it is refused without fetching a file.
+ */
+export function markerNumberBound(index: MarkerIndex): number {
+  let total = 0
+  for (const id in index.maps) {
+    const groups = index.maps[id]!.groups
+    for (const group in groups) total += groups[group]!.n
+  }
+  return total * 2
 }
 
 /** A group's point count on a map from the index (0 when it has no file there). */

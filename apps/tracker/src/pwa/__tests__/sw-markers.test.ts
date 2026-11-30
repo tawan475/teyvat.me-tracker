@@ -65,7 +65,8 @@ async function worker(answer: (url: string) => Response | Promise<Response>) {
     return responded
   }
   const kept = () => [...(caches.stores.get('gdt-markers-v1')?.keys() ?? [])]
-  return { get, asked, kept }
+  const drop = (url: string) => caches.stores.get('gdt-markers-v1')?.delete(url)
+  return { get, asked, kept, drop }
 }
 
 const index = (rev: string) =>
@@ -111,17 +112,93 @@ describe('service worker: marker files', () => {
     expect(sw.asked.filter((u) => u.endsWith('index.json'))).toHaveLength(3)
   })
 
-  it('drops the files of other revisions when an index is read', async () => {
+  it('keeps the revision before the new one, and drops older ones', async () => {
     let rev = '00000001'
     const sw = await worker((url) => (url.endsWith('index.json') ? index(rev) : new Response('{}')))
     await sw.get(`${MARKERS}index.json`)
-    await sw.get(`${MARKERS}00000001/kinds.json`)
+    await sw.get(`${MARKERS}00000001/teyvat/chests.json`)
+    // The index fetched revision 1's kinds before taking it.
+    expect(sw.kept().sort()).toEqual([
+      `${MARKERS}00000001/index.json`,
+      `${MARKERS}00000001/kinds.json`,
+      `${MARKERS}00000001/teyvat/chests.json`,
+      `${MARKERS}index.json`,
+    ])
+    rev = '00000002'
+    await sw.get(`${MARKERS}index.json`)
+    // Revision 1 stays (a tab that read it keeps working); 2's kinds came with its index.
+    expect(sw.kept().filter((u) => u.includes('/00000001/'))).toHaveLength(3)
+    expect(sw.kept()).toContain(`${MARKERS}00000002/kinds.json`)
+    // Read again: nothing dropped.
+    await sw.get(`${MARKERS}index.json`)
+    expect(sw.kept().filter((u) => u.includes('/00000001/'))).toHaveLength(3)
+    rev = '00000003'
+    await sw.get(`${MARKERS}index.json`)
+    expect(sw.kept().filter((u) => u.includes('/00000001/'))).toEqual([])
+    expect(sw.kept().filter((u) => u.includes('/00000002/'))).toHaveLength(2)
+    expect(sw.kept().filter((u) => u.includes('/00000003/'))).toHaveLength(2)
+    expect(sw.kept().length).toBeLessThanOrEqual(400)
+  })
+
+  it("keeps the old revision until the new one's kinds.json is cached", async () => {
+    let rev = '00000001'
+    let kindsDown = false
+    const sw = await worker((url) => {
+      if (url.endsWith('/index.json') && !url.includes('/0000000')) return index(rev)
+      if (url.endsWith('00000002/kinds.json') && kindsDown) throw new TypeError('offline')
+      return new Response('{}')
+    })
+    await sw.get(`${MARKERS}index.json`)
     await sw.get(`${MARKERS}00000001/teyvat/chests.json`)
     rev = '00000002'
-    await sw.get(`${MARKERS}00000002/kinds.json`)
-    expect(sw.kept()).toHaveLength(4)
+    kindsDown = true
+    // The network names 2, but its kinds can't be had: the page gets revision 1's index.
+    const answer = await sw.get(`${MARKERS}index.json`)
+    expect((await answer!.json<{ rev: string }>()).rev).toBe('00000001')
+    expect(sw.kept().filter((u) => u.includes('/00000001/'))).toHaveLength(3)
+    expect(sw.kept().some((u) => u.includes('/00000002/'))).toBe(false)
+    kindsDown = false
+    expect((await (await sw.get(`${MARKERS}index.json`))!.json<{ rev: string }>()).rev).toBe(
+      '00000002',
+    )
+  })
+
+  it('offline, answers the newest kept index whose kinds.json is kept', async () => {
+    let rev = '00000001'
+    let offline = false
+    const sw = await worker((url) => {
+      if (offline) throw new TypeError('offline')
+      return url.endsWith('index.json') ? index(rev) : new Response('{}')
+    })
     await sw.get(`${MARKERS}index.json`)
-    expect(sw.kept().sort()).toEqual([`${MARKERS}00000002/kinds.json`, `${MARKERS}index.json`])
+    rev = '00000002'
+    await sw.get(`${MARKERS}index.json`)
+    offline = true
+    expect((await (await sw.get(`${MARKERS}index.json`))!.json<{ rev: string }>()).rev).toBe(
+      '00000002',
+    )
+    // Nothing kept at all: the failure is passed on.
+    const empty = await worker(() => {
+      throw new TypeError('offline')
+    })
+    await expect(empty.get(`${MARKERS}index.json`)!).rejects.toThrow()
+  })
+
+  it("falls back to an older kept index when the newest one's kinds.json is gone", async () => {
+    let rev = '00000001'
+    let offline = false
+    const sw = await worker((url) => {
+      if (offline) throw new TypeError('offline')
+      return url.endsWith('index.json') ? index(rev) : new Response('{}')
+    })
+    await sw.get(`${MARKERS}index.json`)
+    rev = '00000002'
+    await sw.get(`${MARKERS}index.json`)
+    sw.drop(`${MARKERS}00000002/kinds.json`)
+    offline = true
+    expect((await (await sw.get(`${MARKERS}index.json`))!.json<{ rev: string }>()).rev).toBe(
+      '00000001',
+    )
   })
 
   it('does not keep an index it cannot read', async () => {

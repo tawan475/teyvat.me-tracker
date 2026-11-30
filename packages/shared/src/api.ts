@@ -331,6 +331,7 @@ export const userSettingsPatch = z
       })
       .strict()
       .nullable(),
+    mapMarkersSeen: z.number().int().min(0).max(1000),
   })
   .partial()
   .strict()

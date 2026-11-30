@@ -80,6 +80,8 @@ const props = defineProps<{
   markerGroup?: MarkerFlyout | null
   /** Marker kinds the search found (listed before the places). */
   kindResults?: readonly KindResult[]
+  /** Kinds found beyond those listed. */
+  kindMore?: number
   /** Markers could not load: the quiet Try again line. */
   failed?: boolean
 }>()
@@ -211,6 +213,7 @@ watch(() => !props.group && !props.markerGroup, focusField)
             <button
               type="button"
               class="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-surface-overlay"
+              :title="r.name"
               @click="$emit('kind-pick', r.id)"
             >
               <span class="disc" :style="{ background: r.fill }">
@@ -228,6 +231,9 @@ watch(() => !props.group && !props.markerGroup, focusField)
                 <span class="truncate text-xs text-text-muted">{{ r.group }}</span>
               </span>
             </button>
+          </li>
+          <li v-if="(kindMore ?? 0) > 0" class="px-1.5 py-1 text-xs text-text-muted">
+            {{ $t('map.moreResults', { n: formatNumber(kindMore ?? 0) }) }}
           </li>
           <li v-for="r in results" :key="r.id">
             <button
@@ -314,7 +320,7 @@ watch(() => !props.group && !props.markerGroup, focusField)
             :key="tier.id"
             role="listitem"
             class="flex min-w-0 items-center gap-1"
-            :title="$t('map.tierTitle', { n: tier.tier })"
+            :title="`${tier.name} · ${$t('map.tierTitle', { n: tier.tier })}`"
           >
             <span class="legend-disc" :style="{ background: tier.fill }" aria-hidden="true" />
             <span class="truncate">{{ tier.name }}</span>

@@ -62,7 +62,13 @@ import {
   type PinGeometry,
   type ProjectedGroup,
 } from '@/data/map-pins'
-import { PinAtlas, pinPicture, type PinLook, type PinPicture } from './map-pin-paint'
+import {
+  PinAtlas,
+  pinPicture,
+  type AtlasPicture,
+  type PinLook,
+  type PinPicture,
+} from './map-pin-paint'
 import {
   areaLabelsShownAt,
   clampLevel,
@@ -74,6 +80,7 @@ import {
   floorsShownAt,
   FLOOR_DIM,
   GAME_ZOOM,
+  coverShift,
   kForLevel,
   keepOnMap,
   kindShownAt,
@@ -937,7 +944,7 @@ function pinLook(
 
 /** A painted look and whether it is final (its icon came, or there is none to wait for). */
 interface PinEntry {
-  picture: PinPicture
+  picture: AtlasPicture
   icon: PinIcon | null | undefined
   final: boolean
 }
@@ -957,7 +964,14 @@ function pinPictureOf(kind: MarkerKind, found: boolean): PinPicture | null {
   // A look painted before its icon came is painted again once it has.
   const icon = entry?.icon ?? pinIconOf(kind, found)
   if (entry && !settled(icon) && icon === entry.icon) return entry.picture
-  const picture = pinAtlas.picture(pinGeo, pinLook(kind, found, false, icon), accent, dpr)
+  // A repaint keeps the look's box (same size): the atlas never grows with repaints.
+  const picture = pinAtlas.picture(
+    pinGeo,
+    pinLook(kind, found, false, icon),
+    accent,
+    dpr,
+    entry?.picture,
+  )
   if (!picture) return null
   entry = { picture, icon, final: settled(icon) }
   pinPictures[key] = entry
@@ -1138,11 +1152,13 @@ let pending: PendingCentre | null = null
 /**
  * Centres the view on game units (x, z), optionally at a zoom level. With
  * the id of a map not shown yet (search across maps), the centre waits
- * until the parent switches to that map.
+ * until the parent switches to that map. `below`: CSS px a card covers at
+ * the canvas's foot (a phone's sheet): the point goes to the middle of the
+ * part above it.
  */
-function centreOn(x: number, z: number, atLevel?: number, mapId?: string) {
+function centreOn(x: number, z: number, atLevel?: number, mapId?: string, below = 0) {
   if (mapId != null && mapId !== props.map.id) {
-    pending = { mapId, x, z, level: atLevel }
+    pending = { mapId, x, z, level: atLevel, below }
     return
   }
   pending = null
@@ -1151,7 +1167,9 @@ function centreOn(x: number, z: number, atLevel?: number, mapId?: string) {
   cy = at.py
   glide = null
   viewMoved = true
+  // Zooms about the view's centre, so the point stays there; then moved above the card.
   if (atLevel != null) setLevel(atLevel)
+  cy += coverShift(below, H, kNow())
   dirty()
 }
 
@@ -1165,10 +1183,12 @@ function openMap() {
   readFarthest()
   const { px, py } = scene.value
   const v = openView(props.map, px, py, zoomLevel.value, pending, farthest)
+  const below = pending?.mapId === props.map.id ? (pending.below ?? 0) : 0
   pending = null
   cx = v.cx
   cy = v.cy
   level = v.level
+  cy += coverShift(below, H, kNow())
   glide = null
   shownGroup = undefined
   if (zoomLevel.value !== level) zoomLevel.value = level

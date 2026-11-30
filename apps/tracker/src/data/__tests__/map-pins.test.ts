@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { markerGroup, type MarkerKind } from '../map-markers'
 import { nearestHit } from '../map-model'
 import {
+  AtlasPacker,
   buildMarkerScene,
   MARKER_DRAW_CAP,
   PIN_FILL,
@@ -191,5 +192,36 @@ describe('marker scene and walk', () => {
     walkMarkers(scene, 0, 0, 1000, 1000, alpha, -1, out, result)
     expect(result).toEqual({ count: 4000, capped: true })
     expect(out[0]).toBe(scene.grid.items[0])
+  })
+})
+
+describe('the pin atlas', () => {
+  it('packs boxes in rows, then pages', () => {
+    const atlas = new AtlasPacker(100)
+    const a = atlas.place(40, 30)!
+    const b = atlas.place(40, 20)!
+    const c = atlas.place(40, 10)!
+    expect([a.page, a.x, a.y]).toEqual([0, 0, 0])
+    expect([b.page, b.x, b.y]).toEqual([0, 40, 0])
+    // The row is full: the next row starts under its tallest box.
+    expect([c.page, c.x, c.y]).toEqual([0, 0, 30])
+    expect(atlas.place(101, 10)).toBeNull()
+    const d = atlas.place(90, 80)!
+    expect([d.page, d.x, d.y]).toEqual([1, 0, 0])
+    expect(atlas.pages).toBe(2)
+  })
+
+  it('gives a repainted look its own box back when the size is the same', () => {
+    const atlas = new AtlasPacker(100)
+    const first = atlas.place(30, 30)!
+    atlas.place(30, 30)
+    for (let i = 0; i < 50; i++) expect(atlas.place(30, 30, first)).toBe(first)
+    // The atlas did not grow: the next new look goes right after the second.
+    expect(atlas.place(30, 30)).toMatchObject({ page: 0, x: 60, y: 0 })
+    expect(atlas.pages).toBe(1)
+    // Another size takes a new box; a box from before a clear is not reused.
+    expect(atlas.place(20, 30, first)).not.toBe(first)
+    atlas.clear()
+    expect(atlas.place(30, 30, first)).not.toBe(first)
   })
 })

@@ -6,6 +6,7 @@
  * from `src/data/map-pins.ts`.
  */
 import {
+  AtlasPacker,
   PIN_BADGE,
   PIN_LIGHT,
   PIN_PIP_EDGE,
@@ -13,6 +14,7 @@ import {
   PIN_WHITE,
   pinExtent,
   pipCentres,
+  type AtlasBox,
   type PinGeometry,
 } from '@/data/map-pins'
 
@@ -209,47 +211,50 @@ export function pinPicture(
   return picture
 }
 
-/** Atlas pages' side (device px): ~300 looks a page at a pixel ratio of 2. */
-const PAGE = 2048
+/** An atlas picture with its box (what `PinAtlas.picture` takes back to repaint in place). */
+export interface AtlasPicture extends PinPicture {
+  box: AtlasBox
+}
 
 /**
  * Pin pictures packed in rows on a few large canvases, so a frame's pins
  * mostly come from one source (the browser batches those draws). A look
- * painted again (its icon came) takes a new box; `clear` drops every page.
+ * painted again (its icon came) is given its old picture and keeps its box
+ * when the size is the same; `clear` drops every page.
  */
 export class PinAtlas {
   private pages: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D }[] = []
-  private x = 0
-  private y = 0
-  private row = 0
+  private packer = new AtlasPacker()
 
   clear(): void {
     for (const page of this.pages) page.canvas.width = page.canvas.height = 0
     this.pages = []
-    this.x = this.y = this.row = 0
+    this.packer.clear()
   }
 
-  picture(geo: PinGeometry, look: PinLook, accent: string, dpr: number): PinPicture | null {
-    const box = paintLayer(geo, look, accent, dpr)
-    if (!box || box.w > PAGE || box.h > PAGE) return null
-    if (this.x + box.w > PAGE) {
-      this.x = 0
-      this.y += this.row
-      this.row = 0
-    }
-    if (!this.pages.length || this.y + box.h > PAGE) {
+  picture(
+    geo: PinGeometry,
+    look: PinLook,
+    accent: string,
+    dpr: number,
+    before?: AtlasPicture | null,
+  ): AtlasPicture | null {
+    const paint = paintLayer(geo, look, accent, dpr)
+    if (!paint) return null
+    const reuse =
+      before && this.pages[before.box.page]?.canvas === before.canvas ? before.box : null
+    const box = this.packer.place(paint.w, paint.h, reuse)
+    if (!box) return null
+    while (this.pages.length < this.packer.pages) {
       const canvas = document.createElement('canvas')
-      canvas.width = canvas.height = PAGE
+      canvas.width = canvas.height = this.packer.side
       const g = canvas.getContext('2d')
       if (!g) return null
       this.pages.push({ canvas, g })
-      this.x = this.y = this.row = 0
     }
-    const page = this.pages[this.pages.length - 1]!
-    const picture: PinPicture = { canvas: page.canvas, sx: this.x, sy: this.y, ...box }
-    stamp(page.g, this.x, this.y, box.w, box.h, dpr)
-    this.x += box.w
-    this.row = Math.max(this.row, box.h)
-    return picture
+    const page = this.pages[box.page]!
+    if (box === reuse) page.g.clearRect(box.x, box.y, box.w, box.h)
+    stamp(page.g, box.x, box.y, box.w, box.h, dpr)
+    return { canvas: page.canvas, sx: box.x, sy: box.y, ...paint, box }
   }
 }

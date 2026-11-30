@@ -122,6 +122,8 @@ const emit = defineEmits<{
   'marker-all': [ids: number[]]
   'kind-pick': [id: number]
   retry: []
+  /** The confirm box's "import from HoYoLAB's map" line. */
+  import: []
 }>()
 
 const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
@@ -556,6 +558,13 @@ watch(() => !props.group && !props.markerGroup, focusField)
             {{ $t('map.bulk.cancel') }}
           </UiButton>
         </div>
+        <button
+          type="button"
+          class="justify-self-start text-xs font-medium text-accent-text underline-offset-2 hover:underline"
+          @click="emit('import')"
+        >
+          {{ $t('map.import.link') }}
+        </button>
       </template>
     </div>
 

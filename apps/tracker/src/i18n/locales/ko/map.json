@@ -157,5 +157,32 @@
     "reportFailed": "신고하지 못했습니다",
     "deleteFailed": "삭제하지 못했습니다",
     "restoreFailed": "복원하지 못했습니다"
+  },
+  "import": {
+    "link": "또는 HoYoLAB 지도에서 표시 가져오기",
+    "title": "HoYoLAB 지도에서 가져오기",
+    "steps": "먼저 hoyolab.com에 로그인하고, 각 링크를 연 뒤 페이지를 저장(Ctrl+S)하거나 전체 텍스트를 복사하세요. 그 파일을 여기에 놓거나 텍스트를 붙여 넣으세요.",
+    "drop": "저장한 파일을 여기에 놓기",
+    "browse": "파일 선택",
+    "paste": "또는 복사한 텍스트를 여기에 붙여 넣기(Ctrl+V)",
+    "pasted": "붙여 넣은 텍스트 {n}",
+    "marks": "표시 {n}개",
+    "maps": "지도 {n}개",
+    "preview": "{maps}에서 {marks}",
+    "leftOut": "제외한 워프 포인트와 신상: {n}개. 이들은 Capture에서 가져옵니다.",
+    "none": "이 파일들에는 가져올 표시가 없습니다.",
+    "import": "가져오기",
+    "close": "닫기",
+    "result": "{added}개 추가, {already}개 이미 표시됨, {unknown}개는 저희 지도에 없음",
+    "needsAccount": "가져오려면 계정이 필요합니다: 표시는 저희 서버에서 지도와 대조됩니다.",
+    "unavailable": "이 사이트에서는 표시 가져오기를 사용할 수 없습니다.",
+    "failed": "가져오기에 실패했습니다. 다시 시도하세요.",
+    "refused": {
+      "credential": "로그인 쿠키나 토큰이 들어 있습니다. 읽지 않았고 아무것도 보내지 않았습니다: 링크가 보여 주는 내용만 저장하세요.",
+      "retcode": "HoYoLAB 응답: \"{message}\". hoyolab.com에 로그인한 뒤 링크를 다시 여세요.",
+      "unknown": "HoYoLAB 표시 목록이 없습니다.",
+      "tooBig": "{mb}MB가 넘는 파일은 읽지 않습니다.",
+      "tooMany": "한 번에 최대 {n}개까지 가져올 수 있습니다."
+    }
   }
 }

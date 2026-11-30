@@ -157,5 +157,32 @@
     "reportFailed": "檢舉失敗",
     "deleteFailed": "刪除失敗",
     "restoreFailed": "還原失敗"
+  },
+  "import": {
+    "link": "或從 HoYoLAB 地圖匯入你的標記",
+    "title": "從 HoYoLAB 地圖匯入",
+    "steps": "先在 hoyolab.com 登入；開啟每個連結；儲存頁面（Ctrl+S）或複製其全部文字。然後把檔案拖到這裡或貼上文字。",
+    "drop": "把儲存的檔案拖到這裡",
+    "browse": "選擇檔案",
+    "paste": "或在此貼上複製的文字（Ctrl+V）",
+    "pasted": "貼上的文字 {n}",
+    "marks": "{n} 個標記",
+    "maps": "{n} 張地圖",
+    "preview": "{maps}中的{marks}",
+    "leftOut": "已略去傳送錨點和神像：{n} 個。它們來自 Capture。",
+    "none": "這些檔案中沒有可匯入的標記。",
+    "import": "匯入",
+    "close": "關閉",
+    "result": "已新增 {added} 個，已標記 {already} 個，{unknown} 個不在我們的地圖上",
+    "needsAccount": "匯入需要帳號：你的標記在我們的伺服器上與地圖比對。",
+    "unavailable": "本站不提供標記匯入。",
+    "failed": "匯入失敗，請再試一次。",
+    "refused": {
+      "credential": "其中含有登入 Cookie 或權杖。未讀取，也未傳送任何內容：只儲存連結顯示的內容。",
+      "retcode": "HoYoLAB 回覆「{message}」。請在 hoyolab.com 登入後重新開啟連結。",
+      "unknown": "其中沒有 HoYoLAB 標記清單。",
+      "tooBig": "超過 {mb} MB 的檔案不會讀取。",
+      "tooMany": "一次最多匯入 {n} 個標記。"
+    }
   }
 }

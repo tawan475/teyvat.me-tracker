@@ -157,5 +157,32 @@
     "reportFailed": "Không báo cáo được",
     "deleteFailed": "Không xóa được",
     "restoreFailed": "Không khôi phục được"
+  },
+  "import": {
+    "link": "hoặc nhập đánh dấu của bạn từ bản đồ HoYoLAB",
+    "title": "Nhập từ bản đồ HoYoLAB",
+    "steps": "Đăng nhập hoyolab.com trước; mở từng liên kết; lưu trang (Ctrl+S) hoặc sao chép toàn bộ chữ. Sau đó thả tệp vào đây hoặc dán chữ.",
+    "drop": "Thả các tệp đã lưu vào đây",
+    "browse": "Chọn tệp",
+    "paste": "Hoặc dán chữ đã sao chép vào đây (Ctrl+V)",
+    "pasted": "Chữ đã dán {n}",
+    "marks": "{n} đánh dấu",
+    "maps": "{n} bản đồ",
+    "preview": "{marks} trên {maps}",
+    "leftOut": "Đã bỏ qua điểm dịch chuyển và tượng: {n}. Những thứ này lấy từ Capture.",
+    "none": "Các tệp này không có đánh dấu nào để nhập.",
+    "import": "Nhập",
+    "close": "Đóng",
+    "result": "Đã thêm {added}, đã đánh dấu sẵn {already}, không có trên bản đồ của chúng tôi {unknown}",
+    "needsAccount": "Cần tài khoản để nhập: đánh dấu của bạn được khớp với bản đồ trên máy chủ của chúng tôi.",
+    "unavailable": "Trang này không hỗ trợ nhập đánh dấu.",
+    "failed": "Nhập thất bại. Hãy thử lại.",
+    "refused": {
+      "credential": "có chứa cookie hoặc token đăng nhập. Không được đọc và không gửi gì cả: chỉ lưu những gì liên kết hiển thị.",
+      "retcode": "HoYoLAB trả lời \"{message}\". Đăng nhập hoyolab.com rồi mở lại liên kết.",
+      "unknown": "không có danh sách đánh dấu HoYoLAB.",
+      "tooBig": "tệp trên {mb} MB không được đọc.",
+      "tooMany": "tối đa {n} đánh dấu mỗi lần nhập."
+    }
   }
 }

@@ -157,5 +157,32 @@
     "reportFailed": "Gagal melaporkan",
     "deleteFailed": "Gagal menghapus",
     "restoreFailed": "Gagal memulihkan"
+  },
+  "import": {
+    "link": "atau impor tandamu dari peta HoYoLAB",
+    "title": "Impor dari peta HoYoLAB",
+    "steps": "Masuk di hoyolab.com dulu; buka setiap tautan; simpan halamannya (Ctrl+S) atau salin semua teksnya. Lalu letakkan berkasnya di sini atau tempel teksnya.",
+    "drop": "Letakkan berkas yang disimpan di sini",
+    "browse": "Pilih berkas",
+    "paste": "Atau tempel teks yang disalin di sini (Ctrl+V)",
+    "pasted": "Teks tempelan {n}",
+    "marks": "{n} tanda",
+    "maps": "{n} peta",
+    "preview": "{marks} di {maps}",
+    "leftOut": "Titik teleportasi dan patung dilewati: {n}. Itu datang dari Capture.",
+    "none": "Tidak ada tanda untuk diimpor di berkas ini.",
+    "import": "Impor",
+    "close": "Tutup",
+    "result": "{added} ditambahkan, {already} sudah ditandai, {unknown} tidak ada di peta kami",
+    "needsAccount": "Impor butuh akun: tandamu dicocokkan dengan peta kami di server kami.",
+    "unavailable": "Impor tanda tidak tersedia di situs ini.",
+    "failed": "Impor gagal. Coba lagi.",
+    "refused": {
+      "credential": "isinya memuat cookie atau token masuk. Tidak dibaca dan tidak ada yang dikirim: simpan hanya yang ditampilkan tautan.",
+      "retcode": "HoYoLAB menjawab \"{message}\". Masuk di hoyolab.com lalu buka tautannya lagi.",
+      "unknown": "tidak ada daftar tanda HoYoLAB di dalamnya.",
+      "tooBig": "berkas di atas {mb} MB tidak dibaca.",
+      "tooMany": "paling banyak {n} tanda per impor."
+    }
   }
 }

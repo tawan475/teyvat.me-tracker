@@ -157,5 +157,32 @@
     "reportFailed": "No se pudo denunciar",
     "deleteFailed": "No se pudo eliminar",
     "restoreFailed": "No se pudo restaurar"
+  },
+  "import": {
+    "link": "o importa tus marcas del mapa de HoYoLAB",
+    "title": "Importar del mapa de HoYoLAB",
+    "steps": "Primero inicia sesión en hoyolab.com; abre cada enlace; guarda la página (Ctrl+S) o copia todo su texto. Luego suelta los archivos aquí o pega el texto.",
+    "drop": "Suelta aquí los archivos guardados",
+    "browse": "Elegir archivos",
+    "paste": "O pega aquí el texto copiado (Ctrl+V)",
+    "pasted": "Texto pegado {n}",
+    "marks": "{n} marca | {n} marcas",
+    "maps": "{n} mapa | {n} mapas",
+    "preview": "{marks} en {maps}",
+    "leftOut": "Puntos de teletransporte y estatuas omitidos: {n}. Esos vienen de Capture.",
+    "none": "No hay marcas que importar en estos archivos.",
+    "import": "Importar",
+    "close": "Cerrar",
+    "result": "{added} añadidas, {already} ya marcadas, {unknown} no están en nuestro mapa",
+    "needsAccount": "Importar requiere una cuenta: tus marcas se comparan con nuestro mapa en nuestro servidor.",
+    "unavailable": "Importar marcas no está disponible en este sitio.",
+    "failed": "La importación falló. Inténtalo de nuevo.",
+    "refused": {
+      "credential": "contiene una cookie o un token de inicio de sesión. No se leyó y no se envió nada: guarda solo lo que muestra el enlace.",
+      "retcode": "HoYoLAB respondió \"{message}\". Inicia sesión en hoyolab.com y vuelve a abrir el enlace.",
+      "unknown": "no contiene una lista de marcas de HoYoLAB.",
+      "tooBig": "los archivos de más de {mb} MB no se leen.",
+      "tooMany": "como máximo {n} marcas por importación."
+    }
   }
 }

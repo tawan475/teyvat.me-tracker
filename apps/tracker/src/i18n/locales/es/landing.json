@@ -210,7 +210,7 @@
       "snapshots": "Personajes, armas, artefactos, materiales, logros, perfil (nombre, UID, RA, firma, cumpleaños, tarjeta, foto de perfil), tareas, récords de contenido final",
       "wishes": "Cada deseo: objeto, gachapón, hora",
       "live": "Cambios desde tu última captura, puntos diarios del gráfico",
-      "planner": "Objetivos, marcas, cambios a mano, resina, ajustes de la cuenta",
+      "planner": "Objetivos, marcas, cambios a mano, resina, ajustes de la cuenta, puntos del mapa marcados como encontrados. Una importación del mapa de HoYoLAB lee solo los archivos que sueltas y nos envía solo números de punto: Teyvat.me nunca contacta con HoYoLAB.",
       "account": "Usuario, correo (opcional), contraseña, Discord o Google vinculados, llaves de acceso",
       "devices": "Nombre del navegador o la app, dirección IP, país y ciudad, último uso",
       "keys": "Clave de importación, tokens de API: guardados como hashes",

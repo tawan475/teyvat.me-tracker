@@ -157,5 +157,32 @@
     "reportFailed": "Segnalazione non riuscita",
     "deleteFailed": "Eliminazione non riuscita",
     "restoreFailed": "Ripristino non riuscito"
+  },
+  "import": {
+    "link": "oppure importa i tuoi segni dalla mappa di HoYoLAB",
+    "title": "Importa dalla mappa di HoYoLAB",
+    "steps": "Prima accedi su hoyolab.com; apri ogni link; salva la pagina (Ctrl+S) o copia tutto il testo. Poi trascina qui i file o incolla il testo.",
+    "drop": "Trascina qui i file salvati",
+    "browse": "Scegli file",
+    "paste": "Oppure incolla qui il testo copiato (Ctrl+V)",
+    "pasted": "Testo incollato {n}",
+    "marks": "{n} segno | {n} segni",
+    "maps": "{n} mappa | {n} mappe",
+    "preview": "{marks} su {maps}",
+    "leftOut": "Punti di teletrasporto e statue lasciati fuori: {n}. Quelli arrivano da Capture.",
+    "none": "Nessun segno da importare in questi file.",
+    "import": "Importa",
+    "close": "Chiudi",
+    "result": "{added} aggiunti, {already} già segnati, {unknown} non sulla nostra mappa",
+    "needsAccount": "L’importazione richiede un account: i tuoi segni vengono abbinati alla nostra mappa sul nostro server.",
+    "unavailable": "L’importazione dei segni non è disponibile su questo sito.",
+    "failed": "Importazione non riuscita. Riprova.",
+    "refused": {
+      "credential": "contiene un cookie o un token di accesso. Non è stato letto e non è stato inviato nulla: salva solo ciò che mostra il link.",
+      "retcode": "HoYoLAB ha risposto \"{message}\". Accedi su hoyolab.com e riapri il link.",
+      "unknown": "non contiene un elenco di segni di HoYoLAB.",
+      "tooBig": "i file oltre {mb} MB non vengono letti.",
+      "tooMany": "al massimo {n} segni per importazione."
+    }
   }
 }

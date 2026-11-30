@@ -210,7 +210,7 @@
       "snapshots": "Characters, weapons, artifacts, materials, achievements, profile (name, UID, AR, signature, birthday, namecard, profile picture), tasks, endgame records",
       "wishes": "Every pull: item, banner, time",
       "live": "Changes since your last snapshot, daily chart points",
-      "planner": "Goals, ticks, hand edits, resin, account settings",
+      "planner": "Goals, ticks, hand edits, resin, account settings, map points marked found. An import from HoYoLAB's map reads only the files you drop in and sends us only point numbers: Teyvat.me never contacts HoYoLAB.",
       "account": "Username, email (optional), password, linked Discord or Google, passkeys",
       "devices": "Browser or app name, IP address, country and city, last seen",
       "keys": "Import key, API tokens: stored as hashes",

@@ -1022,6 +1022,24 @@ holding one blob, never a row per marker:
   then the oldest openings), a blob is never inflated past 8 MB. Removable as
   the part `chests`.
 
+**Importing a player's HoYoLAB marks.** The bulk mark's confirm box links a
+dialog (`components/map/MapMarksImportDialog.vue`): the player, signed in at
+hoyolab.com, opens one link per HoYoLAB map, saves or copies what it shows and
+drops or pastes it here. The browser reads it (`src/data/map-marks-import.ts`:
+refuses anything that looks like a sign-in cookie or token, unsent; leaves
+waypoints and statues to Capture) and sends only (map id, point id) pairs to
+`POST /api/accounts/:id/map-marks/import` (`{source: 'h', points}`, at most
+20,000 pairs and 512 KB; edit; `IMPORT_LIMITER` per user). The Worker looks
+them up in `map_import_ids` (migration 0047, WITHOUT ROWID: source, map,
+point → our number `n` and scene; one batch) and merges the numbers per scene
+through the PATCH's merge, answering `{matched, unknown, alreadyMarked,
+scenes}`; it never logs the pairs and keeps nothing but the marks. The site
+never contacts HoYoLAB. The table ships **empty**: the operator fills it from
+gi-cdn's private id map (gi-cdn `pnpm run markers-import-ids` writes the SQL
+and prints the `wrangler d1 execute gdt --remote --file=…` commands; rerun it
+after a marker build adds numbers). A site with the table empty (self-hosting)
+answers 503 `import_unavailable`.
+
 **Never deploy a Worker older than this one once Capture sends `gi_chests`:**
 older code cannot read snapshot metas that name the 17th switch.
 

@@ -35,6 +35,7 @@ import type {
   LivePointsResponse,
   MapChestsPatchResponse,
   MapChestsResponse,
+  MapMarksImportResponse,
   MapMarksPatchResponse,
   MapMarksResponse,
   MeResponse,
@@ -468,6 +469,18 @@ export const api = {
           ...(options.keepalive ? { keepalive: true } : {}),
         }),
       () => demoMapMarks(body),
+    ),
+  /**
+   * A player's own HoYoLAB map marks, as (map id, point id) pairs: translated
+   * on the server and merged into the marks (503 `import_unavailable` on a
+   * site without the translation table).
+   */
+  importMapMarks: (id: number, body: { source: 'h'; points: [number, number][] }) =>
+    accountWrite(id, () =>
+      requestJson<MapMarksImportResponse>(`/api/accounts/${id}/map-marks/import`, {
+        method: 'POST',
+        json: body,
+      }),
     ),
   /** The chests Capture saw on the map, one blob per scene (`@gdt/shared` chests.ts). Never `?at=`. */
   mapChests: (id: number) =>

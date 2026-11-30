@@ -22,6 +22,7 @@ import {
   achievementMarksPatch,
   anecdoteMarksPatch,
   mapChestsPatch,
+  mapMarksImport,
   mapMarksPatch,
   plannerStatePatch,
   plannerTargetsPatch,
@@ -32,6 +33,7 @@ import {
   type CurrentOverride,
   type MapChestsPatchResponse,
   type MapChestsResponse,
+  type MapMarksImportResponse,
   type MapMarksPatchResponse,
   type MapMarksResponse,
   type InventoryAdjustment,
@@ -47,11 +49,12 @@ import { getDb } from '../db/client'
 import type { AppEnv } from '../env'
 import { accountEtag, bodyEtag, checkEtag } from '../lib/etag'
 import { D1Meter } from '../lib/meter'
-import { ApiError, idParam, parseJson } from '../lib/http'
+import { ApiError, idParam, parseJson, rateLimit, validate } from '../lib/http'
 import { requireUser } from '../lib/session'
 import { assertAccount, loadAccount } from '../services/accounts'
 import { changeMapChest, chestsUpdatedAt, readMapChests } from '../services/map-chests'
 import { changeMapMarks, readMapMarks } from '../services/map-marks'
+import { importMapMarks } from '../services/map-marks-import'
 import {
   AT_SQL,
   SINCE_SQL,
@@ -68,6 +71,9 @@ import {
   notifyUser,
   senderTab,
 } from '../services/live'
+
+/** Bytes a HoYoLAB marks import may send (20,000 pairs are about 400 KB). */
+const MAP_IMPORT_BODY_LIMIT = 512 * 1024
 
 const SELECT_MARKS =
   'SELECT achievement_id AS id FROM achievement_marks WHERE account_id = ?1 ORDER BY achievement_id'
@@ -426,6 +432,45 @@ export const progress = new Hono<AppEnv>()
       )
     }
     return c.json<MapMarksPatchResponse>(answer)
+  })
+
+  /**
+   * A player's own marks from HoYoLAB's map (services/map-marks-import.ts):
+   * (map id, point id) pairs translated by the private `map_import_ids`
+   * table and merged into the marks like the PATCH. 503 `import_unavailable`
+   * on a site whose table is empty. Never logs the pairs.
+   */
+  .post('/:id/map-marks/import', async (c) => {
+    const id = idParam(c, 'id')
+    if (Number(c.req.header('content-length') ?? 0) > MAP_IMPORT_BODY_LIMIT) {
+      throw new ApiError(413, 'too_large', 'Too many marks in one request')
+    }
+    const text = await c.req.text()
+    if (text.length > MAP_IMPORT_BODY_LIMIT) {
+      throw new ApiError(413, 'too_large', 'Too many marks in one request')
+    }
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    } catch {
+      throw new ApiError(400, 'invalid_json', 'Request body must be JSON')
+    }
+    const body = validate(mapMarksImport, json)
+    const meter = new D1Meter()
+    const d1 = meter.wrap(c.env.DB)
+    await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
+    await rateLimit(c.env.IMPORT_LIMITER, `map-import:user:${c.get('userId')}`)
+    const { answer, listeners } = await importMapMarks(d1, id, body.source, body.points)
+    meter.report(c)
+    if (listeners) {
+      notifyAccount(
+        c,
+        listeners,
+        { type: 'planner', accountId: id, ...senderTab(c) },
+        c.get('userId'),
+      )
+    }
+    return c.json<MapMarksImportResponse>(answer)
   })
 
   /**

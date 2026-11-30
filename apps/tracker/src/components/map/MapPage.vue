@@ -134,6 +134,7 @@ import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
 import MapDetail, { type ChestCapture } from './MapDetail.vue'
 import MapFloorPicker from './MapFloorPicker.vue'
+import MapMarksImportDialog from './MapMarksImportDialog.vue'
 import MapKindPanel, {
   type BulkMark,
   type KindResult,
@@ -228,6 +229,17 @@ const marks = useMapMarks({
   scene: () => map.value?.scene ?? null,
   readOnly: () => inspectOnly || props.account?.access === 'viewer',
 })
+/** The HoYoLAB marks import (T7), opened from the bulk mark's confirm box. */
+const importOpen = ref(false)
+/** Our names of HoYoLAB's maps, by their map id. */
+const hoyolabMapNames = computed(
+  () =>
+    new Map(
+      (data.value?.maps ?? []).flatMap((m) =>
+        m.hoyolab ? [[m.hoyolab.mapId, mapName(m.id)] as const] : [],
+      ),
+    ),
+)
 /** The chests the account's Capture saw (T6), matched to the markers further down. */
 const chests = useMapChests({
   account: () => props.account,
@@ -1372,6 +1384,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 @marker-all="setMarkers"
                 @kind-pick="pickKind"
                 @retry="retryMarkers"
+                @import="importOpen = true"
                 @hide="toggleHide"
                 @pick="pickResult"
                 @close="flyout = null"
@@ -1531,6 +1544,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         @marker-all="setMarkers"
         @kind-pick="pickKind"
         @retry="retryMarkers"
+        @import="importOpen = true"
         @hide="toggleHide"
         @pick="pickResult"
         @clear="saveAreas([])"
@@ -1548,6 +1562,14 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         </UiButton>
       </template>
     </UiModal>
+
+    <MapMarksImportDialog
+      :open="importOpen"
+      :account="account"
+      :map-names="hoyolabMapNames"
+      @close="importOpen = false"
+      @imported="marks.reload()"
+    />
 
     <UiModal :open="regionsOpen" :title="$t('map.regions')" sheet @close="regionsOpen = false">
       <MapRegionPanel

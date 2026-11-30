@@ -410,6 +410,26 @@ export const mapMarks = sqliteTable(
 )
 
 /**
+ * HoYoLAB's map points to our marker numbers (migration 0047, WITHOUT
+ * ROWID): the translation behind `POST /api/accounts/:id/map-marks/import`.
+ * `source` 'h' = HoYoLAB, `map` / `point` its map and point ids, `n` our
+ * marker number, `scene` our scene of that marker's map. Shipped empty: the
+ * operator fills it from gi-cdn's private id map (`pnpm run
+ * markers-import-ids`); without rows the import answers 503.
+ */
+export const mapImportIds = sqliteTable(
+  'map_import_ids',
+  {
+    source: text('source').notNull(),
+    map: integer('map').notNull(),
+    point: integer('point').notNull(),
+    n: integer('n').notNull(),
+    scene: integer('scene').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.map, t.point] })],
+)
+
+/**
  * The chests Capture saw on the map (migration 0046; `gi_chests`,
  * `@gdt/shared` chests.ts): ONE row per account and scene, every upload
  * that carries `gi_chests` merged in (latest wins per chest), never a row per

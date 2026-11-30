@@ -210,7 +210,7 @@
       "snapshots": "Personnages, armes, artéfacts, matériaux, succès, profil (nom, UID, NA, signature, anniversaire, thème, photo de profil), tâches, records de fin de jeu",
       "wishes": "Chaque vœu : objet, bannière, heure",
       "live": "Les changements depuis votre dernier instantané, les points quotidiens du graphique",
-      "planner": "Objectifs, coches, modifications à la main, résine, réglages du compte",
+      "planner": "Objectifs, coches, modifications à la main, résine, réglages du compte, points de la carte marqués trouvés. Un import depuis la carte de HoYoLAB ne lit que les fichiers que vous déposez et ne nous envoie que des numéros de points : Teyvat.me ne contacte jamais HoYoLAB.",
       "account": "Nom d'utilisateur, e-mail (facultatif), mot de passe, Discord ou Google liés, clés d'accès",
       "devices": "Nom du navigateur ou de l'appli, adresse IP, pays et ville, dernière utilisation",
       "keys": "Clé d'import, jetons d'API : gardés sous forme de hachages",

@@ -157,5 +157,32 @@
     "reportFailed": "Signalement impossible",
     "deleteFailed": "Suppression impossible",
     "restoreFailed": "Rétablissement impossible"
+  },
+  "import": {
+    "link": "ou importez vos marques depuis la carte de HoYoLAB",
+    "title": "Importer depuis la carte de HoYoLAB",
+    "steps": "Connectez-vous d’abord sur hoyolab.com ; ouvrez chaque lien ; enregistrez la page (Ctrl+S) ou copiez tout son texte. Déposez ensuite les fichiers ici ou collez le texte.",
+    "drop": "Déposez ici les fichiers enregistrés",
+    "browse": "Choisir des fichiers",
+    "paste": "Ou collez ici le texte copié (Ctrl+V)",
+    "pasted": "Texte collé {n}",
+    "marks": "{n} marque | {n} marques",
+    "maps": "{n} carte | {n} cartes",
+    "preview": "{marks} sur {maps}",
+    "leftOut": "Points de téléportation et statues laissés de côté : {n}. Ils viennent de Capture.",
+    "none": "Aucune marque à importer dans ces fichiers.",
+    "import": "Importer",
+    "close": "Fermer",
+    "result": "{added} ajoutées, {already} déjà marquées, {unknown} absentes de notre carte",
+    "needsAccount": "L’import demande un compte : vos marques sont associées à notre carte sur notre serveur.",
+    "unavailable": "L’import de marques n’est pas disponible sur ce site.",
+    "failed": "L’import a échoué. Réessayez.",
+    "refused": {
+      "credential": "il contient un cookie ou un jeton de connexion. Il n’a pas été lu et rien n’a été envoyé : enregistrez seulement ce que le lien affiche.",
+      "retcode": "HoYoLAB a répondu « {message} ». Connectez-vous sur hoyolab.com et rouvrez le lien.",
+      "unknown": "aucune liste de marques HoYoLAB dedans.",
+      "tooBig": "les fichiers de plus de {mb} Mo ne sont pas lus.",
+      "tooMany": "{n} marques au plus par import."
+    }
   }
 }

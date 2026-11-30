@@ -157,5 +157,32 @@
     "reportFailed": "Bildirilemedi",
     "deleteFailed": "Silinemedi",
     "restoreFailed": "Geri getirilemedi"
+  },
+  "import": {
+    "link": "ya da işaretlerini HoYoLAB haritasından içe aktar",
+    "title": "HoYoLAB haritasından içe aktar",
+    "steps": "Önce hoyolab.com'da oturum aç; her bağlantıyı aç; sayfayı kaydet (Ctrl+S) ya da tüm metnini kopyala. Sonra dosyaları buraya bırak ya da metni yapıştır.",
+    "drop": "Kaydedilen dosyaları buraya bırak",
+    "browse": "Dosya seç",
+    "paste": "Ya da kopyalanan metni buraya yapıştır (Ctrl+V)",
+    "pasted": "Yapıştırılan metin {n}",
+    "marks": "{n} işaret",
+    "maps": "{n} harita",
+    "preview": "{maps} içinde {marks}",
+    "leftOut": "Dışarıda bırakılan ışınlanma noktaları ve heykeller: {n}. Bunlar Capture'dan gelir.",
+    "none": "Bu dosyalarda içe aktarılacak işaret yok.",
+    "import": "İçe aktar",
+    "close": "Kapat",
+    "result": "{added} eklendi, {already} zaten işaretli, {unknown} haritamızda yok",
+    "needsAccount": "İçe aktarmak için hesap gerekir: işaretlerin sunucumuzda haritamızla eşleştirilir.",
+    "unavailable": "Bu sitede işaret içe aktarma yok.",
+    "failed": "İçe aktarma başarısız oldu. Yeniden dene.",
+    "refused": {
+      "credential": "içinde oturum açma çerezi ya da belirteci var. Okunmadı ve hiçbir şey gönderilmedi: yalnızca bağlantının gösterdiğini kaydet.",
+      "retcode": "HoYoLAB \"{message}\" yanıtını verdi. hoyolab.com'da oturum açıp bağlantıyı yeniden aç.",
+      "unknown": "içinde HoYoLAB işaret listesi yok.",
+      "tooBig": "{mb} MB üstündeki dosyalar okunmaz.",
+      "tooMany": "bir içe aktarmada en fazla {n} işaret."
+    }
   }
 }

@@ -62,7 +62,7 @@ const TRIES = 3
  * when the stored blob is of a format this Worker can't read (it is never
  * overwritten), 422 `too_many_marks` past the per-scene limit. A change
  * that leaves the bytes as they are writes nothing (`changed` false: no
- * live event either).
+ * live event either). `added`: the count's growth (new count minus old).
  */
 export async function changeMapMarks(
   d1: D1Database,
@@ -72,6 +72,7 @@ export async function changeMapMarks(
   answer: MapMarksPatchResponse
   listeners: Listener[] | undefined
   changed: boolean
+  added: number
 }> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const row = await d1
@@ -100,6 +101,7 @@ export async function changeMapMarks(
         answer: { count: row?.count ?? 0, updatedAt: row?.updated_at ?? 0 },
         listeners: undefined,
         changed: false,
+        added: 0,
       }
     }
     const now = Date.now()
@@ -123,6 +125,7 @@ export async function changeMapMarks(
         answer: { count: next.length, updatedAt: now },
         listeners: listenerOf(listeners),
         changed: true,
+        added: next.length - existing.length,
       }
     }
   }

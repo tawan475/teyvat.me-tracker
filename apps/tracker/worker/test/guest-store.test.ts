@@ -595,6 +595,13 @@ describe('guest store', () => {
     const presence = await local('/presence')
     expect(presence.status).toBe(403)
     expect(await presence.json()).toMatchObject({ error: { code: 'guest_needs_account' } })
+    // Importing HoYoLAB marks needs the server's translation table.
+    const hoyolab = await local('/map-marks/import', {
+      method: 'POST',
+      json: { source: 'h', points: [[2, 1]] },
+    })
+    expect(hoyolab.status).toBe(403)
+    expect(await hoyolab.json()).toMatchObject({ error: { code: 'guest_needs_account' } })
   })
 
   it('keeps map found marks as the server does, one blob per scene', async () => {

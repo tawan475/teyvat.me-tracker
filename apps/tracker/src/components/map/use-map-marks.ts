@@ -254,5 +254,11 @@ export function useMapMarks(options: {
     queue = null
   })
 
-  return { found, canMark, setFound, setMany }
+  /** Reads the account's marks again (after an import: the path a `planner` event takes). */
+  function reload() {
+    const id = accountId()
+    if (id !== null) void load(id)
+  }
+
+  return { found, canMark, setFound, setMany, reload }
 }

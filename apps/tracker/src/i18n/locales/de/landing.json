@@ -210,7 +210,7 @@
       "snapshots": "Figuren, Waffen, Artefakte, Materialien, Errungenschaften, Profil (Name, UID, AS, Signatur, Geburtstag, Namenskärtchen, Profilbild), Aufgaben, Endgame-Rekorde",
       "wishes": "Jedes Gebet: Objekt, Banner, Zeit",
       "live": "Änderungen seit deinem letzten Snapshot, tägliche Diagrammpunkte",
-      "planner": "Ziele, Häkchen, Änderungen von Hand, Harz, Kontoeinstellungen",
+      "planner": "Ziele, Häkchen, Handänderungen, Harz, Kontoeinstellungen, als gefunden markierte Kartenpunkte. Ein Import von HoYoLABs Karte liest nur die Dateien, die du ablegst, und schickt uns nur Punktnummern: Teyvat.me kontaktiert HoYoLAB nie.",
       "account": "Benutzername, E-Mail (optional), Passwort, verknüpftes Discord oder Google, Passkeys",
       "devices": "Name des Browsers oder der App, IP-Adresse, Land und Stadt, zuletzt gesehen",
       "keys": "Import-Schlüssel, API-Tokens: als Hashes gespeichert",

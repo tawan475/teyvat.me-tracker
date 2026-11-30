@@ -157,5 +157,32 @@
     "reportFailed": "Could not report",
     "deleteFailed": "Could not delete",
     "restoreFailed": "Could not restore"
+  },
+  "import": {
+    "link": "or import your marks from HoYoLAB's map",
+    "title": "Import from HoYoLAB's map",
+    "steps": "Sign in at hoyolab.com first; open each link; save the page (Ctrl+S) or copy all its text. Then drop the files here or paste the text.",
+    "drop": "Drop the saved files here",
+    "browse": "Choose files",
+    "paste": "Or paste the copied text here (Ctrl+V)",
+    "pasted": "Pasted text {n}",
+    "marks": "{n} mark | {n} marks",
+    "maps": "{n} map | {n} maps",
+    "preview": "{marks} in {maps}",
+    "leftOut": "Waypoints and statues left out: {n}. Those come from Capture.",
+    "none": "No marks to import in these files.",
+    "import": "Import",
+    "close": "Close",
+    "result": "{added} added, {already} already marked, {unknown} not on our map",
+    "needsAccount": "Importing needs an account: your marks are matched to our map on our server.",
+    "unavailable": "Importing marks isn't available on this site.",
+    "failed": "The import failed. Try again.",
+    "refused": {
+      "credential": "it holds a sign-in cookie or token. It was not read and nothing was sent: save only what the link shows.",
+      "retcode": "HoYoLAB answered \"{message}\". Sign in at hoyolab.com and open the link again.",
+      "unknown": "no HoYoLAB mark list in it.",
+      "tooBig": "files over {mb} MB are not read.",
+      "tooMany": "at most {n} marks in one import."
+    }
   }
 }

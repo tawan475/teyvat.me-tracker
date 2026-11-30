@@ -455,6 +455,35 @@ export const mapMarksPatch = z
     message: `At most ${MAP_MARK_LIMITS.perRequest} marker numbers a request`,
   })
 
+/** Marks one HoYoLAB import sends (the browser refuses more before sending). */
+export const MAP_IMPORT_MAX_POINTS = 20_000
+
+/**
+ * A player's own marks from HoYoLAB's map (`source` 'h'): (map id, point id)
+ * pairs, translated to our marker numbers by the server's private table.
+ */
+export const mapMarksImport = z.object({
+  source: z.literal('h'),
+  points: z
+    .array(
+      z.tuple([z.number().int().min(1).max(9_999), z.number().int().min(1).max(2_147_483_647)]),
+    )
+    .min(1)
+    .max(MAP_IMPORT_MAX_POINTS),
+})
+
+/**
+ * `POST /api/accounts/:id/map-marks/import`: pairs found in the table
+ * (`matched`), not in it (`unknown`), found but marked already
+ * (`alreadyMarked`), and the marks added per scene.
+ */
+export interface MapMarksImportResponse {
+  matched: number
+  unknown: number
+  alreadyMarked: number
+  scenes: Record<string, number>
+}
+
 const chestId = z.number().int().max(2_147_483_647)
 
 /**

@@ -210,7 +210,7 @@
       "snapshots": "Nhân Vật, Vũ Khí, Thánh Di Vật, Nguyên Liệu, Thành Tựu, hồ sơ (tên, UID, AR, ký tên, sinh nhật, danh thiếp, ảnh đại diện), nhiệm vụ, kỷ lục nội dung cuối",
       "wishes": "Mỗi lượt cầu nguyện: vật phẩm, banner, thời gian",
       "live": "Thay đổi kể từ bản chụp gần nhất, các điểm biểu đồ hằng ngày",
-      "planner": "Mục tiêu, dấu tích, chỉnh tay, nhựa, thiết lập tài khoản",
+      "planner": "Mục tiêu, dấu tích, chỉnh tay, nhựa, cài đặt tài khoản, điểm bản đồ đã đánh dấu tìm thấy. Nhập từ bản đồ HoYoLAB chỉ đọc các tệp bạn thả vào và chỉ gửi cho chúng tôi số hiệu điểm: Teyvat.me không bao giờ liên hệ HoYoLAB.",
       "account": "Tên đăng nhập, email (tùy chọn), mật khẩu, Discord hoặc Google đã liên kết, khóa truy cập",
       "devices": "Tên trình duyệt hoặc ứng dụng, địa chỉ IP, quốc gia và thành phố, lần dùng cuối",
       "keys": "Khóa nhập, token API: lưu dưới dạng hash",

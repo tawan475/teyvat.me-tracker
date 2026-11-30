@@ -210,7 +210,7 @@
       "snapshots": "Karakter, senjata, artefak, material, achievement, profil (nama, UID, AR, signature, ulang tahun, kartu nama, foto profil), tugas, rekor endgame",
       "wishes": "Setiap pull: item, banner, waktu",
       "live": "Perubahan sejak snapshot terakhirmu, titik grafik harian",
-      "planner": "Target, centang, edit manual, resin, pengaturan akun",
+      "planner": "Target, centang, edit manual, resin, pengaturan akun, titik peta yang ditandai ditemukan. Impor dari peta HoYoLAB hanya membaca berkas yang kamu letakkan dan hanya mengirim nomor titik kepada kami: Teyvat.me tidak pernah menghubungi HoYoLAB.",
       "account": "Nama pengguna, email (opsional), kata sandi, Discord atau Google yang ditautkan, kunci sandi",
       "devices": "Nama browser atau aplikasi, alamat IP, negara dan kota, terakhir terlihat",
       "keys": "Kunci impor, token API: disimpan sebagai hash",

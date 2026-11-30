@@ -202,6 +202,8 @@ describe('account sharing: what each role may do', () => {
     ['PATCH', '/map-marks', { scene: 3, add: [12] }],
     // The chest below (a hand opening needs a chest Capture has seen).
     ['PATCH', '/map-chests', { scene: 3, group: 10, config: 1, opened: true }],
+    // HoYoLAB marks import (a translation row is seeded below).
+    ['POST', '/map-marks/import', { source: 'h', points: [[2, 1]] }],
   ]
   const OWNER_ONLY: [string, string, unknown][] = [
     ['PATCH', '', { name: 'Renamed' }],
@@ -245,6 +247,9 @@ describe('account sharing: what each role may do', () => {
     )
       .bind(account.id, chest)
       .run()
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO map_import_ids (source, map, point, n, scene) VALUES ('h', 2, 1, 12, 3)",
+    ).run()
     for (const [method, path] of READS) {
       for (const who of [viewer, editor]) {
         const response = await call(who.client, account.id, method, path)

@@ -210,7 +210,7 @@
       "snapshots": "Karakterler, silahlar, yadigarlar, malzemeler, başarımlar, profil (ad, UID, AR, imza, doğum günü, isim kartı, profil resmi), görevler, oyun sonu rekorları",
       "wishes": "Her dilek: eşya, afiş, zaman",
       "live": "Son anlık görüntünden beri değişiklikler, günlük grafik noktaları",
-      "planner": "Hedefler, işaretler, elle düzenlemeler, reçine, hesap ayarları",
+      "planner": "Hedefler, tikler, elle düzenlemeler, reçine, hesap ayarları, bulundu olarak işaretlenen harita noktaları. HoYoLAB haritasından içe aktarma yalnızca bıraktığın dosyaları okur ve bize yalnızca nokta numaralarını gönderir: Teyvat.me HoYoLAB'e asla bağlanmaz.",
       "account": "Kullanıcı adı, e-posta (isteğe bağlı), şifre, bağlı Discord veya Google, geçiş anahtarları",
       "devices": "Tarayıcı veya uygulama adı, IP adresi, ülke ve şehir, son görülme",
       "keys": "İçe aktarma anahtarı, API token'ları: hash olarak saklanır",

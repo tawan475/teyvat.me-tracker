@@ -157,5 +157,32 @@
     "reportFailed": "Melden fehlgeschlagen",
     "deleteFailed": "Löschen fehlgeschlagen",
     "restoreFailed": "Wiederherstellen fehlgeschlagen"
+  },
+  "import": {
+    "link": "oder deine Markierungen von HoYoLABs Karte importieren",
+    "title": "Von HoYoLABs Karte importieren",
+    "steps": "Melde dich zuerst auf hoyolab.com an; öffne jeden Link; speichere die Seite (Strg+S) oder kopiere ihren ganzen Text. Lege dann die Dateien hier ab oder füge den Text ein.",
+    "drop": "Gespeicherte Dateien hier ablegen",
+    "browse": "Dateien wählen",
+    "paste": "Oder kopierten Text hier einfügen (Strg+V)",
+    "pasted": "Eingefügter Text {n}",
+    "marks": "{n} Markierung | {n} Markierungen",
+    "maps": "{n} Karte | {n} Karten",
+    "preview": "{marks} auf {maps}",
+    "leftOut": "Teleportpunkte und Statuen ausgelassen: {n}. Die kommen von Capture.",
+    "none": "In diesen Dateien sind keine Markierungen zum Importieren.",
+    "import": "Importieren",
+    "close": "Schließen",
+    "result": "{added} hinzugefügt, {already} schon markiert, {unknown} nicht auf unserer Karte",
+    "needsAccount": "Zum Importieren brauchst du ein Konto: Deine Markierungen werden auf unserem Server unserer Karte zugeordnet.",
+    "unavailable": "Markierungen importieren ist auf dieser Seite nicht verfügbar.",
+    "failed": "Der Import ist fehlgeschlagen. Versuch es noch einmal.",
+    "refused": {
+      "credential": "es enthält ein Anmelde-Cookie oder -Token. Es wurde nicht gelesen und nichts gesendet: Speichere nur, was der Link zeigt.",
+      "retcode": "HoYoLAB antwortete „{message}“. Melde dich auf hoyolab.com an und öffne den Link erneut.",
+      "unknown": "keine HoYoLAB-Markierungsliste darin.",
+      "tooBig": "Dateien über {mb} MB werden nicht gelesen.",
+      "tooMany": "höchstens {n} Markierungen pro Import."
+    }
   }
 }

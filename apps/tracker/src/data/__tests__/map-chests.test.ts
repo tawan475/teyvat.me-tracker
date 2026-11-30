@@ -23,6 +23,7 @@ import {
   ownChestGroup,
   ownChestKeyOf,
   ownChestKinds,
+  readChestScenes,
   samePlaces,
   shownFound,
 } from '../map-chests'
@@ -358,6 +359,29 @@ describe('the card', () => {
     // Through the store too.
     const back = decodeChestScene(toBase64(encodeChestStore([r])))!
     expect(chestFacts(back[0]!).seenAt).toBeNull()
+  })
+
+  it('reads the store unreadable when one scene cannot be decoded, never as a scene without chests', async () => {
+    const decode = async (bytes: Uint8Array) => decodeChestScene(toBase64(bytes))
+    const between = async () => true
+    const good = toBase64(encodeChestStore([record(1, 2)]))
+    const empty = toBase64(encodeChestStore([]))
+    const ok = await readChestScenes({ '3': { data: good }, '5': { data: empty } }, decode, between)
+    expect(ok!.readable).toBe(true)
+    expect([...ok!.scenes.keys()]).toEqual([3])
+    // A newer format (an unknown first byte) and text that is not base64.
+    const newer = toBase64(new Uint8Array([250, 1, 2, 3]))
+    for (const bad of [newer, '%%%']) {
+      const read = await readChestScenes(
+        { '3': { data: good }, '7': { data: bad } },
+        decode,
+        between,
+      )
+      expect(read!.readable).toBe(false)
+      expect([...read!.scenes.keys()]).toEqual([3])
+    }
+    // Stopped between scenes (a newer read began): nothing.
+    expect(await readChestScenes({ '3': { data: good } }, decode, async () => false)).toBeNull()
   })
 
   it('has no opening and no drops for a chest seen closed', () => {

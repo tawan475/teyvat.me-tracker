@@ -180,6 +180,7 @@
     "needsAccount": "Importar exige uma conta: suas marcas são associadas ao nosso mapa no nosso servidor.",
     "unavailable": "Importar marcas não está disponível neste site.",
     "failed": "A importação falhou. Tente de novo.",
+    "partial": "Algumas marcas não puderam ser salvas. Tente de novo.",
     "refused": {
       "credential": "contém um cookie ou token de login. Não foi lido e nada foi enviado: salve só o que o link mostra.",
       "retcode": "O HoYoLAB respondeu \"{message}\". Entre em hoyolab.com e abra o link de novo.",

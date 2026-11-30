@@ -3,8 +3,7 @@ import { handChest, type ChestRecord } from '@gdt/shared/chests'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { api } from '@/api'
 import { ApiRequestError } from '@/api/error'
-import { fromBase64 } from '@gdt/shared/base64'
-import { afterFailedChange, dropItems, type DropItem } from '@/data/map-chests'
+import { afterFailedChange, dropItems, readChestScenes, type DropItem } from '@/data/map-chests'
 import { t } from '@/i18n'
 import { yieldToMain } from '@/lib/yield'
 import { onPlannerChange } from '@/live/planner-changes'
@@ -21,7 +20,8 @@ const NONE: ReadonlyMap<number, readonly ChestRecord[]> = new Map()
  * live event). Each scene is decoded on its own in the decode worker (a
  * full scene is ~36 ms of work), yielding between scenes, so a big store
  * never holds the page for long. A scene this build can't
- * read is left out (and never changed). Signed out: empty.
+ * read is left out (and never changed), and `loaded` stays false for that
+ * read (the store is not readable: the bulk mark waits). Signed out: empty.
  *
  * `setOpened` is the card's button on a stored chest: a hand opening (or its
  * undoing) through PATCH …/map-chests, shown at once and put back when the
@@ -37,6 +37,8 @@ export function useMapChests(options: {
   const scenes = shallowRef<ReadonlyMap<number, readonly ChestRecord[]>>(NONE)
   /** The account whose store has been read (null: none yet; signed out needs none). */
   const loadedFor = shallowRef<number | null>(null)
+  /** Whether every scene of that read decoded (a scene this build can't read keeps the bulk mark waiting). */
+  const readable = shallowRef(true)
   let generation = 0
   /** Reads applied so far: a failed write puts its record back only when none came since. */
   let reads = 0
@@ -48,28 +50,26 @@ export function useMapChests(options: {
     try {
       const answer = await api.mapChests(id)
       if (!Object.keys(answer.scenes).length) {
-        if (mine === generation) apply(id, NONE)
+        if (mine === generation) apply(id, NONE, true)
         return
       }
       // The decoder's module (and its worker) only for an account with chests.
       const { decodeChestsOffThread } = await import('@/data/decode')
-      const out = new Map<number, readonly ChestRecord[]>()
-      for (const [scene, row] of Object.entries(answer.scenes)) {
-        if (mine !== generation) return
-        const bytes = fromBase64(row.data)
-        const records = bytes ? await decodeChestsOffThread(bytes) : null
-        if (records?.length) out.set(Number(scene), records)
+      if (mine !== generation) return
+      const read = await readChestScenes(answer.scenes, decodeChestsOffThread, async () => {
         await yieldToMain()
-      }
-      if (mine === generation) apply(id, out)
+        return mine === generation
+      })
+      if (read && mine === generation) apply(id, read.scenes, read.readable)
     } catch {
       // The map works without them: markers keep their hand marks until the next read.
     }
   }
 
-  function apply(id: number, read: ReadonlyMap<number, readonly ChestRecord[]>) {
+  function apply(id: number, read: ReadonlyMap<number, readonly ChestRecord[]>, ok: boolean) {
     scenes.value = read
     loadedFor.value = id
+    readable.value = ok
     reads++
   }
 
@@ -114,8 +114,14 @@ export function useMapChests(options: {
 
   /** Whether the account's store has any chest (the bulk mark's confirm says what Capture does). */
   const hasData = computed(() => scenes.value.size > 0)
-  /** Whether the shown account's store is read (always, signed out: there is none). */
-  const loaded = computed(() => accountId() === null || loadedFor.value === accountId())
+  /**
+   * Whether the shown account's store is read, every scene of it (always,
+   * signed out: there is none). A scene that could not be decoded leaves it
+   * false: the store is not readable, never a scene without chests.
+   */
+  const loaded = computed(
+    () => accountId() === null || (loadedFor.value === accountId() && readable.value),
+  )
   const canChange = computed(() => accountId() !== null && !options.readOnly())
 
   function replace(scene: number, record: ChestRecord) {

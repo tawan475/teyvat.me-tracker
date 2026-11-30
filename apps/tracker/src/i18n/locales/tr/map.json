@@ -180,6 +180,7 @@
     "needsAccount": "İçe aktarmak için hesap gerekir: işaretlerin sunucumuzda haritamızla eşleştirilir.",
     "unavailable": "Bu sitede işaret içe aktarma yok.",
     "failed": "İçe aktarma başarısız oldu. Yeniden dene.",
+    "partial": "Bazı işaretler kaydedilemedi. Yeniden dene.",
     "refused": {
       "credential": "içinde oturum açma çerezi ya da belirteci var. Okunmadı ve hiçbir şey gönderilmedi: yalnızca bağlantının gösterdiğini kaydet.",
       "retcode": "HoYoLAB \"{message}\" yanıtını verdi. hoyolab.com'da oturum açıp bağlantıyı yeniden aç.",

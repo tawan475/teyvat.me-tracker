@@ -180,6 +180,7 @@
     "needsAccount": "匯入需要帳號：你的標記在我們的伺服器上與地圖比對。",
     "unavailable": "本站不提供標記匯入。",
     "failed": "匯入失敗，請再試一次。",
+    "partial": "部分標記未能儲存，請再試一次。",
     "refused": {
       "credential": "其中含有登入 Cookie 或權杖。未讀取，也未傳送任何內容：只儲存連結顯示的內容。",
       "retcode": "HoYoLAB 回覆「{message}」。請在 hoyolab.com 登入後重新開啟連結。",

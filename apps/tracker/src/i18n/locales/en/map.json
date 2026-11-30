@@ -180,6 +180,7 @@
     "needsAccount": "Importing needs an account: your marks are matched to our map on our server.",
     "unavailable": "Importing marks isn't available on this site.",
     "failed": "The import failed. Try again.",
+    "partial": "Some marks could not be saved. Try again.",
     "refused": {
       "credential": "it holds a sign-in cookie or token. It was not read and nothing was sent: save only what the link shows.",
       "retcode": "HoYoLAB answered \"{message}\". Sign in at hoyolab.com and open the link again.",

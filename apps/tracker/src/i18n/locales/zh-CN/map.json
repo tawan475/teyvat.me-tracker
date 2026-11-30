@@ -180,6 +180,7 @@
     "needsAccount": "导入需要账号：你的标记在我们的服务器上与地图匹配。",
     "unavailable": "本站不提供标记导入。",
     "failed": "导入失败，请重试。",
+    "partial": "部分标记未能保存，请重试。",
     "refused": {
       "credential": "其中含有登录 Cookie 或令牌。未读取，也未发送任何内容：只保存链接显示的内容。",
       "retcode": "HoYoLAB 回复“{message}”。请在 hoyolab.com 登录后重新打开链接。",

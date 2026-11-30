@@ -12,6 +12,7 @@ import {
   HOYOLAB_MAP_IDS,
   MAP_IMPORT_LIMITS,
   combineMarkImports,
+  importedCount,
   markListUrl,
   readMarkImport,
   type MarkImportPart,
@@ -73,9 +74,10 @@ function reset() {
   dragging.value = false
   pasted = 0
 }
+// Cleared on open and on close: the parsed pairs and file names are kept no longer than the dialog.
 watch(
   () => props.open,
-  (open) => open && reset(),
+  () => reset(),
 )
 
 function refusal(name: string, refused: MarkImportRefusal): string {
@@ -146,6 +148,8 @@ async function run() {
   try {
     result.value = await api.importMapMarks(props.account.id, { source: 'h', points })
     inputs.value = []
+    // Some maps' marks kept changing meanwhile: nothing written there.
+    if (result.value.failed?.length) failure.value = t('map.import.partial')
     emit('imported')
   } catch (error) {
     failure.value =
@@ -249,7 +253,7 @@ async function run() {
         <p v-if="result" class="text-sm font-semibold">
           {{
             $t('map.import.result', {
-              added: formatNumber(result.matched - result.alreadyMarked),
+              added: formatNumber(importedCount(result)),
               already: formatNumber(result.alreadyMarked),
               unknown: formatNumber(result.unknown),
             })

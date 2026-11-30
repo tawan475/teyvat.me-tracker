@@ -56,8 +56,28 @@ export type MarkImportRead =
 const CREDENTIAL =
   /ltoken|ltuid|cookie_token|account_id_v2|mi18nLang|account_mid|login_ticket|stoken|cookie\s*:|bearer\s/i
 
-/** Whether a text looks like it holds a sign-in credential. */
-export const looksLikeCredential = (text: string): boolean => CREDENTIAL.test(text)
+/** Zero-width characters, the soft hyphen and bidi controls: invisible, so a name hidden by them still reads as one. */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
+
+/** `%XX` escapes as their characters (each byte alone: enough to spell an ASCII name, never throws). */
+const percentDecode = (text: string) =>
+  text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+
+/**
+ * Whether a text looks like it holds a sign-in credential: as written, and
+ * again with HTML entities and percent escapes decoded and invisible
+ * characters removed (twice, for a name escaped twice).
+ */
+export function looksLikeCredential(text: string): boolean {
+  let current = text
+  for (let round = 0; round < 3; round++) {
+    if (CREDENTIAL.test(current)) return true
+    const next = percentDecode(unescapeHtml(current.replace(INVISIBLE, ''))).replace(INVISIBLE, '')
+    if (next === current) return false
+    current = next
+  }
+  return CREDENTIAL.test(current)
+}
 
 const ENTITIES: Record<string, string> = {
   amp: '&',
@@ -67,27 +87,78 @@ const ENTITIES: Record<string, string> = {
   apos: "'",
   nbsp: ' ',
 }
-const unescapeHtml = (text: string) =>
-  text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+function unescapeHtml(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
     if (name[0] === '#') {
       const code =
         name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1))
-      return Number.isFinite(code) ? String.fromCodePoint(code) : whole
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : whole
     }
     return ENTITIES[name.toLowerCase()] ?? whole
   })
+}
+
+/** The text with its tags removed, in one pass (an unclosed `<` ends the stripping: the rest is kept). */
+function stripTags(text: string): string {
+  let out = ''
+  let i = 0
+  while (i < text.length) {
+    const open = text.indexOf('<', i)
+    if (open < 0) break
+    const close = text.indexOf('>', open + 1)
+    if (close < 0) break
+    out += text.slice(i, open)
+    i = close + 1
+  }
+  return out + text.slice(i)
+}
+
+/** The insides of the `<pre>` blocks, found in one pass (none: an empty list). */
+function preBlocks(text: string): string[] {
+  const lower = text.toLowerCase()
+  const out: string[] = []
+  let i = 0
+  for (;;) {
+    const open = lower.indexOf('<pre', i)
+    if (open < 0) break
+    const after = lower[open + 4]
+    if (after !== undefined && /[a-z0-9_-]/.test(after)) {
+      i = open + 4
+      continue
+    }
+    const start = lower.indexOf('>', open + 4)
+    if (start < 0) break
+    const end = lower.indexOf('</pre>', start + 1)
+    if (end < 0) break
+    out.push(text.slice(start + 1, end))
+    i = end + 6
+  }
+  return out
+}
 
 /** A saved HTML page (a browser's JSON viewer): the text of its `<pre>` blocks; any other text as is. */
 function unwrapHtml(text: string): string {
   if (!/^\s*</.test(text)) return text
-  const pres = [...text.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi)].map((m) => m[1]!)
-  const inner = pres.length ? pres.join('\n') : text.replace(/<[^>]*>/g, ' ')
-  return unescapeHtml(inner.replace(/<[^>]*>/g, ''))
+  const pres = preBlocks(text)
+  const inner = pres.length ? pres.join('\n') : stripTags(text)
+  return unescapeHtml(stripTags(inner))
 }
 
-/** Every top-level JSON object or array in the text that parses (bodies pasted one after another). */
-function jsonValues(text: string): unknown[] {
+/** Top-level JSON values one input may hold; past it the input is not a marks file. */
+const MAX_CANDIDATES = 64
+
+/**
+ * Every top-level JSON object or array in the text that parses (bodies pasted
+ * one after another), found in one pass: a candidate runs from a `{` or `[`
+ * to where its brackets close (strings and escapes followed); one that does
+ * not parse is skipped whole, never retried from a later character. Null past
+ * `MAX_CANDIDATES` candidates.
+ */
+function jsonValues(text: string): unknown[] | null {
   const out: unknown[] = []
+  let candidates = 0
   let i = 0
   while (i < text.length) {
     const ch = text[i]
@@ -95,6 +166,7 @@ function jsonValues(text: string): unknown[] {
       i++
       continue
     }
+    if (++candidates > MAX_CANDIDATES) return null
     let depth = 0
     let inString = false
     let end = -1
@@ -113,13 +185,14 @@ function jsonValues(text: string): unknown[] {
         }
       }
     }
+    // Never closes: nothing after it can be a whole value either.
     if (end < 0) break
     try {
       out.push(JSON.parse(text.slice(i, end + 1)))
-      i = end + 1
     } catch {
-      i++
+      // Not JSON: skipped whole.
     }
+    i = end + 1
   }
   return out
 }
@@ -143,7 +216,8 @@ function bodies(value: unknown): Record<string, unknown>[] {
 export function readMarkImport(text: string): MarkImportRead {
   if (text.length > MAP_IMPORT_LIMITS.fileBytes) return { ok: false, refused: { code: 'tooBig' } }
   if (looksLikeCredential(text)) return { ok: false, refused: { code: 'credential' } }
-  const found = jsonValues(unwrapHtml(text.replace(/^﻿/, ''))).flatMap(bodies)
+  const values = jsonValues(unwrapHtml(text.replace(/^﻿/, '')))
+  const found = values ? values.flatMap(bodies) : []
   if (!found.length) return { ok: false, refused: { code: 'unknown' } }
   const seen = new Set<string>()
   const points: [number, number][] = []
@@ -204,4 +278,9 @@ export function combineMarkImports(parts: readonly MarkImportPart[]): MarkImport
     }
   }
   return points.length > MAP_IMPORT_LIMITS.marks ? null : { points, perMap, leftOut: leftOut.size }
+}
+
+/** Marks an import added: the sum over its scenes (two points of one marker add it once). */
+export function importedCount(result: { scenes: Record<string, number> }): number {
+  return Object.values(result.scenes).reduce((sum, n) => sum + n, 0)
 }

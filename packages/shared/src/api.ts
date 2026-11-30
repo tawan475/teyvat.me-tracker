@@ -475,13 +475,16 @@ export const mapMarksImport = z.object({
 /**
  * `POST /api/accounts/:id/map-marks/import`: pairs found in the table
  * (`matched`), not in it (`unknown`), found but marked already
- * (`alreadyMarked`), and the marks added per scene.
+ * (`alreadyMarked`, distinct marker numbers), and the marks added per scene.
+ * `failed`: scenes another change kept moving, so nothing was written there
+ * (try again); absent when every scene was saved.
  */
 export interface MapMarksImportResponse {
   matched: number
   unknown: number
   alreadyMarked: number
   scenes: Record<string, number>
+  failed?: number[]
 }
 
 const chestId = z.number().int().max(2_147_483_647)

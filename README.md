@@ -1029,11 +1029,15 @@ drops or pastes it here. The browser reads it (`src/data/map-marks-import.ts`:
 refuses anything that looks like a sign-in cookie or token, unsent; leaves
 waypoints and statues to Capture) and sends only (map id, point id) pairs to
 `POST /api/accounts/:id/map-marks/import` (`{source: 'h', points}`, at most
-20,000 pairs and 512 KB; edit; `IMPORT_LIMITER` per user). The Worker looks
+20,000 pairs and 512 KB; edit; `RL_6` per user). The Worker looks
 them up in `map_import_ids` (migration 0047, WITHOUT ROWID: source, map,
-point → our number `n` and scene; one batch) and merges the numbers per scene
-through the PATCH's merge, answering `{matched, unknown, alreadyMarked,
-scenes}`; it never logs the pairs and keeps nothing but the marks. The site
+point → our number `n` and scene; one batch; the pairs drive the lookup with a
+CROSS JOIN, one primary-key search each), reads every touched scene and
+refuses (422 cap, 409 format) before writing anything, then writes all scenes
+in one compare-and-swap batch; a scene that loses its swap is merged again
+like the PATCH and, if it still fails, listed in `failed` (200). It answers
+`{matched, unknown, alreadyMarked, scenes, failed?}`; it never logs the pairs
+and keeps nothing but the marks. The site
 never contacts HoYoLAB. The table ships **empty**: the operator fills it from
 gi-cdn's private id map (gi-cdn `pnpm run markers-import-ids` writes the SQL
 and prints the `wrangler d1 execute gdt --remote --file=…` commands; rerun it

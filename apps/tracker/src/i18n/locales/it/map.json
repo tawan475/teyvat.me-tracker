@@ -180,6 +180,7 @@
     "needsAccount": "L’importazione richiede un account: i tuoi segni vengono abbinati alla nostra mappa sul nostro server.",
     "unavailable": "L’importazione dei segni non è disponibile su questo sito.",
     "failed": "Importazione non riuscita. Riprova.",
+    "partial": "Alcuni segni non sono stati salvati. Riprova.",
     "refused": {
       "credential": "contiene un cookie o un token di accesso. Non è stato letto e non è stato inviato nulla: salva solo ciò che mostra il link.",
       "retcode": "HoYoLAB ha risposto \"{message}\". Accedi su hoyolab.com e riapri il link.",

@@ -180,6 +180,7 @@
     "needsAccount": "L’import demande un compte : vos marques sont associées à notre carte sur notre serveur.",
     "unavailable": "L’import de marques n’est pas disponible sur ce site.",
     "failed": "L’import a échoué. Réessayez.",
+    "partial": "Certaines marques n’ont pas pu être enregistrées. Réessayez.",
     "refused": {
       "credential": "il contient un cookie ou un jeton de connexion. Il n’a pas été lu et rien n’a été envoyé : enregistrez seulement ce que le lien affiche.",
       "retcode": "HoYoLAB a répondu « {message} ». Connectez-vous sur hoyolab.com et rouvrez le lien.",

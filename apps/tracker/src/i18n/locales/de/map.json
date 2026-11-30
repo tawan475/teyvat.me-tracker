@@ -180,6 +180,7 @@
     "needsAccount": "Zum Importieren brauchst du ein Konto: Deine Markierungen werden auf unserem Server unserer Karte zugeordnet.",
     "unavailable": "Markierungen importieren ist auf dieser Seite nicht verfügbar.",
     "failed": "Der Import ist fehlgeschlagen. Versuch es noch einmal.",
+    "partial": "Einige Markierungen konnten nicht gespeichert werden. Versuch es noch einmal.",
     "refused": {
       "credential": "es enthält ein Anmelde-Cookie oder -Token. Es wurde nicht gelesen und nichts gesendet: Speichere nur, was der Link zeigt.",
       "retcode": "HoYoLAB antwortete „{message}“. Melde dich auf hoyolab.com an und öffne den Link erneut.",

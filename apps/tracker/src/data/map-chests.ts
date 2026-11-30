@@ -22,6 +22,29 @@ export function decodeChestScene(data: string): ChestRecord[] | null {
   return bytes ? decodeChestStore(bytes) : null
 }
 
+/**
+ * The account's chest store as answered, every scene decoded by `decode`
+ * (`between` runs after each scene; false stops: null). `readable` is false
+ * when any scene could not be decoded: the store is then not readable as a
+ * whole (the bulk mark waits), never a scene with no chests.
+ */
+export async function readChestScenes(
+  scenes: Record<string, { data: string }>,
+  decode: (bytes: Uint8Array) => Promise<ChestRecord[] | null>,
+  between: () => Promise<boolean>,
+): Promise<{ scenes: Map<number, readonly ChestRecord[]>; readable: boolean } | null> {
+  const out = new Map<number, readonly ChestRecord[]>()
+  let readable = true
+  for (const [scene, row] of Object.entries(scenes)) {
+    const bytes = fromBase64(row.data)
+    const records = bytes ? await decode(bytes) : null
+    if (!records) readable = false
+    else if (records.length) out.set(Number(scene), records)
+    if (!(await between())) return null
+  }
+  return { scenes: out, readable }
+}
+
 // ---- matching ---------------------------------------------------------------------------
 
 export { CHEST_MATCH_DISTANCE, type ChestCandidates } from './chest-match'

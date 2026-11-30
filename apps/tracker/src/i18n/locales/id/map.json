@@ -180,6 +180,7 @@
     "needsAccount": "Impor butuh akun: tandamu dicocokkan dengan peta kami di server kami.",
     "unavailable": "Impor tanda tidak tersedia di situs ini.",
     "failed": "Impor gagal. Coba lagi.",
+    "partial": "Beberapa tanda tidak dapat disimpan. Coba lagi.",
     "refused": {
       "credential": "isinya memuat cookie atau token masuk. Tidak dibaca dan tidak ada yang dikirim: simpan hanya yang ditampilkan tautan.",
       "retcode": "HoYoLAB menjawab \"{message}\". Masuk di hoyolab.com lalu buka tautannya lagi.",

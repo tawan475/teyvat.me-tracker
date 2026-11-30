@@ -459,7 +459,8 @@ export const progress = new Hono<AppEnv>()
     const meter = new D1Meter()
     const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
-    await rateLimit(c.env.IMPORT_LIMITER, `map-import:user:${c.get('userId')}`)
+    // About six imports a minute per user (an import is one file set, not a stream).
+    await rateLimit(c.env.RL_6, `map-import:user:${c.get('userId')}`)
     const { answer, listeners } = await importMapMarks(d1, id, body.source, body.points)
     meter.report(c)
     if (listeners) {

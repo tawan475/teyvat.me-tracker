@@ -3,6 +3,7 @@ import {
   HOYOLAB_MAP_IDS,
   MAP_IMPORT_LIMITS,
   combineMarkImports,
+  importedCount,
   looksLikeCredential,
   markListUrl,
   readMarkImport,
@@ -89,6 +90,54 @@ describe('readMarkImport', () => {
       })
     }
     expect(looksLikeCredential(json)).toBe(false)
+  })
+
+  it('refuses a credential hidden by entities, percent escapes or invisible characters', () => {
+    const json = JSON.stringify(body(2, [[1, 46]]))
+    for (const leak of [
+      '%6Ctoken_v2=v2_abc',
+      '&#108;token_v2=v2_abc',
+      '&#x6C;tuid=812345678',
+      'l\u200Btoken_v2=v2_abc',
+      'cookie\u2066_token=abc',
+      '%2526%2523108;token',
+    ]) {
+      expect(looksLikeCredential(leak), leak).toBe(true)
+      expect(readMarkImport(`${json}\n${leak}`)).toEqual({
+        ok: false,
+        refused: { code: 'credential' },
+      })
+      const html = `<html><body><pre>${json.slice(0, -1)},"x":"${leak}"}</pre></body></html>`
+      expect(readMarkImport(html), leak).toEqual({ ok: false, refused: { code: 'credential' } })
+    }
+    // A code point past Unicode is left as written, never thrown on.
+    expect(looksLikeCredential('&#99999999999;')).toBe(false)
+  })
+
+  it('reads hostile inputs in linear time', () => {
+    const size = 1024 * 1024
+    for (const hostile of [
+      '['.repeat(size),
+      '<'.repeat(size),
+      '<pre>'.repeat(size / 5),
+      '[]'.repeat(size / 2),
+      '['.repeat(size / 2 - 1) + 'x' + ']'.repeat(size / 2),
+      '<' + '[x]'.repeat(size / 3),
+    ]) {
+      const started = performance.now()
+      const read = readMarkImport(hostile)
+      const took = performance.now() - started
+      expect(read).toEqual({ ok: false, refused: { code: 'unknown' } })
+      expect(took, hostile.slice(0, 8)).toBeLessThan(200)
+    }
+  })
+
+  it('still reads a body of 20,000 marks', () => {
+    const many = body(
+      2,
+      Array.from({ length: MAP_IMPORT_LIMITS.marks }, (_, i) => [i + 1, 46] as [number, number]),
+    )
+    expect(part(JSON.stringify(many)).points).toHaveLength(MAP_IMPORT_LIMITS.marks)
   })
 
   it("refuses HoYoLAB's error answer with its own message", () => {
@@ -195,4 +244,10 @@ it('links every HoYoLAB map', () => {
   expect(HOYOLAB_MAP_IDS.map(markListUrl)[0]).toBe(
     'https://sg-public-api.hoyolab.com/common/map_user/ys_obc/v1/map/point/mark_map_point_list?map_id=2&app_sn=ys_obc&lang=en-us',
   )
+})
+
+it('counts the marks added as the sum over the scenes', () => {
+  // Two points of one marker were matched: 3 pairs, 1 already there, 1 added.
+  expect(importedCount({ scenes: { '3': 1, '5': 0 } })).toBe(1)
+  expect(importedCount({ scenes: {} })).toBe(0)
 })

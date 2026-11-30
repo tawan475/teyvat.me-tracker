@@ -180,6 +180,7 @@
     "needsAccount": "Cần tài khoản để nhập: đánh dấu của bạn được khớp với bản đồ trên máy chủ của chúng tôi.",
     "unavailable": "Trang này không hỗ trợ nhập đánh dấu.",
     "failed": "Nhập thất bại. Hãy thử lại.",
+    "partial": "Không thể lưu một số đánh dấu. Hãy thử lại.",
     "refused": {
       "credential": "có chứa cookie hoặc token đăng nhập. Không được đọc và không gửi gì cả: chỉ lưu những gì liên kết hiển thị.",
       "retcode": "HoYoLAB trả lời \"{message}\". Đăng nhập hoyolab.com rồi mở lại liên kết.",

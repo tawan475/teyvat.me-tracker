@@ -226,6 +226,25 @@ export const marks = z.object({
     .describe('Ids marked done by hand; what the capture says done is in the GOOD file'),
 })
 
+export const mapMarks = z.object({
+  scenes: z
+    .array(
+      z.object({
+        scene: z
+          .number()
+          .int()
+          .describe("The map's scene id (a map point's id divided by 100,000)"),
+        marked: z
+          .array(z.number().int())
+          .describe(
+            'Marker numbers marked found by hand, ascending (a marker id minus 1,000,000,000)',
+          ),
+        updatedAt: time,
+      }),
+    )
+    .describe('Every map the account has found marks on'),
+})
+
 export const loose = (what: string) => z.record(z.string(), z.unknown()).describe(what)
 
 export const member = z.object({

@@ -880,7 +880,8 @@
         "weaponGoals": "Mục tiêu vũ khí",
         "anecdotes": "Đánh dấu Ghi Chép Lữ Hành",
         "quests": "Đánh dấu Nhiệm Vụ Thế Giới",
-        "sharing": "Chia sẻ"
+        "sharing": "Chia sẻ",
+        "mapMarks": "Đánh dấu tìm thấy trên bản đồ"
       },
       "sharing": {
         "title": "Chia sẻ",

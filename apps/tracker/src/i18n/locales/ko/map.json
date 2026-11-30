@@ -81,6 +81,18 @@
   "markersFailed": "마커를 불러오지 못했습니다.",
   "tryAgain": "다시 시도",
   "searchKinds": "이 그룹 검색",
+  "markFound": "발견으로 표시",
+  "markOpened": "열림으로 표시",
+  "markUndo": "다시 누르면 취소",
+  "markState": {
+    "found": "발견함",
+    "notFound": "발견 못 함",
+    "opened": "열림",
+    "notOpened": "열지 않음"
+  },
+  "marksNotSaved": "발견 표시를 아직 저장하지 못했습니다. 다시 시도합니다.",
+  "hideFoundMarkTitle": "발견으로 표시한 마커 숨기기",
+  "savedHereCard": "이 브라우저에 저장됩니다. 로그인하면 계정에 보관됩니다.",
   "comments": {
     "title": "댓글",
     "sort": "정렬",

@@ -880,7 +880,8 @@
         "weaponGoals": "Weapon goals",
         "anecdotes": "Travel Accounts marks",
         "quests": "World Quest marks",
-        "sharing": "Sharing"
+        "sharing": "Sharing",
+        "mapMarks": "Map found marks"
       },
       "sharing": {
         "title": "Sharing",

@@ -880,7 +880,8 @@
         "weaponGoals": "Objetivos de armas",
         "anecdotes": "Marcas del Cuaderno de anécdotas",
         "quests": "Marcas de misiones de mundo",
-        "sharing": "Compartir"
+        "sharing": "Compartir",
+        "mapMarks": "Marcas de encontrado del mapa"
       },
       "sharing": {
         "title": "Compartir",

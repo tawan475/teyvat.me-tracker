@@ -11,6 +11,9 @@
 import {
   ALL_PARTS_NOTE,
   MAX_IMPORT_FILES,
+  MAP_MARK_LIMITS,
+  decodeMarks,
+  fromBase64,
   buildUigf,
   isRemovablePart,
   parseUigf,
@@ -170,13 +173,14 @@ export async function convertGuest(
   }
 
   onProgress({ done: files.length, total: files.length, step: 'plan' })
-  const [achievements, anecdotes, quests, targets, tasks, state] = await Promise.all([
+  const [achievements, anecdotes, quests, targets, tasks, state, mapMarks] = await Promise.all([
     api.achievementMarks(GUEST_ACCOUNT_ID),
     api.anecdoteMarks(GUEST_ACCOUNT_ID),
     api.questMarks(GUEST_ACCOUNT_ID),
     api.plannerTargets(GUEST_ACCOUNT_ID),
     api.plannerTasks(GUEST_ACCOUNT_ID),
     api.plannerState(GUEST_ACCOUNT_ID),
+    api.mapMarks(GUEST_ACCOUNT_ID),
   ])
   // Settings as the guest set them (the defaults are the account's already).
   const stored = (store.state.get('settings') as AccountSettingsResponse | undefined)?.settings
@@ -199,6 +203,16 @@ export async function convertGuest(
     await api.updateAnecdoteMarks(accountId, { done: anecdotes.done })
   }
   if (quests.done.length > 0) await api.updateQuestMarks(accountId, { done: quests.done })
+  // Map found marks, scene by scene, in requests of the server's size.
+  for (const [scene, row] of Object.entries(mapMarks.scenes)) {
+    const marked = decodeMarks(fromBase64(row.marks) ?? new Uint8Array()) ?? []
+    for (let at = 0; at < marked.length; at += MAP_MARK_LIMITS.perRequest) {
+      await api.updateMapMarks(accountId, {
+        scene: Number(scene),
+        add: marked.slice(at, at + MAP_MARK_LIMITS.perRequest),
+      })
+    }
+  }
   await sendPlan(accountId, targets, tasks, state, result)
 
   const pulls = storedPulls(store)

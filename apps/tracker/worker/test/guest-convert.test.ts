@@ -1,7 +1,10 @@
 import {
+  encodeMarks,
+  toBase64,
   type AccountResponse,
   type AccountSettingsResponse,
   type AchievementMarksResponse,
+  type MapMarksResponse,
   type PlannerStateResponse,
   type PartsResponse,
   type PlannerTargetsResponse,
@@ -76,6 +79,7 @@ describe('bringing guest data into an account', () => {
     // Seen again later: the plan's hand edits are keyed to that sighting.
     await guest('/import?timestamp=2500', { method: 'POST', body: JSON.stringify(later) })
     await guest('/achievement-marks', { method: 'PATCH', json: { done: [84500] } })
+    await guest('/map-marks', { method: 'PATCH', json: { scene: 3, add: [7, 9] } })
     await guest('/settings', { method: 'PATCH', json: { traveler: 'M' } })
     await guest('/planner-targets', {
       method: 'PATCH',
@@ -139,6 +143,8 @@ describe('bringing guest data into an account', () => {
     expect((await client.json<AchievementMarksResponse>(`${base}/achievement-marks`)).done).toEqual(
       [84500],
     )
+    const mapMarks = await client.json<MapMarksResponse>(`${base}/map-marks`)
+    expect(mapMarks.scenes['3']!.marks).toBe(toBase64(encodeMarks([7, 9])))
     expect((await client.json<AccountSettingsResponse>(`${base}/settings`)).settings.traveler).toBe(
       'M',
     )

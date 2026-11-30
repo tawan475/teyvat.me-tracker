@@ -81,6 +81,18 @@
   "markersFailed": "Die Markierungen konnten nicht geladen werden.",
   "tryAgain": "Erneut versuchen",
   "searchKinds": "In dieser Gruppe suchen",
+  "markFound": "Als gefunden markieren",
+  "markOpened": "Als geöffnet markieren",
+  "markUndo": "Zum Rückgängigmachen erneut drücken",
+  "markState": {
+    "found": "Gefunden",
+    "notFound": "Nicht gefunden",
+    "opened": "Geöffnet",
+    "notOpened": "Nicht geöffnet"
+  },
+  "marksNotSaved": "Deine Fund-Markierungen wurden noch nicht gespeichert. Es wird erneut versucht.",
+  "hideFoundMarkTitle": "Als gefunden markierte Marker ausblenden",
+  "savedHereCard": "In diesem Browser gespeichert. Melde dich an, um es in deinem Konto zu behalten.",
   "comments": {
     "title": "Kommentare",
     "sort": "Sortierung",

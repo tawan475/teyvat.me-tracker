@@ -95,6 +95,7 @@ export const FEATURE_KEYS = [
   'anecdotes',
   'quests',
   'sharing',
+  'mapMarks',
 ] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 

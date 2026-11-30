@@ -33,6 +33,8 @@ import type {
   ImportResponse,
   LiveJournalResponse,
   LivePointsResponse,
+  MapMarksPatchResponse,
+  MapMarksResponse,
   MeResponse,
   OAuthAuthorizeResponse,
   OAuthLinkLoginResponse,
@@ -60,7 +62,15 @@ import type {
   WishImportResponse,
   WishRecord,
 } from '@gdt/shared'
-import { demoMarks, demoRead, demoSettings, demoState, demoTargets, demoTasks } from './demo-store'
+import {
+  demoMapMarks,
+  demoMarks,
+  demoRead,
+  demoSettings,
+  demoState,
+  demoTargets,
+  demoTasks,
+} from './demo-store'
 import { accountPath, accountRead, accountWrite, isDemoAccount } from './inspect'
 import { staffApi } from './staff'
 import type { plannerStatePatch, plannerTargetsPatch, plannerTasksPatch } from '@gdt/shared'
@@ -431,6 +441,22 @@ export const api = {
           json: body,
         }),
       () => demoMarks('quest-marks', body),
+    ),
+  /** Map markers marked found, one blob per scene (`@gdt/shared` map-marks.ts). Never `?at=`. */
+  mapMarks: (id: number) =>
+    isDemoAccount(id)
+      ? demoRead<MapMarksResponse>('map-marks')
+      : requestJson<MapMarksResponse>(accountRead(id, 'map-marks')),
+  /** `add` before `remove` on one scene. Answers the scene's new count. */
+  updateMapMarks: (id: number, body: { scene: number; add?: number[]; remove?: number[] }) =>
+    accountWrite(
+      id,
+      () =>
+        requestJson<MapMarksPatchResponse>(`/api/accounts/${id}/map-marks`, {
+          method: 'PATCH',
+          json: body,
+        }),
+      () => demoMapMarks(body),
     ),
   /** The stored wish history (chunks the page decodes); the browser revalidates it by ETag. */
   wishHistory: (id: number) => requestJson<WishHistoryResponse>(accountRead(id, 'wishes')),

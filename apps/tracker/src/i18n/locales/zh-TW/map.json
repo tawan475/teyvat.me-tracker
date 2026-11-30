@@ -81,6 +81,18 @@
   "markersFailed": "標記無法載入。",
   "tryAgain": "重試",
   "searchKinds": "搜尋此分類",
+  "markFound": "標記為已發現",
+  "markOpened": "標記為已開啟",
+  "markUndo": "再次點擊可撤銷",
+  "markState": {
+    "found": "已發現",
+    "notFound": "未發現",
+    "opened": "已開啟",
+    "notOpened": "未開啟"
+  },
+  "marksNotSaved": "你的發現標記尚未儲存，將會重試。",
+  "hideFoundMarkTitle": "隱藏已標記發現的標點",
+  "savedHereCard": "儲存在此瀏覽器。登入後可儲存到你的帳號。",
   "comments": {
     "title": "留言",
     "sort": "排序",

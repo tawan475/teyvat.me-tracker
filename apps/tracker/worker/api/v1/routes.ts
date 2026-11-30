@@ -12,6 +12,7 @@ import {
   anecdoteMarksPatch,
   buildUigf,
   compactRequest,
+  decodeMarks,
   decodeWishChunk,
   formatWishTime,
   fromBase64,
@@ -30,6 +31,7 @@ import {
   type AccountCreatedResponse,
   type CompactResponse,
   type ImportResponse,
+  type MapMarksResponse,
   type InvitationResponse,
   type MeResponse,
   type SnapshotResponse,
@@ -952,6 +954,35 @@ export const V1_ROUTES: V1Route[] = [
       }),
     },
   ]),
+
+  {
+    id: 'getMapMarks',
+    method: 'GET',
+    path: '/accounts/{id}/map-marks',
+    resource: 'Progress',
+    summary: 'Map markers marked found',
+    description:
+      'Markers on the interactive map marked found (chests opened) by hand, by map. Read only: marks are made on the map.',
+    area: 'progress',
+    access: 'read',
+    bucket: 'read',
+    accountParam,
+    response: s.mapMarks,
+    handler: async ({ c, accountId }) => {
+      const { scenes } = (
+        await inner<MapMarksResponse>(c, 'GET', `/accounts/${accountId}/map-marks`)
+      ).data
+      return {
+        data: {
+          scenes: Object.entries(scenes).map(([scene, row]) => ({
+            scene: Number(scene),
+            marked: decodeMarks(fromBase64(row.marks) ?? new Uint8Array()) ?? [],
+            updatedAt: iso(row.updatedAt)!,
+          })),
+        },
+      }
+    },
+  },
 
   // ------------------------------------------------------------ planner
   ...(

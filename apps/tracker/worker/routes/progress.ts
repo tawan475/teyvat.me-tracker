@@ -21,6 +21,7 @@
 import {
   achievementMarksPatch,
   anecdoteMarksPatch,
+  mapMarksPatch,
   plannerStatePatch,
   plannerTargetsPatch,
   plannerTasksPatch,
@@ -28,6 +29,8 @@ import {
   type AchievementMarksResponse,
   type AnecdoteMarksResponse,
   type CurrentOverride,
+  type MapMarksPatchResponse,
+  type MapMarksResponse,
   type InventoryAdjustment,
   type PlannerStateResponse,
   type PlannerTarget,
@@ -39,9 +42,12 @@ import {
 import { Hono } from 'hono'
 import { getDb } from '../db/client'
 import type { AppEnv } from '../env'
+import { bodyEtag, checkEtag } from '../lib/etag'
+import { D1Meter } from '../lib/meter'
 import { ApiError, idParam, parseJson } from '../lib/http'
 import { requireUser } from '../lib/session'
 import { assertAccount } from '../services/accounts'
+import { changeMapMarks, readMapMarks } from '../services/map-marks'
 import {
   AT_SQL,
   SINCE_SQL,
@@ -379,6 +385,41 @@ export const progress = new Hono<AppEnv>()
       c.get('userId'),
     )
     return c.json<AnecdoteMarksResponse>({ done: rows.map((r) => r.id) })
+  })
+
+  /**
+   * Map markers marked found, one blob per scene (services/map-marks.ts). No
+   * `?at=`: the map has no time travel. The ETag is the answer's own (marks
+   * don't move the account's data version).
+   */
+  .get('/:id/map-marks', async (c) => {
+    const id = idParam(c, 'id')
+    const meter = new D1Meter()
+    const d1 = meter.wrap(c.env.DB)
+    await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'view')
+    const answer = await readMapMarks(d1, id)
+    meter.report(c)
+    const cached = checkEtag(c, await bodyEtag('mm', JSON.stringify(answer)))
+    if (cached) return cached
+    return c.json<MapMarksResponse>(answer)
+  })
+
+  /** `add` is applied before `remove`; answers the scene's new count. */
+  .patch('/:id/map-marks', async (c) => {
+    const id = idParam(c, 'id')
+    const body = await parseJson(c, mapMarksPatch)
+    const meter = new D1Meter()
+    const d1 = meter.wrap(c.env.DB)
+    await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
+    const { answer, listeners } = await changeMapMarks(d1, id, body)
+    meter.report(c)
+    notifyAccount(
+      c,
+      listeners,
+      { type: 'planner', accountId: id, ...senderTab(c) },
+      c.get('userId'),
+    )
+    return c.json<MapMarksPatchResponse>(answer)
   })
 
   .get('/:id/quest-marks', async (c) => {

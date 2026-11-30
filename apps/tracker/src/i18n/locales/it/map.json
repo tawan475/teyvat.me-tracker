@@ -81,6 +81,18 @@
   "markersFailed": "Impossibile caricare gli indicatori.",
   "tryAgain": "Riprova",
   "searchKinds": "Cerca in questo gruppo",
+  "markFound": "Segna come trovato",
+  "markOpened": "Segna come aperto",
+  "markUndo": "Premi di nuovo per annullare",
+  "markState": {
+    "found": "Trovato",
+    "notFound": "Non trovato",
+    "opened": "Aperto",
+    "notOpened": "Non aperto"
+  },
+  "marksNotSaved": "I tuoi segni di ritrovamento non sono ancora stati salvati. Verrà ritentato.",
+  "hideFoundMarkTitle": "Nascondi gli indicatori segnati come trovati",
+  "savedHereCard": "Salvato in questo browser. Accedi per conservarlo nel tuo account.",
   "comments": {
     "title": "Commenti",
     "sort": "Ordine",

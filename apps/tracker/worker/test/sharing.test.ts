@@ -184,6 +184,7 @@ describe('account sharing: what each role may do', () => {
     ['GET', '/achievement-marks'],
     ['GET', '/anecdote-marks'],
     ['GET', '/quest-marks'],
+    ['GET', '/map-marks'],
     ['GET', '/planner-targets'],
     ['GET', '/planner-state'],
     ['GET', '/planner-tasks'],
@@ -196,6 +197,7 @@ describe('account sharing: what each role may do', () => {
     ['PATCH', '/settings', { traveler: 'M' }],
     ['PATCH', '/achievement-marks', { done: [80001] }],
     ['PATCH', '/quest-marks', { done: [352] }],
+    ['PATCH', '/map-marks', { scene: 3, add: [12] }],
   ]
   const OWNER_ONLY: [string, string, unknown][] = [
     ['PATCH', '', { name: 'Renamed' }],

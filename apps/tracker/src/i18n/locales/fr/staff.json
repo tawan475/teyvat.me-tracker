@@ -880,7 +880,8 @@
         "weaponGoals": "Objectifs d'arme",
         "anecdotes": "Marques du Recueil de voyage",
         "quests": "Marques de quêtes du monde",
-        "sharing": "Partage"
+        "sharing": "Partage",
+        "mapMarks": "Marques « trouvé » de la carte"
       },
       "sharing": {
         "title": "Partage",

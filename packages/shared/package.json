@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./achievements/uiaf": "./src/achievements/uiaf.ts",
+    "./base64": "./src/base64.ts",
     "./codec/bundle": "./src/codec/bundle.ts",
     "./dictionary/materials": "./src/dictionary/materials.ts",
     "./good": "./src/good.ts",
@@ -13,6 +14,7 @@
     "./import": "./src/import.ts",
     "./leyline": "./src/leyline.ts",
     "./map-comments": "./src/map-comments.ts",
+    "./map-marks": "./src/map-marks.ts",
     "./oauth": "./src/oauth.ts",
     "./off": "./src/off.ts",
     "./permissions": "./src/permissions.ts",

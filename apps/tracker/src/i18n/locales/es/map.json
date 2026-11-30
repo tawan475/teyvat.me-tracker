@@ -81,6 +81,18 @@
   "markersFailed": "No se pudieron cargar los marcadores.",
   "tryAgain": "Reintentar",
   "searchKinds": "Buscar en este grupo",
+  "markFound": "Marcar como encontrado",
+  "markOpened": "Marcar como abierto",
+  "markUndo": "Pulsa de nuevo para deshacer",
+  "markState": {
+    "found": "Encontrado",
+    "notFound": "No encontrado",
+    "opened": "Abierto",
+    "notOpened": "Sin abrir"
+  },
+  "marksNotSaved": "Tus marcas de encontrado aún no se guardaron. Se volverá a intentar.",
+  "hideFoundMarkTitle": "Ocultar los marcadores marcados como encontrados",
+  "savedHereCard": "Guardado en este navegador. Inicia sesión para conservarlo en tu cuenta.",
   "comments": {
     "title": "Comentarios",
     "sort": "Orden",

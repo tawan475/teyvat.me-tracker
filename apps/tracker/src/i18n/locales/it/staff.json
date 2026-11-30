@@ -880,7 +880,8 @@
         "weaponGoals": "Obiettivi delle armi",
         "anecdotes": "Segni dei Registri di viaggio",
         "quests": "Segni delle missioni avventura",
-        "sharing": "Condivisione"
+        "sharing": "Condivisione",
+        "mapMarks": "Segni di ritrovamento sulla mappa"
       },
       "sharing": {
         "title": "Condivisione",

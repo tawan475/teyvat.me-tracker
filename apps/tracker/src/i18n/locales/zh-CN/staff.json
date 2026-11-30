@@ -880,7 +880,8 @@
         "weaponGoals": "武器目标",
         "anecdotes": "游逸旅账标记",
         "quests": "世界任务标记",
-        "sharing": "共享"
+        "sharing": "共享",
+        "mapMarks": "地图发现标记"
       },
       "sharing": {
         "title": "共享",

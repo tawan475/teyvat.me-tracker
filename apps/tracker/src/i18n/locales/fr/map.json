@@ -81,6 +81,18 @@
   "markersFailed": "Les marqueurs n’ont pas pu être chargés.",
   "tryAgain": "Réessayer",
   "searchKinds": "Chercher dans ce groupe",
+  "markFound": "Marquer comme trouvé",
+  "markOpened": "Marquer comme ouvert",
+  "markUndo": "Appuyez de nouveau pour annuler",
+  "markState": {
+    "found": "Trouvé",
+    "notFound": "Non trouvé",
+    "opened": "Ouvert",
+    "notOpened": "Non ouvert"
+  },
+  "marksNotSaved": "Vos marques « trouvé » n’ont pas encore été enregistrées. Nouvel essai à venir.",
+  "hideFoundMarkTitle": "Masquer les marqueurs marqués comme trouvés",
+  "savedHereCard": "Enregistré dans ce navigateur. Connectez-vous pour le garder sur votre compte.",
   "comments": {
     "title": "Commentaires",
     "sort": "Tri",

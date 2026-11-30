@@ -882,6 +882,10 @@ describe('inspect', () => {
       method: 'PATCH',
       json: { done: [80001] },
     })
+    await user.client.json(`/api/accounts/${account.id}/map-marks`, {
+      method: 'PATCH',
+      json: { scene: 3, add: [12] },
+    })
     await user.client.json(`/api/accounts/${account.id}/settings`, {
       method: 'PATCH',
       json: { traveler: 'M' },
@@ -890,6 +894,7 @@ describe('inspect', () => {
       'settings',
       'achievement-marks',
       'anecdote-marks',
+      'map-marks',
       'planner-targets',
       'planner-state',
       'planner-tasks',

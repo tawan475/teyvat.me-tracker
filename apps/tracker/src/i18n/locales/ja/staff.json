@@ -880,7 +880,8 @@
         "weaponGoals": "武器の目標",
         "anecdotes": "のんびり旅手帳のマーク",
         "quests": "世界任務のマーク",
-        "sharing": "共有"
+        "sharing": "共有",
+        "mapMarks": "マップの発見マーク"
       },
       "sharing": {
         "title": "共有",

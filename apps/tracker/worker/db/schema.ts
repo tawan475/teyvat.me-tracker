@@ -389,6 +389,27 @@ export const questMarks = sqliteTable(
 )
 
 /**
+ * Map markers marked found by hand (migration 0045; docs/plans/interactive-map.md
+ * phase 3): ONE row per account and scene, never a row per marker. `data` is
+ * the marker numbers' blob of `@gdt/shared` map-marks.ts (format byte, then
+ * the sorted numbers as varint gaps), `count` how many it holds. No history
+ * (the map has no time travel) and no per-mark times.
+ */
+export const mapMarks = sqliteTable(
+  'map_marks',
+  {
+    accountId: integer('account_id')
+      .notNull()
+      .references(() => genshinAccounts.id, { onDelete: 'cascade' }),
+    scene: integer('scene').notNull(),
+    data: bytes('data').notNull(),
+    count: integer('count').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.scene] })],
+)
+
+/**
  * An account's wish history (migration 0023): the clock its pull times are
  * on (hours from UTC, set by the first import) and a version that moves
  * with every change (the history's ETag, and what concurrent imports check

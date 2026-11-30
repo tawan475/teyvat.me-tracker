@@ -81,6 +81,18 @@
   "markersFailed": "Markers could not load.",
   "tryAgain": "Try again",
   "searchKinds": "Search this group",
+  "markFound": "Mark found",
+  "markOpened": "Mark opened",
+  "markUndo": "Press again to undo",
+  "markState": {
+    "found": "Found",
+    "notFound": "Not found",
+    "opened": "Opened",
+    "notOpened": "Not opened"
+  },
+  "marksNotSaved": "Your found marks could not be saved yet. They are tried again.",
+  "hideFoundMarkTitle": "Hide the markers you marked found",
+  "savedHereCard": "Saved in this browser. Sign in to keep it on your account.",
   "comments": {
     "title": "Comments",
     "sort": "Sort",

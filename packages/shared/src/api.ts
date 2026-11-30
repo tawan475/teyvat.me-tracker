@@ -7,6 +7,7 @@ import type { DeviceAlerts, PresenceResponseForAccount } from './alerts'
 import { z } from 'zod'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
+import { MAP_MARK_LIMITS } from './map-marks'
 import {
   MAX_FAVORITE_CHARACTERS,
   MAX_MAP_AREAS,
@@ -431,6 +432,26 @@ const questIds = z.array(z.number().int().min(1).max(99_999_999)).max(5000)
 export const questMarksPatch = z
   .object({ done: questIds.default([]), undone: questIds.default([]) })
   .refine((body) => body.done.length + body.undone.length > 0, { message: 'Nothing to change' })
+
+const markNumbers = z
+  .array(z.number().int().min(1).max(MAP_MARK_LIMITS.maxNumber))
+  .max(MAP_MARK_LIMITS.perRequest)
+
+/**
+ * Map markers marked found by hand on one scene (map-marks.ts): marker
+ * numbers (`n`, not public ids), only their range checked (the server has
+ * no marker list). `add` is applied before `remove`.
+ */
+export const mapMarksPatch = z
+  .object({
+    scene: z.number().int().min(0).max(99_999),
+    add: markNumbers.default([]),
+    remove: markNumbers.default([]),
+  })
+  .refine((body) => body.add.length + body.remove.length > 0, { message: 'Nothing to change' })
+  .refine((body) => body.add.length + body.remove.length <= MAP_MARK_LIMITS.perRequest, {
+    message: `At most ${MAP_MARK_LIMITS.perRequest} marker numbers a request`,
+  })
 
 const talentLevel = z.number().int().min(1).max(10)
 

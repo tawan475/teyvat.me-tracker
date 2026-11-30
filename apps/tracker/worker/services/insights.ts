@@ -302,6 +302,7 @@ const FEATURE_TABLES: Record<FeatureKey, { table: string; changed: string; where
   anecdotes: { table: 'anecdote_marks', changed: 'updated_at' },
   quests: { table: 'quest_marks', changed: 'updated_at' },
   sharing: { table: 'account_members', changed: 'accepted_at', where: 'x.accepted_at IS NOT NULL' },
+  mapMarks: { table: 'map_marks', changed: 'updated_at' },
 }
 
 async function readFeatures(env: Env, now: number): Promise<Omit<StaffFeatureInsights, 'at'>> {

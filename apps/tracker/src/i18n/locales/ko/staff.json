@@ -880,7 +880,8 @@
         "weaponGoals": "무기 목표",
         "anecdotes": "여행 일화집 표시",
         "quests": "월드 임무 표시",
-        "sharing": "공유"
+        "sharing": "공유",
+        "mapMarks": "지도 발견 표시"
       },
       "sharing": {
         "title": "공유",

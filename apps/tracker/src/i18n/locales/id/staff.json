@@ -880,7 +880,8 @@
         "weaponGoals": "Target senjata",
         "anecdotes": "Tanda Travel Account",
         "quests": "Tanda Quest Dunia",
-        "sharing": "Berbagi"
+        "sharing": "Berbagi",
+        "mapMarks": "Tanda temuan peta"
       },
       "sharing": {
         "title": "Berbagi",

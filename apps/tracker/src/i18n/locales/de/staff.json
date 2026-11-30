@@ -880,7 +880,8 @@
         "weaponGoals": "Waffenziele",
         "anecdotes": "Reiseberichte-Markierungen",
         "quests": "Weltauftrags-Markierungen",
-        "sharing": "Teilen"
+        "sharing": "Teilen",
+        "mapMarks": "Karten-Fundmarkierungen"
       },
       "sharing": {
         "title": "Teilen",

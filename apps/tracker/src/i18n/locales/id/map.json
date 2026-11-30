@@ -81,6 +81,18 @@
   "markersFailed": "Penanda tidak dapat dimuat.",
   "tryAgain": "Coba lagi",
   "searchKinds": "Cari di grup ini",
+  "markFound": "Tandai ditemukan",
+  "markOpened": "Tandai dibuka",
+  "markUndo": "Tekan lagi untuk membatalkan",
+  "markState": {
+    "found": "Ditemukan",
+    "notFound": "Belum ditemukan",
+    "opened": "Dibuka",
+    "notOpened": "Belum dibuka"
+  },
+  "marksNotSaved": "Tanda temuanmu belum tersimpan. Akan dicoba lagi.",
+  "hideFoundMarkTitle": "Sembunyikan penanda yang sudah ditandai ditemukan",
+  "savedHereCard": "Disimpan di peramban ini. Masuk untuk menyimpannya di akunmu.",
   "comments": {
     "title": "Komentar",
     "sort": "Urutan",

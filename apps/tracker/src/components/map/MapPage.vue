@@ -67,6 +67,7 @@ import {
   type MarkerGroup,
   type MarkerKind,
 } from '@/data/map-markers'
+import { foundByKind, markersNotFound } from '@/data/map-marks'
 import { pinFill } from '@/data/map-pins'
 import { mapMarkUrl } from '@/data/map-host'
 import { gameIcon, loadGameIcons } from '@/lib/assets'
@@ -123,6 +124,8 @@ import MapKindPanel, {
 import MapRail, { type RailMarkerGroup, type RailPick } from './MapRail.vue'
 import MapRegionPanel from './MapRegionPanel.vue'
 import { useMapSettings } from './map-settings'
+import { useMapMarks } from './use-map-marks'
+import { useReadOnly } from '@/views/account/context'
 
 /**
  * The interactive map (docs/plans/interactive-map.md, phase 1; design E,
@@ -196,6 +199,14 @@ const map = computed(() => {
   )
 })
 const mapName = (id: string) => text.value?.maps[id] ?? id
+
+/** Markers marked found (T4): on the account, else in this browser; a viewer only reads them. */
+const inspectOnly = useReadOnly()
+const marks = useMapMarks({
+  account: () => props.account,
+  scene: () => map.value?.scene ?? null,
+  readOnly: () => inspectOnly || props.account?.access === 'viewer',
+})
 
 const NO_INDEX: TileIndex = { mapId: '', has: () => false }
 /** A failed index shows the error over the map; "Try again" asks again (the cache dropped it). */
@@ -582,6 +593,10 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
   if (!base || !pick || !markerRail.value.some((g) => g.id === pick)) return null
   const counts = markerCounts.value.get(pick)
   const rows = counts ? markerKindRows(base.kinds, pick, counts, base.names) : null
+  // Found / total once any of the group's markers is marked, plain totals before.
+  const file = mapMarkers.value.get(pick)
+  const foundKinds = file ? foundByKind(file, marks.found.value) : new Map<number, number>()
+  const marked = foundKinds.size > 0
   return {
     id: pick,
     rows:
@@ -589,9 +604,17 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
         ...markerTile(row.kind),
         total: row.total,
         on: markersOn.value.has(row.kind.id),
+        ...(marked ? { found: foundKinds.get(row.kind.id) ?? 0 } : {}),
       })) ?? null,
     search: (rows?.length ?? 0) > TILE_SEARCH_FROM,
     tiers: rows ? tierRows(rows).map(markerTile) : [],
+    found:
+      marked && rows
+        ? {
+            have: rows.reduce((sum, row) => sum + (foundKinds.get(row.kind.id) ?? 0), 0),
+            total: rows.reduce((sum, row) => sum + row.total, 0),
+          }
+        : null,
   }
 }
 const railMarker = computed(() => markerFlyout(flyout.value))
@@ -667,8 +690,25 @@ const canvasMarkers = computed<MarkerGroup[]>(() => {
   }
   return out
 })
+/** Hide found leaves the found markers out too (the selected one stays). */
+const hidden = new WeakMap<
+  MarkerGroup,
+  { found: ReadonlySet<number>; keep: number | null; group: MarkerGroup }
+>()
+const drawnMarkers = computed<MarkerGroup[]>(() => {
+  const found = marks.found.value
+  if (!settings.value.hideFound || !found.size) return canvasMarkers.value
+  const keep = selectedMarker.value?.n ?? null
+  return canvasMarkers.value.map((group) => {
+    let held = hidden.get(group)
+    if (!held || held.found !== found || held.keep !== keep) {
+      held = { found, keep, group: markersNotFound(group, found, keep) }
+      hidden.set(group, held)
+    }
+    return held.group
+  })
+})
 const markersCapped = ref(false)
-const NO_FOUND: ReadonlySet<number> = new Set()
 
 /** A marker from a link (`?p=`): its group found and loaded, its kind on for this visit, centred. */
 function openMarker(found: FoundMarker) {
@@ -893,12 +933,24 @@ const markerDetail = computed(() => {
   const tile = markerTile(kind)
   return {
     marker: { icon: tile.icon, fill: tile.fill, round: tile.round, tier: tile.tier },
+    foundMark: {
+      found: marks.found.value.has(m.n),
+      chest: kind.group === 'chests',
+      canMark: marks.canMark.value,
+      savedHere: props.frame === 'public' && !props.account,
+    },
     // A kind the names table lacks: its group's word.
     name: tile.name || (groupWorded(kind.group) ? t(`map.group.${kind.group}`) : ''),
     place: placeLine(floorName, m.area, mapName(on.id), places.value).join(' · '),
     hoyolab: hoyolabLink(on, m.x, m.z, locale.value),
   }
 })
+
+/** The card's Mark opened / Mark found button (a second press undoes it). */
+function markSelected(found: boolean) {
+  const m = selectedMarker.value
+  if (m) marks.setFound(m.n, found)
+}
 
 async function copyLink(event: MouseEvent) {
   const p = selectedPoint.value
@@ -1026,10 +1078,10 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             :label="canvasLabel"
             :region-labels="regionLabels"
             :area-labels="areaLabels"
-            :markers="canvasMarkers"
+            :markers="drawnMarkers"
             :marker-kinds="markerBase?.kinds ?? null"
             :marker-kinds-on="markersOn"
-            :marker-found="NO_FOUND"
+            :marker-found="marks.found.value"
             @markers-capped="markersCapped = $event"
             @select="onSelect"
             @floor-group="onFloorGroup"
@@ -1081,7 +1133,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :kinds="settings.kinds"
                 :kind-name="kindName"
                 :hide-found="settings.hideFound"
-                :block="hideBlock"
+                :block="railMarker ? null : hideBlock"
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
                 :only="onlyIn"
@@ -1195,7 +1247,13 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             v-if="!wide && detail"
             class="absolute inset-x-0 bottom-0 z-20 max-h-[70%] overflow-y-auto rounded-t-2xl bg-surface-raised shadow-lg"
           >
-            <MapDetail v-bind="detail" sheet @close="selected = null" @copy="copyLink" />
+            <MapDetail
+              v-bind="detail"
+              sheet
+              @close="selected = null"
+              @copy="copyLink"
+              @mark="markSelected"
+            />
             <MapComments v-if="selected !== null" :point="selected" />
           </div>
         </template>
@@ -1205,7 +1263,12 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           v-if="wide && detail"
           class="absolute inset-y-0 right-0 z-20 w-[23.75rem] overflow-y-auto border-l border-border-default bg-surface-raised"
         >
-          <MapDetail v-bind="detail" @close="selected = null" @copy="copyLink" />
+          <MapDetail
+            v-bind="detail"
+            @close="selected = null"
+            @copy="copyLink"
+            @mark="markSelected"
+          />
           <MapComments v-if="selected !== null" :point="selected" />
         </aside>
       </div>
@@ -1229,7 +1292,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :kinds="settings.kinds"
         :kind-name="kindName"
         :hide-found="settings.hideFound"
-        :block="hideBlock"
+        :block="sheetMarker ? null : hideBlock"
         :results="results"
         :more="Math.max(0, found.length - results.length)"
         :only="onlyIn"

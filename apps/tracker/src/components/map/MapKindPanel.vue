@@ -51,10 +51,13 @@ export interface MarkerTile {
 /** A marker group's flyout: its key, its tiles (null while its file loads), whether it gets the search box. */
 export interface MarkerFlyout {
   id: string
-  rows: readonly (MarkerTile & { total: number; on: boolean })[] | null
+  /** `found`: how many of the kind are marked found, once any of the group's are (else absent). */
+  rows: readonly (MarkerTile & { total: number; on: boolean; found?: number })[] | null
   search: boolean
   /** Its tiered kinds, by tier: the legend line. */
   tiers: readonly MarkerTile[]
+  /** Marked found / total over the group (the foot), once any of its markers is marked. */
+  found?: { have: number; total: number } | null
 }
 
 /** A kind the search found: its look, name and group's word. */
@@ -100,7 +103,13 @@ const emit = defineEmits<{
 }>()
 
 const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
-const found = computed(() => (props.group ? groupFound(props.group) : null))
+const found = computed(() =>
+  props.markerGroup
+    ? (props.markerGroup.found ?? null)
+    : props.group
+      ? groupFound(props.group)
+      : null,
+)
 const allOn = computed(() =>
   props.markerGroup
     ? !!props.markerGroup.rows?.every((row) => row.on)
@@ -304,7 +313,12 @@ watch(() => !props.group && !props.markerGroup, focusField)
             </span>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-[0.78rem] leading-[1.2]">{{ row.name }}</span>
-              <span class="tabular text-xs text-text-muted">{{ formatNumber(row.total) }}</span>
+              <span class="tabular text-xs text-text-muted">
+                <template v-if="row.found === undefined">{{ formatNumber(row.total) }}</template>
+                <template v-else
+                  >{{ formatNumber(row.found) }}/{{ formatNumber(row.total) }}</template
+                >
+              </span>
             </span>
           </button>
         </div>
@@ -391,7 +405,13 @@ watch(() => !props.group && !props.markerGroup, focusField)
       <FilterChip
         :pressed="hideFound"
         :disabled="!!block"
-        :title="block ? $t(`map.hideFoundNone.${block}`) : $t('map.hideFoundTitle')"
+        :title="
+          block
+            ? $t(`map.hideFoundNone.${block}`)
+            : markerGroup
+              ? $t('map.hideFoundMarkTitle')
+              : $t('map.hideFoundTitle')
+        "
         @toggle="$emit('hide')"
       >
         {{ $t('map.hideFound') }}

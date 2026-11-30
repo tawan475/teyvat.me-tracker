@@ -13,6 +13,7 @@ import {
   accountSettingsPatch,
   achievementMarksPatch,
   anecdoteMarksPatch,
+  mapMarksPatch,
   compactPlan,
   compactRequest,
   deepMerge,
@@ -33,6 +34,7 @@ import {
 } from '@gdt/shared'
 import type { z } from 'zod'
 import {
+  demoMapMarks,
   demoMarks,
   demoSettings,
   demoState,
@@ -73,6 +75,8 @@ function initial(store: LocalStore, rest: string): unknown {
     case 'anecdote-marks':
     case 'quest-marks':
       return { done: [] }
+    case 'map-marks':
+      return { scenes: {} }
     case 'planner-targets':
       return { targets: [] }
     case 'planner-state':
@@ -314,6 +318,13 @@ export async function handleLocal(
     if (method === 'GET') return json(await holder.read(name))
     if (method === 'PATCH') {
       return json(await demoMarks(name, parse(MARKS[name], await bodyJson(request)), holder))
+    }
+  }
+
+  if (rest === 'map-marks') {
+    if (method === 'GET') return json(await holder.read(rest))
+    if (method === 'PATCH') {
+      return json(await demoMapMarks(parse(mapMarksPatch, await bodyJson(request)), holder))
     }
   }
 

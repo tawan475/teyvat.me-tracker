@@ -27,6 +27,7 @@ import { ApiError, idParam } from '../lib/http'
 import { listAccounts } from '../services/accounts'
 import { listSnapshots, parseIds, parseSections } from '../services/account-views'
 import { buildBundle, buildGood, catalogJson, goodFileName } from '../services/export'
+import { readMapMarks } from '../services/map-marks'
 import { readWishHistory } from '../services/wishes'
 import {
   readAchievementMarks,
@@ -197,6 +198,10 @@ export const demo = new Hono<AppEnv>()
 
   .get('/anecdote-marks', (c) =>
     cachedAnswer(c, 'anecdote-marks', async (a) => json(await readAnecdoteMarks(c.env.DB, a.id))),
+  )
+
+  .get('/map-marks', (c) =>
+    cachedAnswer(c, 'map-marks', async (a) => json(await readMapMarks(c.env.DB, a.id))),
   )
 
   .get('/quest-marks', (c) =>

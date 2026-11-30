@@ -25,6 +25,14 @@ import type {
   plannerTargetsPatch,
   plannerTasksPatch,
 } from '@gdt/shared'
+import {
+  decodeMarks,
+  encodeMarks,
+  mergeMarks,
+  type MapMarksPatchResponse,
+  type MapMarksResponse,
+} from '@gdt/shared/map-marks'
+import { fromBase64, toBase64 } from '@gdt/shared/base64'
 import { deepMerge } from '@gdt/shared/settings'
 import type { z } from 'zod'
 import { ApiRequestError } from './error'
@@ -136,6 +144,35 @@ export function demoMarks(
     for (const id of body.undone ?? []) done.delete(id)
     return { done: [...done].sort((a, b) => a - b) }
   })
+}
+
+/**
+ * Map markers marked found on one scene (worker/services/map-marks.ts): the
+ * scene's blob merged, `add` before `remove`; its new count back.
+ */
+export async function demoMapMarks(
+  body: { scene: number; add?: number[]; remove?: number[] },
+  holder: StateHolder = DEMO_HOLDER,
+): Promise<MapMarksPatchResponse> {
+  const now = Date.now()
+  let answer: MapMarksPatchResponse = { count: 0, updatedAt: now }
+  await holder.change<MapMarksResponse>('map-marks', (current) => {
+    const key = String(body.scene)
+    const held = current.scenes?.[key]
+    const before = held ? decodeMarks(fromBase64(held.marks) ?? new Uint8Array()) : []
+    if (before === null) {
+      throw new ApiRequestError(409, 'marks_format', 'These marks were saved by a newer version')
+    }
+    const next = mergeMarks(before, body.add ?? [], body.remove ?? [])
+    answer = { count: next.length, updatedAt: now }
+    return {
+      scenes: {
+        ...current.scenes,
+        [key]: { marks: toBase64(encodeMarks(next)), count: next.length, updatedAt: now },
+      },
+    }
+  })
+  return answer
 }
 
 // ------------------------------------------------------------------- planner

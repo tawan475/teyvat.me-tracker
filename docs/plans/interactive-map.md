@@ -217,6 +217,7 @@ The server never sends opened chests. In 92k entity-appear messages over ~69 h o
   - Stored as one blob per account and scene, never one row per chest (that is ~10× the cost and over D1's 10 GB cap).
   - Synced lazily (page hide, or once a minute): about $20/month at the baseline.
   - Includes "mark all in this area".
+  - TODO: "mark all in this area" is not built yet (map-p2 T4 built the card's Mark found / Mark opened, table `map_marks`, migration 0045): it needs a control design E does not have.
 
 ### 4. Community layer (in the plan: the user, 2026-11-30)
 

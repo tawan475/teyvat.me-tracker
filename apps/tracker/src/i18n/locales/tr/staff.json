@@ -880,7 +880,8 @@
         "weaponGoals": "Silah hedefleri",
         "anecdotes": "Seyahat Notları işaretleri",
         "quests": "Dünya Görevi işaretleri",
-        "sharing": "Paylaşım"
+        "sharing": "Paylaşım",
+        "mapMarks": "Harita bulundu işaretleri"
       },
       "sharing": {
         "title": "Paylaşım",

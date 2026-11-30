@@ -81,6 +81,18 @@
   "markersFailed": "İşaretler yüklenemedi.",
   "tryAgain": "Tekrar dene",
   "searchKinds": "Bu grupta ara",
+  "markFound": "Bulundu olarak işaretle",
+  "markOpened": "Açıldı olarak işaretle",
+  "markUndo": "Geri almak için tekrar bas",
+  "markState": {
+    "found": "Bulundu",
+    "notFound": "Bulunmadı",
+    "opened": "Açıldı",
+    "notOpened": "Açılmadı"
+  },
+  "marksNotSaved": "Bulundu işaretlerin henüz kaydedilemedi. Yeniden denenecek.",
+  "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri gizle",
+  "savedHereCard": "Bu tarayıcıda kayıtlı. Hesabında tutmak için giriş yap.",
   "comments": {
     "title": "Yorumlar",
     "sort": "Sıralama",

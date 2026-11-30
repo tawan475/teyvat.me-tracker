@@ -96,6 +96,7 @@ import {
   revokeLive,
 } from '../services/live'
 import { collectAccountBlobs } from '../services/maintenance'
+import { readMapMarks } from '../services/map-marks'
 import {
   assertOutranks,
   can,
@@ -954,6 +955,11 @@ export const staff = new Hono<AppEnv>()
   .get('/accounts/:id/anecdote-marks', need('data.inspect'), async (c) => {
     const { account } = await inspectGate(c, 'anecdotes')
     return c.json(await readAnecdoteMarks(c.env.DB, account.id))
+  })
+
+  .get('/accounts/:id/map-marks', need('data.inspect'), async (c) => {
+    const { account } = await inspectGate(c, 'map')
+    return c.json(await readMapMarks(c.env.DB, account.id))
   })
 
   .get('/accounts/:id/planner-targets', need('data.inspect'), async (c) => {

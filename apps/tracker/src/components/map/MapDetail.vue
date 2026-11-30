@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CircleHelp, Lock, LockOpen, Share2, SquareArrowOutUpRight, X } from 'lucide-vue-next'
+import {
+  Circle,
+  CircleCheck,
+  CircleHelp,
+  Lock,
+  LockOpen,
+  Share2,
+  SquareArrowOutUpRight,
+  X,
+} from 'lucide-vue-next'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
@@ -17,6 +26,11 @@ import type { PointKind } from '@/data/map-types'
  * A marker (map-p2) opens the same card: `marker` in place of `kind` gives
  * the kind's icon (a portrait as a circle, the plain dot when it has none)
  * and, on tiered chests, the tier dots under the place line; no state badge.
+ * Its `foundMark` (T4, design E) adds the found badge ("Not opened" / "Opened",
+ * "Not found" / "Found": a word and an icon, never colour alone) and the
+ * Mark opened / Mark found button, which reads Opened / Found once pressed
+ * and undoes on a second press (`mark` event); on a phone sheet signed out,
+ * E's "Saved in this browser" line under it.
  */
 const props = defineProps<{
   kind?: PointKind
@@ -27,12 +41,22 @@ const props = defineProps<{
   /** HoYoLAB's map at this spot, null when the map has no twin there. */
   hoyolab: string | null
   sheet?: boolean
+  /** A marker's found mark: whether it is marked, whether it is a chest, whether it can be changed here, signed out. */
+  foundMark?: { found: boolean; chest: boolean; canMark: boolean; savedHere: boolean } | null
 }>()
-defineEmits<{ close: []; copy: [event: MouseEvent] }>()
+defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean] }>()
 
 const mark = computed(() =>
   props.marker ? props.marker.icon : props.kind ? mapMarkUrl(MAP_MARKS[props.kind].sprite) : '',
 )
+/** The found mark's words: a chest is opened, anything else found. */
+const markWords = computed(() => {
+  const m = props.foundMark
+  if (!m) return null
+  return m.chest
+    ? { state: m.found ? 'opened' : 'notOpened', press: 'markOpened' }
+    : { state: m.found ? 'found' : 'notFound', press: 'markFound' }
+})
 const stateIcon = computed(() =>
   props.state ? { unlocked: LockOpen, locked: Lock, unknown: CircleHelp }[props.state] : null,
 )
@@ -95,6 +119,18 @@ const stateIcon = computed(() =>
         <X class="size-5" aria-hidden="true" />
       </UiIconButton>
     </div>
+    <div v-if="foundMark && markWords" class="flex flex-wrap gap-1.5">
+      <UiBadge :tone="foundMark.found ? 'success' : 'neutral'">
+        <span class="inline-flex items-center gap-1">
+          <component
+            :is="foundMark.found ? CircleCheck : Circle"
+            class="size-3.5"
+            aria-hidden="true"
+          />
+          {{ $t(`map.markState.${markWords.state}`) }}
+        </span>
+      </UiBadge>
+    </div>
     <div v-if="state && stateIcon" class="flex flex-wrap gap-1.5">
       <UiBadge
         :tone="state === 'unlocked' ? 'success' : 'neutral'"
@@ -107,6 +143,19 @@ const stateIcon = computed(() =>
       </UiBadge>
     </div>
     <div class="flex flex-wrap gap-2">
+      <UiButton
+        v-if="foundMark?.canMark && markWords"
+        size="sm"
+        variant="secondary"
+        :aria-pressed="foundMark.found"
+        :title="foundMark.found ? $t('map.markUndo') : undefined"
+        @click="$emit('mark', !foundMark.found)"
+      >
+        <CircleCheck v-if="foundMark.found" class="size-4" aria-hidden="true" />
+        {{
+          foundMark.found ? $t(`map.markState.${markWords.state}`) : $t(`map.${markWords.press}`)
+        }}
+      </UiButton>
       <UiButton size="sm" variant="secondary" @click="$emit('copy', $event)">
         <Share2 class="size-4" aria-hidden="true" />
         {{ $t('share.export.share') }}
@@ -116,5 +165,8 @@ const stateIcon = computed(() =>
         {{ $t('map.openHoyolab') }}
       </UiButton>
     </div>
+    <p v-if="sheet && foundMark?.savedHere" class="text-sm text-text-secondary">
+      {{ $t('map.savedHereCard') }}
+    </p>
   </section>
 </template>

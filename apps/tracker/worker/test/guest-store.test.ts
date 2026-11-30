@@ -597,6 +597,41 @@ describe('guest store', () => {
     expect(await presence.json()).toMatchObject({ error: { code: 'guest_needs_account' } })
   })
 
+  it('keeps map found marks as the server does, one blob per scene', async () => {
+    const { client } = await signUp()
+    const { account } = await client.json<{ account: { id: number } }>('/api/accounts', {
+      method: 'POST',
+      json: { name: 'Main', uid: '812345678', server: 'ASIA' },
+    })
+    const steps = [
+      { scene: 3, add: [30, 10, 20, 10] },
+      { scene: 3, add: [40, 50], remove: [10, 50, 999] },
+      { scene: 7, add: [1] },
+      { scene: 7, remove: [1] },
+    ]
+    for (const step of steps) {
+      const here = await localJson<{ count: number }>('/map-marks', { method: 'PATCH', json: step })
+      const there = await client.json<{ count: number }>(`/api/accounts/${account.id}/map-marks`, {
+        method: 'PATCH',
+        json: step,
+      })
+      expect(here.count).toBe(there.count)
+    }
+    const strip = (answer: { scenes: Record<string, { marks: string; count: number }> }) =>
+      Object.fromEntries(
+        Object.entries(answer.scenes).map(([k, v]) => [k, { marks: v.marks, count: v.count }]),
+      )
+    const here = await localJson<{ scenes: Record<string, { marks: string; count: number }> }>(
+      '/map-marks',
+    )
+    const there = await client.json<typeof here>(`/api/accounts/${account.id}/map-marks`)
+    expect(strip(here)).toEqual(strip(there))
+    expect(here.scenes['3']!.count).toBe(3)
+    expect(
+      (await local('/map-marks', { method: 'PATCH', json: { scene: 3, add: [0] } })).status,
+    ).toBe(400)
+  })
+
   it('merges wish history like the server', async () => {
     const records = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => ({

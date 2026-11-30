@@ -1,6 +1,6 @@
 {
   "name": "@gdt/tracker",
-  "version": "1.19.16",
+  "version": "1.20.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,7 +27,7 @@
     "api:docs": "tsx scripts/api-docs.ts"
   },
   "dependencies": {
-    "@gdt/game-data": "git+file:///E:/gdt-playground/wt/map-p1/game-data#map-p1-preview2",
+    "@gdt/game-data": "github:tawan475/genshin-game-data#v7.2.10",
     "@gdt/shared": "workspace:*",
     "@noble/hashes": "^2.4.0",
     "@tailwindcss/vite": "^4.3.1",

@@ -15,8 +15,8 @@ importers:
   apps/tracker:
     dependencies:
       '@gdt/game-data':
-        specifier: git+file:///E:/gdt-playground/wt/map-p1/game-data#map-p1-preview2
-        version: git+file:///E:/gdt-playground/wt/map-p1/game-data#de92ab1fbf05b769cb399078d7de29b3b46d34be
+        specifier: github:tawan475/genshin-game-data#v7.2.10
+        version: git+https://git@github.com:tawan475/genshin-game-data.git#ff1ab8c75419352f361b623ddec9c53fe842b305
       '@gdt/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -997,9 +997,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@gdt/game-data@git+file:///E:/gdt-playground/wt/map-p1/game-data#de92ab1fbf05b769cb399078d7de29b3b46d34be':
-    resolution: {commit: de92ab1fbf05b769cb399078d7de29b3b46d34be, repo: file:///E:/gdt-playground/wt/map-p1/game-data, type: git}
-    version: 7.2.9-map.1
+  '@gdt/game-data@git+https://git@github.com:tawan475/genshin-game-data.git#ff1ab8c75419352f361b623ddec9c53fe842b305':
+    resolution: {commit: ff1ab8c75419352f361b623ddec9c53fe842b305, repo: git@github.com:tawan475/genshin-game-data.git, type: git}
+    version: 7.2.10
     engines: {node: '>=24.12.0'}
 
   '@img/colour@1.1.0':
@@ -3519,7 +3519,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@gdt/game-data@git+file:///E:/gdt-playground/wt/map-p1/game-data#de92ab1fbf05b769cb399078d7de29b3b46d34be': {}
+  '@gdt/game-data@git+https://git@github.com:tawan475/genshin-game-data.git#ff1ab8c75419352f361b623ddec9c53fe842b305': {}
 
   '@img/colour@1.1.0': {}
 

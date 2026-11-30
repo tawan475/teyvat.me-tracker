@@ -203,7 +203,8 @@
       "account": "Tài khoản của bạn",
       "devices": "Thiết bị đã đăng nhập",
       "keys": "Khóa và token",
-      "local": "Chỉ trên thiết bị của bạn"
+      "local": "Chỉ trên thiết bị của bạn",
+      "comments": "Bình luận bản đồ"
     },
     "what": {
       "snapshots": "Nhân Vật, Vũ Khí, Thánh Di Vật, Nguyên Liệu, Thành Tựu, hồ sơ (tên, UID, AR, ký tên, sinh nhật, danh thiếp, ảnh đại diện), nhiệm vụ, kỷ lục nội dung cuối",
@@ -214,7 +215,8 @@
       "devices": "Tên trình duyệt hoặc ứng dụng, địa chỉ IP, quốc gia và thành phố, lần dùng cuối",
       "keys": "Khóa nhập, token API: lưu dưới dạng hash",
       "alerts": "Địa chỉ đẩy và khóa của trình duyệt này",
-      "local": "Chế độ khách, ảnh thẻ bạn thêm, trang đã lưu đệm, tùy chọn"
+      "local": "Chế độ khách, ảnh thẻ bạn thêm, trang đã lưu đệm, tùy chọn",
+      "comments": "Bình luận, bình chọn và báo cáo của bạn trên các điểm bản đồ, hiển thị cùng tên người dùng của bạn"
     },
     "kept": {
       "forever": "Đến khi bạn xóa",
@@ -227,7 +229,8 @@
       "shared": "Bạn và người bạn chia sẻ tài khoản",
       "you": "Chỉ bạn",
       "youOnce": "Chỉ bạn, chỉ hiện một lần",
-      "browser": "Chỉ trình duyệt này"
+      "browser": "Chỉ trình duyệt này",
+      "everyone": "Mọi người"
     },
     "paths": {
       "editInPlace": "Sửa tại chỗ",

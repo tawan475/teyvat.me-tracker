@@ -23,6 +23,8 @@ export const PERMISSION_NODES = [
   'audit.view',
   // Appended 2026-11-20: the Metrics page.
   'site.metrics',
+  // Appended 2026-11-30: comments on map points.
+  'map.comments',
 ] as const
 export type PermissionNode = (typeof PERMISSION_NODES)[number]
 
@@ -64,6 +66,10 @@ export const PERMISSION_GROUPS: {
       { node: 'roles.manage', label: 'Edit and assign lower roles' },
       { node: 'audit.view', label: 'Read the audit log' },
     ],
+  },
+  {
+    name: 'Community',
+    nodes: [{ node: 'map.comments', label: 'Delete, restore and ban map comments' }],
   },
 ]
 

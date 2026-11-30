@@ -24,7 +24,8 @@
     "roles": "Roller",
     "audit": "Denetim",
     "endgame": "Oyun sonu",
-    "fun": "Eğlence"
+    "fun": "Eğlence",
+    "comments": "Yorumlar"
   },
   "section": {
     "staff": "Yetkili",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Rastgele patron",
     "challengeCards": "Meydan okuma kartları",
     "wheel": "Çark",
-    "map": "Harita"
+    "map": "Harita",
+    "staffComments": "Yorumlar"
   },
   "notFound": {
     "title": "Sayfa bulunamadı",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Ücretsiz Genshin Impact rastgele patron aracı: sıradaki patronu şans seçsin; filtreler ve hariç tutma ile. Hesap gerekmez.",
     "challengeCards": "Ücretsiz Genshin Impact meydan okuma kartları: turu zorlaştıran kurallar çek, tek başına ya da ortak oyunda. Hesap gerekmez.",
     "wheel": "Ücretsiz bir çark: kendi listeni yaz, çevir ve bağlantı olarak paylaş. Hesap gerekmez.",
-    "map": "Genshin Impact için ücretsiz etkileşimli harita: her Işınlanma Portalı, Yedilerin Heykeli ve Zindan, hesabınızın açtıklarıyla birlikte. Hesap gerekmez."
+    "map": "Genshin Impact için ücretsiz etkileşimli harita: her Işınlanma Portalı, Yedilerin Heykeli ve Zindan, hesabınızın açtıklarıyla birlikte. Hesap gerekmez.",
+    "staffComments": "Ekip: harita noktalarındaki yorumlar."
   },
   "support": "Teyvat.me'yi Ko-fi'de destekle",
   "timeTravel": {

@@ -24,7 +24,8 @@
     "roles": "Peran",
     "audit": "Audit",
     "endgame": "Endgame",
-    "fun": "Seru-seruan"
+    "fun": "Seru-seruan",
+    "comments": "Komentar"
   },
   "section": {
     "staff": "Staf",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Pengacak boss",
     "challengeCards": "Kartu tantangan",
     "wheel": "Roda",
-    "map": "Peta"
+    "map": "Peta",
+    "staffComments": "Komentar"
   },
   "notFound": {
     "title": "Halaman tidak ditemukan",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Pengacak boss Genshin Impact gratis: biarkan acak memilih boss berikutnya, dengan filter dan pengecualian. Tanpa akun.",
     "challengeCards": "Kartu tantangan Genshin Impact gratis: ambil aturan yang membuat permainan lebih sulit, untuk solo atau Co-op. Tanpa akun.",
     "wheel": "Roda putar gratis: tulis daftarmu sendiri, putar, dan bagikan sebagai tautan. Tanpa akun.",
-    "map": "Peta interaktif Genshin Impact gratis: setiap Teleport Waypoint, Patung The Seven, dan Domain, beserta yang sudah dibuka akunmu. Tanpa akun."
+    "map": "Peta interaktif Genshin Impact gratis: setiap Teleport Waypoint, Patung The Seven, dan Domain, beserta yang sudah dibuka akunmu. Tanpa akun.",
+    "staffComments": "Staf: komentar pada titik peta."
   },
   "support": "Dukung Teyvat.me di Ko-fi",
   "timeTravel": {

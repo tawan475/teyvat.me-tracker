@@ -972,5 +972,27 @@
       "events": "Eventi di gioco",
       "maintenance": "Pulizia notturna"
     }
+  },
+  "comments": {
+    "title": "Commenti della mappa",
+    "filter": "Mostra",
+    "hidden": "Nascosti",
+    "reported": "Segnalati",
+    "all": "Tutti",
+    "point": "Punto",
+    "comment": "Commento",
+    "reports": "Segnalazioni",
+    "score": "Punteggio",
+    "when": "Quando",
+    "restore": "Ripristina",
+    "bar": "Blocca utente",
+    "unbar": "Rimuovi blocco",
+    "barred": "Bloccato",
+    "deleteTitle": "Eliminare questo commento?",
+    "deleteDetail": "Il commento di {user} viene rimosso dal suo punto per tutti.",
+    "barTitle": "Bloccare {user} dai commenti?",
+    "barDetail": "I suoi commenti non vengono più mostrati e non può scrivere, votare né segnalare finché il blocco non viene rimosso.",
+    "empty": "Nessun commento qui",
+    "openPoint": "Apri sulla mappa"
   }
 }

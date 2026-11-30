@@ -24,7 +24,8 @@
     "roles": "Cargos",
     "audit": "Auditoria",
     "endgame": "Conteúdo final",
-    "fun": "Diversão"
+    "fun": "Diversão",
+    "comments": "Comentários"
   },
   "section": {
     "staff": "Equipe",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Chefe aleatório",
     "challengeCards": "Cartas de desafio",
     "wheel": "Roleta",
-    "map": "Mapa"
+    "map": "Mapa",
+    "staffComments": "Comentários"
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Chefe aleatório grátis para Genshin Impact: deixe o acaso escolher o próximo chefe, com filtros e exclusões. Sem conta.",
     "challengeCards": "Cartas de desafio grátis para Genshin Impact: tire regras que dificultam a partida, no solo ou no cooperativo. Sem conta.",
     "wheel": "Uma roleta grátis: escreva a sua própria lista, gire e compartilhe por um link. Sem conta.",
-    "map": "Um mapa interativo gratuito de Genshin Impact: cada Ponto de Teleporte, Estátua dos Sete e Domínio, com os que a sua conta já desbloqueou. Sem conta."
+    "map": "Um mapa interativo gratuito de Genshin Impact: cada Ponto de Teleporte, Estátua dos Sete e Domínio, com os que a sua conta já desbloqueou. Sem conta.",
+    "staffComments": "Equipe: comentários em pontos do mapa."
   },
   "support": "Apoie o Teyvat.me no Ko-fi",
   "timeTravel": {

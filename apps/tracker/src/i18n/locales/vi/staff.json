@@ -972,5 +972,27 @@
       "events": "Sự kiện game",
       "maintenance": "Dọn dẹp hằng đêm"
     }
+  },
+  "comments": {
+    "title": "Bình luận bản đồ",
+    "filter": "Hiện",
+    "hidden": "Đã ẩn",
+    "reported": "Bị báo cáo",
+    "all": "Tất cả",
+    "point": "Điểm",
+    "comment": "Bình luận",
+    "reports": "Báo cáo",
+    "score": "Điểm số",
+    "when": "Thời gian",
+    "restore": "Khôi phục",
+    "bar": "Cấm người dùng",
+    "unbar": "Bỏ cấm",
+    "barred": "Bị cấm",
+    "deleteTitle": "Xóa bình luận này?",
+    "deleteDetail": "Bình luận của {user} sẽ bị gỡ khỏi điểm đó với mọi người.",
+    "barTitle": "Cấm {user} bình luận?",
+    "barDetail": "Bình luận của người này sẽ không còn hiển thị và họ không thể viết, bình chọn hay báo cáo cho đến khi bỏ cấm.",
+    "empty": "Không có bình luận nào",
+    "openPoint": "Mở trên bản đồ"
   }
 }

@@ -972,5 +972,27 @@
       "events": "遊戲活動",
       "maintenance": "每夜清理"
     }
+  },
+  "comments": {
+    "title": "地圖留言",
+    "filter": "顯示",
+    "hidden": "已隱藏",
+    "reported": "被檢舉",
+    "all": "全部",
+    "point": "地點",
+    "comment": "留言",
+    "reports": "檢舉",
+    "score": "分數",
+    "when": "時間",
+    "restore": "還原",
+    "bar": "禁止使用者",
+    "unbar": "解除禁止",
+    "barred": "已禁止",
+    "deleteTitle": "刪除這則留言？",
+    "deleteDetail": "{user} 的留言會從該地點對所有人移除。",
+    "barTitle": "禁止 {user} 留言？",
+    "barDetail": "該使用者的留言不再顯示，在解除之前不能發表、投票或檢舉。",
+    "empty": "這裡沒有留言",
+    "openPoint": "在地圖上開啟"
   }
 }

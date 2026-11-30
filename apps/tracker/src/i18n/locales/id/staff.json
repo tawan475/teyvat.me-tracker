@@ -972,5 +972,27 @@
       "events": "Event game",
       "maintenance": "Pembersihan malam"
     }
+  },
+  "comments": {
+    "title": "Komentar peta",
+    "filter": "Tampilkan",
+    "hidden": "Disembunyikan",
+    "reported": "Dilaporkan",
+    "all": "Semua",
+    "point": "Titik",
+    "comment": "Komentar",
+    "reports": "Laporan",
+    "score": "Skor",
+    "when": "Kapan",
+    "restore": "Pulihkan",
+    "bar": "Blokir pengguna",
+    "unbar": "Cabut blokir",
+    "barred": "Diblokir",
+    "deleteTitle": "Hapus komentar ini?",
+    "deleteDetail": "Komentar dari {user} dihapus dari titiknya untuk semua orang.",
+    "barTitle": "Blokir {user} dari komentar?",
+    "barDetail": "Komentarnya tidak lagi ditampilkan dan ia tidak bisa menulis, menilai, atau melaporkan sampai blokir dicabut.",
+    "empty": "Tidak ada komentar di sini",
+    "openPoint": "Buka di peta"
   }
 }

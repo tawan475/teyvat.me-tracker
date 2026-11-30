@@ -11,6 +11,7 @@ import {
   History,
   LayoutDashboard,
   Library,
+  MessageSquare,
   Package,
   ScrollText,
   Shield,
@@ -105,5 +106,6 @@ export const STAFF_SECTIONS: StaffSection[] = [
     primary: true,
   },
   { name: 'staff-roles', label: 'roles', icon: Shield, permission: 'roles.manage' },
+  { name: 'staff-comments', label: 'comments', icon: MessageSquare, permission: 'map.comments' },
   { name: 'staff-audit', label: 'audit', icon: ScrollText, permission: 'audit.view' },
 ]

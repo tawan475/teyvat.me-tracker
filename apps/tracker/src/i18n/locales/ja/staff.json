@@ -972,5 +972,27 @@
       "events": "ゲームイベント",
       "maintenance": "夜間クリーンアップ"
     }
+  },
+  "comments": {
+    "title": "マップのコメント",
+    "filter": "表示",
+    "hidden": "非表示",
+    "reported": "通報あり",
+    "all": "すべて",
+    "point": "地点",
+    "comment": "コメント",
+    "reports": "通報",
+    "score": "スコア",
+    "when": "日時",
+    "restore": "元に戻す",
+    "bar": "ユーザーを禁止",
+    "unbar": "禁止を解除",
+    "barred": "禁止中",
+    "deleteTitle": "このコメントを削除しますか？",
+    "deleteDetail": "{user} のコメントは、その地点から全員に対して削除されます。",
+    "barTitle": "{user} のコメントを禁止しますか？",
+    "barDetail": "このユーザーのコメントは表示されなくなり、解除されるまで投稿・評価・通報ができません。",
+    "empty": "コメントはありません",
+    "openPoint": "マップで開く"
   }
 }

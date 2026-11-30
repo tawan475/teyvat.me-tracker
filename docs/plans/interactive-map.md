@@ -225,7 +225,12 @@ Ideas from community maps (we take no data from them; their markers, comments an
   - publishing one is a one-way lock, so it can't be edited into bait later;
   - the share quota grows with likes.
 
-**Comments on every point (decided by the user, 2026-11-30; not built, the design step comes first):**
+**Built 2026-11-30 (tracker 1.20.2), the user's layout pick "A's header, B's comment section" on https://claude.ai/artifact/QgxotRFbby8yGXwfVDzvUb:**
+- Tables `map_comments`, `map_comment_votes`, `map_comment_reports` and `users.comments_blocked_at` (migration 0044); routes `/api/map/…` in `worker/routes/map-comments.ts`; rules, limits and the order in `packages/shared/src/map-comments.ts` (500 characters, 10 new comments a day, 3 reports hide, a new comment's head start of 3 points fading over weeks).
+- The card: `components/map/MapComments.vue` under `MapDetail`; links, YouTube and pictures read by `src/data/comment-links.ts` (pictures load by themselves only from `PICTURE_HOSTS`, any other host on a click: the user's pick). The card's Copy link became Share (the share sheet where the browser has one, else the link copied).
+- Staff node `map.comments`: Delete and Restore show on each comment in the card, and Staff > Comments (`views/staff/StaffCommentsView.vue`, `GET /api/map/staff/comments`) lists the comments hidden by reports, the reported ones or all, with Restore, Delete and Bar user (`PUT /api/map/comment-bans/:user`). Staff actions need a live session and are audited. The privacy page has a Map comments row (shown to everyone, with the username). Not built: comment counts on the map's marks, live updates, screenshots as uploads.
+
+**Comments on every point (decided by the user, 2026-11-30):**
 - Every point of every kind can be commented on. Everyone can read.
 - A comment is plain text. Links in it are highlighted. A YouTube link is embedded in place, and a link to a picture is shown as a picture, both by the reader's browser. No uploads for now (screenshots are a later step).
 - Posting needs a signed-in user who is a real player (a Genshin account here with at least one capture or import) and whose account is at least 7 days old.

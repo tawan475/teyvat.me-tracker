@@ -203,7 +203,8 @@
       "account": "Hesabın",
       "devices": "Giriş yapılmış cihazlar",
       "keys": "Anahtarlar ve token'lar",
-      "local": "Yalnızca cihazında"
+      "local": "Yalnızca cihazında",
+      "comments": "Harita yorumları"
     },
     "what": {
       "snapshots": "Karakterler, silahlar, yadigarlar, malzemeler, başarımlar, profil (ad, UID, AR, imza, doğum günü, isim kartı, profil resmi), görevler, oyun sonu rekorları",
@@ -214,7 +215,8 @@
       "devices": "Tarayıcı veya uygulama adı, IP adresi, ülke ve şehir, son görülme",
       "keys": "İçe aktarma anahtarı, API token'ları: hash olarak saklanır",
       "alerts": "Bu tarayıcının bildirim adresi ve anahtarları",
-      "local": "Misafir modu, eklediğin kart görselleri, önbellekteki sayfalar, tercihler"
+      "local": "Misafir modu, eklediğin kart görselleri, önbellekteki sayfalar, tercihler",
+      "comments": "Harita noktalarındaki yorumların, oyların ve bildirimlerin; kullanıcı adınla gösterilir"
     },
     "kept": {
       "forever": "Sen silene kadar",
@@ -227,7 +229,8 @@
       "shared": "Sen ve hesabı paylaştığın kişiler",
       "you": "Yalnızca sen",
       "youOnce": "Yalnızca sen, bir kez gösterilir",
-      "browser": "Yalnızca bu tarayıcı"
+      "browser": "Yalnızca bu tarayıcı",
+      "everyone": "Herkes"
     },
     "paths": {
       "editInPlace": "Yerinde düzenle",

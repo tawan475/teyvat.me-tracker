@@ -29,6 +29,7 @@ import { recovery } from './routes/recovery'
 import { staff } from './routes/staff'
 import { wishProxy } from './routes/wish-proxy'
 import { wishAccounts, wishSync } from './routes/wishes'
+import { mapComments } from './routes/map-comments'
 import { syncGameEvents } from './services/game-events'
 import { recordJob } from './services/job-runs'
 import { maintenanceJob } from './services/maintenance'
@@ -95,6 +96,8 @@ app.route('/domain-events', domainEvents)
 // The public demo account (no cookie, cached for a day).
 app.route('/demo', demo)
 app.route('/game-events', gameEvents)
+// Comments on map points: read by anyone, written by real players.
+app.route('/map', mapComments)
 
 app.notFound((c) => c.json(errorBody(new ApiError(404, 'not_found', 'Not found')), 404))
 

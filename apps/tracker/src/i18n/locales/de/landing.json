@@ -203,7 +203,8 @@
       "account": "Dein Konto",
       "devices": "Angemeldete Geräte",
       "keys": "Schlüssel und Tokens",
-      "local": "Nur auf deinem Gerät"
+      "local": "Nur auf deinem Gerät",
+      "comments": "Kartenkommentare"
     },
     "what": {
       "snapshots": "Figuren, Waffen, Artefakte, Materialien, Errungenschaften, Profil (Name, UID, AS, Signatur, Geburtstag, Namenskärtchen, Profilbild), Aufgaben, Endgame-Rekorde",
@@ -214,7 +215,8 @@
       "devices": "Name des Browsers oder der App, IP-Adresse, Land und Stadt, zuletzt gesehen",
       "keys": "Import-Schlüssel, API-Tokens: als Hashes gespeichert",
       "alerts": "Push-Adresse und Schlüssel dieses Browsers",
-      "local": "Gastmodus, eigene Kartenbilder, zwischengespeicherte Seiten, Einstellungen"
+      "local": "Gastmodus, eigene Kartenbilder, zwischengespeicherte Seiten, Einstellungen",
+      "comments": "Deine Kommentare, Stimmen und Meldungen zu Kartenpunkten, mit deinem Benutzernamen gezeigt"
     },
     "kept": {
       "forever": "Bis du löschst",
@@ -227,7 +229,8 @@
       "shared": "Du und Personen, mit denen du das Konto teilst",
       "you": "Nur du",
       "youOnce": "Nur du, einmal angezeigt",
-      "browser": "Nur dieser Browser"
+      "browser": "Nur dieser Browser",
+      "everyone": "Alle"
     },
     "paths": {
       "editInPlace": "Direkt bearbeiten",

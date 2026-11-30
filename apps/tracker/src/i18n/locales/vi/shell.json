@@ -24,7 +24,8 @@
     "roles": "Vai trò",
     "audit": "Nhật ký",
     "endgame": "Nội dung cuối",
-    "fun": "Giải trí"
+    "fun": "Giải trí",
+    "comments": "Bình luận"
   },
   "section": {
     "staff": "Quản trị",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Thủ lĩnh ngẫu nhiên",
     "challengeCards": "Thẻ thử thách",
     "wheel": "Vòng quay",
-    "map": "Bản Đồ"
+    "map": "Bản Đồ",
+    "staffComments": "Bình luận"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Công cụ chọn thủ lĩnh ngẫu nhiên miễn phí cho Genshin Impact: để may rủi chọn thủ lĩnh tiếp theo, có bộ lọc và loại trừ. Không cần tài khoản.",
     "challengeCards": "Thẻ thử thách miễn phí cho Genshin Impact: rút quy tắc khiến trận đấu khó hơn, khi chơi đơn hoặc Co-op. Không cần tài khoản.",
     "wheel": "Vòng quay miễn phí: nhập danh sách của riêng bạn, quay và chia sẻ bằng liên kết. Không cần tài khoản.",
-    "map": "Bản đồ tương tác miễn phí của Genshin Impact: mọi Điểm Dịch Chuyển, Thất Thiên Thần Tượng và Bí Cảnh, kèm những nơi tài khoản của bạn đã mở. Không cần tài khoản."
+    "map": "Bản đồ tương tác miễn phí của Genshin Impact: mọi Điểm Dịch Chuyển, Thất Thiên Thần Tượng và Bí Cảnh, kèm những nơi tài khoản của bạn đã mở. Không cần tài khoản.",
+    "staffComments": "Đội ngũ: bình luận trên các điểm bản đồ."
   },
   "support": "Ủng hộ Teyvat.me trên Ko-fi",
   "timeTravel": {

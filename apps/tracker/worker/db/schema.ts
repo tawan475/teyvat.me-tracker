@@ -111,6 +111,8 @@ export const users = sqliteTable(
     suspendedReason: text('suspended_reason'),
     /** Set by staff: uploads (key and website) are refused with 403 `uploads_blocked`. Added in 0020. */
     uploadsBlockedAt: integer('uploads_blocked_at'),
+    /** Staff barred the user from map comments (migration 0044). */
+    commentsBlockedAt: integer('comments_blocked_at'),
     /**
      * Set (epoch ms) while any of the user's devices has alerts on
      * (`user_sessions.alerts`, docs/plans/capture-link.md); NULL: none, so
@@ -1077,4 +1079,67 @@ export const partMarks = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.part] })],
+)
+
+/**
+ * Comments on map points (migration 0044, docs/plans/interactive-map.md): one
+ * per user per point, plain text. `point_id` is the game data's point id (no
+ * table of points here). `hidden_at` is set by reports and cleared by staff,
+ * who then set `cleared_at`: reports no longer hide a comment staff kept.
+ * Deleting is a real delete; votes and reports go with it.
+ */
+export const mapComments = sqliteTable(
+  'map_comments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    pointId: integer('point_id').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+    editedAt: integer('edited_at'),
+    hiddenAt: integer('hidden_at'),
+    clearedAt: integer('cleared_at'),
+  },
+  (t) => [
+    uniqueIndex('map_comments_point_user_idx').on(t.pointId, t.userId),
+    index('map_comments_user_idx').on(t.userId, t.createdAt),
+  ],
+)
+
+/** One vote per user per comment: `value` 1 or -1 (no row = no vote). */
+export const mapCommentVotes = sqliteTable(
+  'map_comment_votes',
+  {
+    commentId: integer('comment_id')
+      .notNull()
+      .references(() => mapComments.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    value: integer('value').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.commentId, t.userId] }),
+    index('map_comment_votes_user_idx').on(t.userId),
+  ],
+)
+
+/** One report per user per comment. */
+export const mapCommentReports = sqliteTable(
+  'map_comment_reports',
+  {
+    commentId: integer('comment_id')
+      .notNull()
+      .references(() => mapComments.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.commentId, t.userId] }),
+    index('map_comment_reports_user_idx').on(t.userId),
+  ],
 )

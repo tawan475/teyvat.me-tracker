@@ -972,5 +972,27 @@
       "events": "Eventos do jogo",
       "maintenance": "Limpeza noturna"
     }
+  },
+  "comments": {
+    "title": "Comentários do mapa",
+    "filter": "Mostrar",
+    "hidden": "Ocultos",
+    "reported": "Denunciados",
+    "all": "Todos",
+    "point": "Ponto",
+    "comment": "Comentário",
+    "reports": "Denúncias",
+    "score": "Pontuação",
+    "when": "Quando",
+    "restore": "Restaurar",
+    "bar": "Barrar usuário",
+    "unbar": "Remover bloqueio",
+    "barred": "Barrado",
+    "deleteTitle": "Excluir este comentário?",
+    "deleteDetail": "O comentário de {user} é removido do ponto para todos.",
+    "barTitle": "Barrar {user} dos comentários?",
+    "barDetail": "Os comentários dele deixam de aparecer e ele não pode escrever, votar nem denunciar até o bloqueio ser removido.",
+    "empty": "Nenhum comentário aqui",
+    "openPoint": "Abrir no mapa"
   }
 }

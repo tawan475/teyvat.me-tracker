@@ -972,5 +972,27 @@
       "events": "Événements du jeu",
       "maintenance": "Nettoyage nocturne"
     }
+  },
+  "comments": {
+    "title": "Commentaires de la carte",
+    "filter": "Afficher",
+    "hidden": "Masqués",
+    "reported": "Signalés",
+    "all": "Tous",
+    "point": "Point",
+    "comment": "Commentaire",
+    "reports": "Signalements",
+    "score": "Score",
+    "when": "Quand",
+    "restore": "Rétablir",
+    "bar": "Bloquer l'utilisateur",
+    "unbar": "Lever le blocage",
+    "barred": "Bloqué",
+    "deleteTitle": "Supprimer ce commentaire ?",
+    "deleteDetail": "Le commentaire de {user} est retiré de son point pour tout le monde.",
+    "barTitle": "Bloquer {user} pour les commentaires ?",
+    "barDetail": "Ses commentaires ne s'affichent plus et il ne peut plus écrire, voter ni signaler tant que le blocage n'est pas levé.",
+    "empty": "Aucun commentaire ici",
+    "openPoint": "Ouvrir sur la carte"
   }
 }

@@ -365,6 +365,13 @@ const router = createRouter({
               () => import('@/views/staff/StaffRolesView.vue'),
             ),
             staffPage(
+              'comments',
+              'staff-comments',
+              'staffComments',
+              'map.comments',
+              () => import('@/views/staff/StaffCommentsView.vue'),
+            ),
+            staffPage(
               'audit',
               'staff-audit',
               'audit',

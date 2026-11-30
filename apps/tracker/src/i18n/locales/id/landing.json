@@ -203,7 +203,8 @@
       "account": "Akunmu",
       "devices": "Perangkat yang masuk",
       "keys": "Kunci dan token",
-      "local": "Hanya di perangkatmu"
+      "local": "Hanya di perangkatmu",
+      "comments": "Komentar peta"
     },
     "what": {
       "snapshots": "Karakter, senjata, artefak, material, achievement, profil (nama, UID, AR, signature, ulang tahun, kartu nama, foto profil), tugas, rekor endgame",
@@ -214,7 +215,8 @@
       "devices": "Nama browser atau aplikasi, alamat IP, negara dan kota, terakhir terlihat",
       "keys": "Kunci impor, token API: disimpan sebagai hash",
       "alerts": "Alamat push dan kunci browser ini",
-      "local": "Mode tamu, gambar kartu yang kamu tambahkan, halaman tersimpan, preferensi"
+      "local": "Mode tamu, gambar kartu yang kamu tambahkan, halaman tersimpan, preferensi",
+      "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu"
     },
     "kept": {
       "forever": "Sampai kamu hapus",
@@ -227,7 +229,8 @@
       "shared": "Kamu dan orang yang kamu bagikan akunnya",
       "you": "Hanya kamu",
       "youOnce": "Hanya kamu, ditampilkan sekali",
-      "browser": "Hanya browser ini"
+      "browser": "Hanya browser ini",
+      "everyone": "Semua orang"
     },
     "paths": {
       "editInPlace": "Edit langsung",

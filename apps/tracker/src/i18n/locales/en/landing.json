@@ -203,7 +203,8 @@
       "account": "Your account",
       "devices": "Signed-in devices",
       "keys": "Keys and tokens",
-      "local": "Only on your device"
+      "local": "Only on your device",
+      "comments": "Map comments"
     },
     "what": {
       "snapshots": "Characters, weapons, artifacts, materials, achievements, profile (name, UID, AR, signature, birthday, namecard, profile picture), tasks, endgame records",
@@ -214,7 +215,8 @@
       "devices": "Browser or app name, IP address, country and city, last seen",
       "keys": "Import key, API tokens: stored as hashes",
       "alerts": "This browser's push address and keys",
-      "local": "Guest mode, card art you add, cached pages, preferences"
+      "local": "Guest mode, card art you add, cached pages, preferences",
+      "comments": "Your comments, votes and reports on map points, shown with your username"
     },
     "kept": {
       "forever": "Until you delete",
@@ -227,7 +229,8 @@
       "shared": "You and people you share the account with",
       "you": "Only you",
       "youOnce": "Only you, shown once",
-      "browser": "Only this browser"
+      "browser": "Only this browser",
+      "everyone": "Everyone"
     },
     "paths": {
       "editInPlace": "Edit in place",

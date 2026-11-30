@@ -24,7 +24,8 @@
     "roles": "Rollen",
     "audit": "Protokoll",
     "endgame": "Endgame",
-    "fun": "Spaß"
+    "fun": "Spaß",
+    "comments": "Kommentare"
   },
   "section": {
     "staff": "Verwaltung",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Boss-Zufallsgenerator",
     "challengeCards": "Herausforderungskarten",
     "wheel": "Glücksrad",
-    "map": "Karte"
+    "map": "Karte",
+    "staffComments": "Kommentare"
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Kostenloser Boss-Zufallsgenerator für Genshin Impact: Der Zufall wählt den nächsten Boss, mit Filtern und Ausschlüssen. Ganz ohne Konto.",
     "challengeCards": "Kostenlose Herausforderungskarten für Genshin Impact: Zieh Regeln, die einen Durchlauf schwerer machen, für Solo oder Koop. Ganz ohne Konto.",
     "wheel": "Ein kostenloses Glücksrad: Gib deine eigene Liste ein, dreh es und teile es als Link. Ganz ohne Konto.",
-    "map": "Eine kostenlose interaktive Karte von Genshin Impact: jeder Teleportationspunkt, jede Statue der Sieben und jede Sphäre, mit denen, die dein Konto freigeschaltet hat. Ohne Konto."
+    "map": "Eine kostenlose interaktive Karte von Genshin Impact: jeder Teleportationspunkt, jede Statue der Sieben und jede Sphäre, mit denen, die dein Konto freigeschaltet hat. Ohne Konto.",
+    "staffComments": "Team: Kommentare zu Kartenpunkten."
   },
   "support": "Teyvat.me auf Ko-fi unterstützen",
   "timeTravel": {

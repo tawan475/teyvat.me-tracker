@@ -972,5 +972,27 @@
       "events": "Game events",
       "maintenance": "Nightly clean-up"
     }
+  },
+  "comments": {
+    "title": "Map comments",
+    "filter": "Show",
+    "hidden": "Hidden",
+    "reported": "Reported",
+    "all": "All",
+    "point": "Point",
+    "comment": "Comment",
+    "reports": "Reports",
+    "score": "Score",
+    "when": "When",
+    "restore": "Restore",
+    "bar": "Bar user",
+    "unbar": "Lift bar",
+    "barred": "Barred",
+    "deleteTitle": "Delete this comment?",
+    "deleteDetail": "The comment by {user} is removed from its point for everyone.",
+    "barTitle": "Bar {user} from comments?",
+    "barDetail": "Their comments stop showing and they can't write, vote or report until the bar is lifted.",
+    "empty": "No comments here",
+    "openPoint": "Open on the map"
   }
 }

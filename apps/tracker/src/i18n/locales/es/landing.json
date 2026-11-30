@@ -203,7 +203,8 @@
       "account": "Tu cuenta",
       "devices": "Dispositivos con sesión",
       "keys": "Claves y tokens",
-      "local": "Solo en tu dispositivo"
+      "local": "Solo en tu dispositivo",
+      "comments": "Comentarios del mapa"
     },
     "what": {
       "snapshots": "Personajes, armas, artefactos, materiales, logros, perfil (nombre, UID, RA, firma, cumpleaños, tarjeta, foto de perfil), tareas, récords de contenido final",
@@ -214,7 +215,8 @@
       "devices": "Nombre del navegador o la app, dirección IP, país y ciudad, último uso",
       "keys": "Clave de importación, tokens de API: guardados como hashes",
       "alerts": "La dirección push y las claves de este navegador",
-      "local": "Modo invitado, el arte de tarjeta que añades, páginas en caché, preferencias"
+      "local": "Modo invitado, el arte de tarjeta que añades, páginas en caché, preferencias",
+      "comments": "Tus comentarios, votos y denuncias en puntos del mapa, mostrados con tu nombre de usuario"
     },
     "kept": {
       "forever": "Hasta que lo borres",
@@ -227,7 +229,8 @@
       "shared": "Tú y quienes comparten la cuenta contigo",
       "you": "Solo tú",
       "youOnce": "Solo tú, se muestra una vez",
-      "browser": "Solo este navegador"
+      "browser": "Solo este navegador",
+      "everyone": "Todos"
     },
     "paths": {
       "editInPlace": "Editar en el sitio",

@@ -24,7 +24,8 @@
     "roles": "Rôles",
     "audit": "Audit",
     "endgame": "Fin de jeu",
-    "fun": "Détente"
+    "fun": "Détente",
+    "comments": "Commentaires"
   },
   "section": {
     "staff": "Équipe",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Boss aléatoire",
     "challengeCards": "Cartes de défi",
     "wheel": "Roue",
-    "map": "Carte"
+    "map": "Carte",
+    "staffComments": "Commentaires"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Boss aléatoire gratuit pour Genshin Impact : laissez le hasard choisir le prochain boss à affronter, avec filtres et exclusions. Sans compte.",
     "challengeCards": "Cartes de défi gratuites pour Genshin Impact : tirez des règles qui corsent la partie, en solo ou en coop. Sans compte.",
     "wheel": "Une roue gratuite : saisissez votre propre liste, faites-la tourner et partagez-la par un lien. Sans compte.",
-    "map": "Une carte interactive gratuite de Genshin Impact : chaque point de téléportation, Statue des Sept et donjon, avec ceux que votre compte a débloqués. Sans compte."
+    "map": "Une carte interactive gratuite de Genshin Impact : chaque point de téléportation, Statue des Sept et donjon, avec ceux que votre compte a débloqués. Sans compte.",
+    "staffComments": "Équipe : commentaires sur les points de la carte."
   },
   "support": "Soutenir Teyvat.me sur Ko-fi",
   "timeTravel": {

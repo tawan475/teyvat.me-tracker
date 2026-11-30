@@ -12,6 +12,7 @@
     "./good-plain": "./src/good-plain.ts",
     "./import": "./src/import.ts",
     "./leyline": "./src/leyline.ts",
+    "./map-comments": "./src/map-comments.ts",
     "./oauth": "./src/oauth.ts",
     "./off": "./src/off.ts",
     "./permissions": "./src/permissions.ts",

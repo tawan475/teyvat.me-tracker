@@ -972,5 +972,27 @@
       "events": "Oyun etkinlikleri",
       "maintenance": "Gecelik temizlik"
     }
+  },
+  "comments": {
+    "title": "Harita yorumları",
+    "filter": "Göster",
+    "hidden": "Gizli",
+    "reported": "Bildirilen",
+    "all": "Tümü",
+    "point": "Nokta",
+    "comment": "Yorum",
+    "reports": "Bildirimler",
+    "score": "Puan",
+    "when": "Ne zaman",
+    "restore": "Geri getir",
+    "bar": "Kullanıcıyı engelle",
+    "unbar": "Engeli kaldır",
+    "barred": "Engelli",
+    "deleteTitle": "Bu yorum silinsin mi?",
+    "deleteDetail": "{user} kullanıcısının yorumu, noktasından herkes için kaldırılır.",
+    "barTitle": "{user} yorumlardan engellensin mi?",
+    "barDetail": "Yorumları artık gösterilmez; engel kaldırılana kadar yazamaz, oy veremez ve bildiremez.",
+    "empty": "Burada yorum yok",
+    "openPoint": "Haritada aç"
   }
 }

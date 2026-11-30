@@ -23,6 +23,7 @@ export type PrivacyRowKey =
   | 'wishes'
   | 'live'
   | 'planner'
+  | 'comments'
   | 'account'
   | 'devices'
   | 'keys'
@@ -89,6 +90,16 @@ export const PRIVACY_ROWS: readonly PrivacyRow[] = [
     who: `${P}.who.shared`,
     path: [`${P}.paths.editInPlace`],
     or: [`${P}.paths.orDeleteAccount`],
+  },
+  {
+    // Public, unlike the rest: a comment shows its writer's username to every visitor.
+    key: 'comments',
+    group: 'data',
+    name: `${P}.names.comments`,
+    what: `${P}.what.comments`,
+    keep: { kind: 'forever', label: `${P}.kept.forever` },
+    who: `${P}.who.everyone`,
+    path: ['shell.page.map', 'map.comments.title', 'map.comments.delete'],
   },
   {
     key: 'account',

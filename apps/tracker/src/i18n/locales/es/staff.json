@@ -972,5 +972,27 @@
       "events": "Eventos del juego",
       "maintenance": "Limpieza nocturna"
     }
+  },
+  "comments": {
+    "title": "Comentarios del mapa",
+    "filter": "Mostrar",
+    "hidden": "Ocultos",
+    "reported": "Denunciados",
+    "all": "Todos",
+    "point": "Punto",
+    "comment": "Comentario",
+    "reports": "Denuncias",
+    "score": "Puntuación",
+    "when": "Cuándo",
+    "restore": "Restaurar",
+    "bar": "Vetar usuario",
+    "unbar": "Quitar veto",
+    "barred": "Vetado",
+    "deleteTitle": "¿Eliminar este comentario?",
+    "deleteDetail": "El comentario de {user} se quita de su punto para todos.",
+    "barTitle": "¿Vetar a {user} de los comentarios?",
+    "barDetail": "Sus comentarios dejan de mostrarse y no puede escribir, votar ni denunciar hasta que se quite el veto.",
+    "empty": "No hay comentarios aquí",
+    "openPoint": "Abrir en el mapa"
   }
 }

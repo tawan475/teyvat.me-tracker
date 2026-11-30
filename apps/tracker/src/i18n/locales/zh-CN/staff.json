@@ -972,5 +972,27 @@
       "events": "游戏活动",
       "maintenance": "每夜清理"
     }
+  },
+  "comments": {
+    "title": "地图评论",
+    "filter": "显示",
+    "hidden": "已隐藏",
+    "reported": "被举报",
+    "all": "全部",
+    "point": "地点",
+    "comment": "评论",
+    "reports": "举报",
+    "score": "分数",
+    "when": "时间",
+    "restore": "恢复",
+    "bar": "禁止用户",
+    "unbar": "解除禁止",
+    "barred": "已禁止",
+    "deleteTitle": "删除这条评论？",
+    "deleteDetail": "{user} 的评论会从该地点对所有人移除。",
+    "barTitle": "禁止 {user} 评论？",
+    "barDetail": "该用户的评论不再显示，在解除之前不能发表、投票或举报。",
+    "empty": "这里没有评论",
+    "openPoint": "在地图上打开"
   }
 }

@@ -203,7 +203,8 @@
       "account": "Votre compte",
       "devices": "Appareils connectés",
       "keys": "Clés et jetons",
-      "local": "Seulement sur votre appareil"
+      "local": "Seulement sur votre appareil",
+      "comments": "Commentaires de la carte"
     },
     "what": {
       "snapshots": "Personnages, armes, artéfacts, matériaux, succès, profil (nom, UID, NA, signature, anniversaire, thème, photo de profil), tâches, records de fin de jeu",
@@ -214,7 +215,8 @@
       "devices": "Nom du navigateur ou de l'appli, adresse IP, pays et ville, dernière utilisation",
       "keys": "Clé d'import, jetons d'API : gardés sous forme de hachages",
       "alerts": "L'adresse push et les clés de ce navigateur",
-      "local": "Mode invité, illustrations de carte ajoutées, pages en cache, préférences"
+      "local": "Mode invité, illustrations de carte ajoutées, pages en cache, préférences",
+      "comments": "Vos commentaires, votes et signalements sur les points de la carte, affichés avec votre nom d'utilisateur"
     },
     "kept": {
       "forever": "Jusqu'à ce que vous supprimiez",
@@ -227,7 +229,8 @@
       "shared": "Vous et les personnes avec qui vous partagez le compte",
       "you": "Vous seul",
       "youOnce": "Vous seul, affiché une fois",
-      "browser": "Ce navigateur seulement"
+      "browser": "Ce navigateur seulement",
+      "everyone": "Tout le monde"
     },
     "paths": {
       "editInPlace": "Modifier sur place",

@@ -72,6 +72,7 @@ import { locale } from '@/i18n/locale'
 import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
+import MapComments from './MapComments.vue'
 import MapDetail from './MapDetail.vue'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapKindPanel, { type SearchResult } from './MapKindPanel.vue'
@@ -514,6 +515,16 @@ async function copyLink(event: MouseEvent) {
   const on = p && data.value ? mapOfPoint(data.value.maps, p) : undefined
   if (!p || !on) return
   const link = pointLink(location.origin, on, p.id)
+  // Phones and others with a share sheet get it; elsewhere the link is copied.
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: detail.value?.name ?? 'Teyvat.me', url: link })
+      return
+    } catch (error) {
+      // Closed without sharing: nothing more to do. Anything else falls back to copying.
+      if (error instanceof DOMException && error.name === 'AbortError') return
+    }
+  }
   const ok = await copyText(link, event.currentTarget as HTMLElement | null)
   feedback.toast(
     ok
@@ -768,6 +779,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             class="absolute inset-x-0 bottom-0 z-20 max-h-[70%] overflow-y-auto rounded-t-2xl bg-surface-raised shadow-lg"
           >
             <MapDetail v-bind="detail" sheet @close="selected = null" @copy="copyLink" />
+            <MapComments v-if="selected !== null" :point="selected" />
           </div>
         </template>
 
@@ -777,6 +789,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           class="absolute inset-y-0 right-0 z-20 w-[23.75rem] overflow-y-auto border-l border-border-default bg-surface-raised"
         >
           <MapDetail v-bind="detail" @close="selected = null" @copy="copyLink" />
+          <MapComments v-if="selected !== null" :point="selected" />
         </aside>
       </div>
     </div>

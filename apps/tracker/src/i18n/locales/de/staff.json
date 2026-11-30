@@ -972,5 +972,27 @@
       "events": "Spielaktionen",
       "maintenance": "Nächtliche Bereinigung"
     }
+  },
+  "comments": {
+    "title": "Kartenkommentare",
+    "filter": "Anzeigen",
+    "hidden": "Ausgeblendet",
+    "reported": "Gemeldet",
+    "all": "Alle",
+    "point": "Punkt",
+    "comment": "Kommentar",
+    "reports": "Meldungen",
+    "score": "Wertung",
+    "when": "Wann",
+    "restore": "Wiederherstellen",
+    "bar": "Nutzer sperren",
+    "unbar": "Sperre aufheben",
+    "barred": "Gesperrt",
+    "deleteTitle": "Diesen Kommentar löschen?",
+    "deleteDetail": "Der Kommentar von {user} wird für alle von seinem Punkt entfernt.",
+    "barTitle": "{user} für Kommentare sperren?",
+    "barDetail": "Die Kommentare werden nicht mehr gezeigt, und Schreiben, Abstimmen und Melden sind gesperrt, bis die Sperre aufgehoben wird.",
+    "empty": "Keine Kommentare hier",
+    "openPoint": "Auf der Karte öffnen"
   }
 }

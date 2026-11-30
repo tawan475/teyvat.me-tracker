@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CircleHelp, Link2, Lock, LockOpen, SquareArrowOutUpRight, X } from 'lucide-vue-next'
+import { CircleHelp, Lock, LockOpen, Share2, SquareArrowOutUpRight, X } from 'lucide-vue-next'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
@@ -11,7 +11,7 @@ import type { PointKind } from '@/data/map-types'
 /**
  * C's detail sidebar (design E): the point's mark large, its name, where it
  * is, whether the account unlocked it (a word and an icon, never colour
- * alone), Copy link and Open on HoYoLAB. A side panel on desktop, a bottom
+ * alone), Share (the share sheet, else the link copied) and Open on HoYoLAB. A side panel on desktop, a bottom
  * sheet over the map on phones (`sheet`). No tips yet (phase 4).
  */
 const props = defineProps<{
@@ -76,8 +76,8 @@ const stateIcon = computed(
     </div>
     <div class="flex flex-wrap gap-2">
       <UiButton size="sm" variant="secondary" @click="$emit('copy', $event)">
-        <Link2 class="size-4" aria-hidden="true" />
-        {{ $t('map.copyLink') }}
+        <Share2 class="size-4" aria-hidden="true" />
+        {{ $t('share.export.share') }}
       </UiButton>
       <UiButton v-if="hoyolab" size="sm" variant="ghost" :href="hoyolab">
         <SquareArrowOutUpRight class="size-4" aria-hidden="true" />

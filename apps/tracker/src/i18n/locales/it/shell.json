@@ -24,7 +24,8 @@
     "roles": "Ruoli",
     "audit": "Registro",
     "endgame": "Endgame",
-    "fun": "Divertimento"
+    "fun": "Divertimento",
+    "comments": "Commenti"
   },
   "section": {
     "staff": "Staff",
@@ -100,7 +101,8 @@
     "bossRandomizer": "Boss casuale",
     "challengeCards": "Carte sfida",
     "wheel": "Ruota",
-    "map": "Mappa"
+    "map": "Mappa",
+    "staffComments": "Commenti"
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -215,7 +217,8 @@
     "bossRandomizer": "Boss casuale gratis per Genshin Impact: lascia al caso il prossimo boss da affrontare, con filtri ed esclusioni. Senza account.",
     "challengeCards": "Carte sfida gratis per Genshin Impact: pesca regole che rendono la partita più dura, in solitaria o in co-op. Senza account.",
     "wheel": "Una ruota gratis: scrivi la tua lista, falla girare e condividila con un link. Senza account.",
-    "map": "Una mappa interattiva gratuita di Genshin Impact: ogni portale di teletrasporto, Statua dei Sette e dominio, con quelli sbloccati dal tuo account. Senza account."
+    "map": "Una mappa interattiva gratuita di Genshin Impact: ogni portale di teletrasporto, Statua dei Sette e dominio, con quelli sbloccati dal tuo account. Senza account.",
+    "staffComments": "Staff: commenti sui punti della mappa."
   },
   "support": "Sostieni Teyvat.me su Ko-fi",
   "timeTravel": {

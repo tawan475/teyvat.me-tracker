@@ -719,3 +719,30 @@ export function cachedLoad<K, V>(load: (key: K) => Promise<V>): (key: K) => Prom
     return found
   }
 }
+
+// ---- the sea --------------------------------------------------------------------------------
+
+/** The canvas ground for a map not in `MAP_SEA`. */
+export const MAP_SEA_FALLBACK = '#165466'
+
+/**
+ * Each map's own ground colour around its tile grid, so the grid's edge does
+ * not show when zoomed out: the median of the outermost pixels of its
+ * top-zoom edge tiles (measured 2026-11-30 on the map-p1 tiles; the script is
+ * `refs/map-p1/scratch/T7/sea.py` in the playground). Frost Moon's space is
+ * black. Temple of Space's edges are see-through, so it keeps the fallback.
+ */
+export const MAP_SEA: Readonly<Record<string, string>> = Object.freeze({
+  teyvat: '#153c4c',
+  enkanomiya: '#173f51',
+  chasm: '#706749',
+  'sea-of-bygone-eras': '#123d4e',
+  'ancient-sacred-mountain': '#14404f',
+  'frost-moon': '#000000',
+  'temple-of-space': MAP_SEA_FALLBACK,
+})
+
+/** The ground colour to draw around a map's tiles. */
+export function mapSea(mapId: string): string {
+  return Object.hasOwn(MAP_SEA, mapId) ? MAP_SEA[mapId]! : MAP_SEA_FALLBACK
+}

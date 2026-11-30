@@ -1,6 +1,6 @@
 import { OFF_SWITCHES } from '@gdt/shared/off'
 import { describe, expect, it } from 'vitest'
-import type { PointState } from '../map-model'
+import { MAP_IDS, type PointState } from '../map-model'
 import {
   areaCentres,
   areaExploration,
@@ -21,6 +21,9 @@ import {
   keepInAreas,
   KIND_GROUP,
   kindsOn,
+  MAP_SEA,
+  MAP_SEA_FALLBACK,
+  mapSea,
   MAX_ENTRANCE_LINES,
   menuGroups,
   parsePointId,
@@ -550,5 +553,20 @@ describe('the region filter (R1)', () => {
     expect(here).toBeNull()
     expect(keepInAreas(both, here, null)).toBe(both)
     expect(filterOnMap([], both, teyvat.scene)).toEqual([])
+  })
+})
+
+describe('the sea around the tiles', () => {
+  it('has a colour for every phase-1 map', () => {
+    for (const id of MAP_IDS) {
+      expect(Object.hasOwn(MAP_SEA, id), id).toBe(true)
+      expect(mapSea(id)).toMatch(/^#[0-9a-f]{6}$/)
+    }
+  })
+
+  it('falls back to the old ground for a map it does not know', () => {
+    expect(mapSea('no-such-map')).toBe(MAP_SEA_FALLBACK)
+    expect(mapSea('toString')).toBe(MAP_SEA_FALLBACK)
+    expect(mapSea('frost-moon')).toBe('#000000')
   })
 })

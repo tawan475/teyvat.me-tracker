@@ -46,6 +46,7 @@ import {
   hideFoundBlock,
   keepInAreas,
   mapOfPoint,
+  mapSea,
   menuGroups,
   parsePointId,
   placeParts,
@@ -582,7 +583,10 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
     </div>
 
     <div class="flex min-h-0 flex-1">
-      <div class="relative min-w-0 flex-1 overflow-hidden bg-[#165466]">
+      <div
+        class="relative min-w-0 flex-1 overflow-hidden"
+        :style="{ backgroundColor: mapSea(map?.id ?? mapId) }"
+      >
         <UiError
           v-if="dataRes.error.value"
           class="absolute inset-x-4 top-4"

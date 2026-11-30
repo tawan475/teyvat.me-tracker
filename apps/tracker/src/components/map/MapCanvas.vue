@@ -73,7 +73,7 @@ import type {
   MapPoint,
   PointKind,
 } from '@/data/map-types'
-import type { AreaLabel, MapLine, RegionLabel } from '@/data/map-page'
+import { mapSea, type AreaLabel, type MapLine, type RegionLabel } from '@/data/map-page'
 import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
 const props = defineProps<{
@@ -118,7 +118,6 @@ const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 
 /** The game zooms about the screen centre (measured); true would anchor the wheel at the cursor. */
 const ANCHOR_AT_CURSOR = false
-const BACKGROUND = '#165466'
 /** Points off the picked floor (design E). */
 const OFF_FLOOR_ALPHA = 0.4
 /** A tap's hit radius at least this (CSS px), so small marks stay easy to hit. */
@@ -367,7 +366,7 @@ function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   g.globalAlpha = 1
   g.globalCompositeOperation = 'source-over'
-  g.fillStyle = BACKGROUND
+  g.fillStyle = mapSea(map.id)
   g.fillRect(0, 0, W, H)
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = 'high'

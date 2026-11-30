@@ -93,6 +93,26 @@
   "marksNotSaved": "発見マークをまだ保存できていません。再試行します。",
   "hideFoundMarkTitle": "発見済みにしたマーカーを非表示",
   "savedHereCard": "このブラウザに保存されます。ログインするとアカウントに保存されます。",
+  "chestNotSaved": "宝箱を保存できませんでした",
+  "chest": {
+    "seen": "Captureの確認",
+    "got": "獲得"
+  },
+  "bulk": {
+    "button": "表示中をすべてマーク…",
+    "titleFound": "{group}{n}件を発見済みにしますか？",
+    "titleOpened": "{group}{n}件を開封済みにしますか？",
+    "scope": "今マップに表示中のもののみ：オンの種類。",
+    "scopeIn": "今マップに表示中のもののみ：{names}、オンの種類。",
+    "capture": "Captureはまだ閉じている宝箱を見ると「未開封」に戻します。",
+    "skipped": "うち{n}件はCaptureがまだ閉じているのを確認したため、マークしません。",
+    "progress": "{done}/{total}",
+    "doneFound": "{n}件を発見済みにしました。",
+    "doneOpened": "{n}件を開封済みにしました。",
+    "undo": "取り消し",
+    "cancel": "キャンセル",
+    "none": "表示中はすべてマーク済みです"
+  },
   "comments": {
     "title": "コメント",
     "sort": "並び順",

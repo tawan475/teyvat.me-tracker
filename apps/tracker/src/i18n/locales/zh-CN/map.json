@@ -93,6 +93,26 @@
   "marksNotSaved": "你的发现标记尚未保存，将会重试。",
   "hideFoundMarkTitle": "隐藏已标记发现的标点",
   "savedHereCard": "保存在此浏览器。登录后可保存到你的账号。",
+  "chestNotSaved": "宝箱未能保存",
+  "chest": {
+    "seen": "你的 Capture 看到它",
+    "got": "获得"
+  },
+  "bulk": {
+    "button": "标记全部显示的…",
+    "titleFound": "将 {n} 个{group}标记为已发现？",
+    "titleOpened": "将 {n} 个{group}标记为已开启？",
+    "scope": "仅限地图当前显示的：已开启的种类。",
+    "scopeIn": "仅限地图当前显示的：{names}，已开启的种类。",
+    "capture": "Capture 看到宝箱仍未开启时，会将其改回“未开启”。",
+    "skipped": "其中 {n} 个 Capture 看到仍未开启，不会标记。",
+    "progress": "{done}/{total}",
+    "doneFound": "已将 {n} 个标记为已发现。",
+    "doneOpened": "已将 {n} 个标记为已开启。",
+    "undo": "撤销",
+    "cancel": "取消",
+    "none": "显示的全部已标记"
+  },
   "comments": {
     "title": "评论",
     "sort": "排序",

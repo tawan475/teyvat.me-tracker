@@ -93,6 +93,26 @@
   "marksNotSaved": "Tus marcas de encontrado aún no se guardaron. Se volverá a intentar.",
   "hideFoundMarkTitle": "Ocultar los marcadores marcados como encontrados",
   "savedHereCard": "Guardado en este navegador. Inicia sesión para conservarlo en tu cuenta.",
+  "chestNotSaved": "No se pudo guardar el cofre",
+  "chest": {
+    "seen": "Tu Capture lo vio",
+    "got": "Obtenido"
+  },
+  "bulk": {
+    "button": "Marcar todo lo mostrado…",
+    "titleFound": "¿Marcar {n} {group} como encontrados?",
+    "titleOpened": "¿Marcar {n} {group} como abiertos?",
+    "scope": "Solo lo que el mapa muestra ahora: los tipos activados.",
+    "scopeIn": "Solo lo que el mapa muestra ahora: {names}, los tipos activados.",
+    "capture": "Capture vuelve a poner un cofre como «no abierto» cuando lo ve aún cerrado.",
+    "skipped": "Capture vio {n} de ellos aún cerrados: quedan sin marcar.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} marcados como encontrados.",
+    "doneOpened": "{n} marcados como abiertos.",
+    "undo": "Deshacer",
+    "cancel": "Cancelar",
+    "none": "Todo lo mostrado ya está marcado"
+  },
   "comments": {
     "title": "Comentarios",
     "sort": "Orden",

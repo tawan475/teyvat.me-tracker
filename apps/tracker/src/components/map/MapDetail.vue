@@ -10,12 +10,33 @@ import {
   SquareArrowOutUpRight,
   X,
 } from 'lucide-vue-next'
+import GameIcon from '@/components/ui/GameIcon.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import { mapMarkUrl } from '@/data/map-host'
 import { MAP_MARKS, type PointState } from '@/data/map-model'
 import type { PointKind } from '@/data/map-types'
+import { formatDateTime, formatNumber } from '@/lib/format'
+
+/** One item of a chest's "You got": its picture and name ('' and '' for an id game data does not know). */
+export interface ChestDrop {
+  id: number
+  count: number
+  name: string
+  icon: string
+  rarity?: number
+}
+
+/** What the account's Capture said of a chest (T6): the card's rows. */
+export interface ChestCapture {
+  /** The capture that last mentioned it (ms). */
+  seenAt: number
+  /** The opening's own time (ms), while opened. */
+  openedAt: number | null
+  /** Empty: the drops are unknown (nothing is shown). */
+  drops: readonly ChestDrop[]
+}
 
 /**
  * C's detail sidebar (design E): the point's mark large, its name, where it
@@ -31,6 +52,12 @@ import type { PointKind } from '@/data/map-types'
  * Mark opened / Mark found button, which reads Opened / Found once pressed
  * and undoes on a second press (`mark` event); on a phone sheet signed out,
  * E's "Saved in this browser" line under it.
+ *
+ * A chest the account's Capture saw (T6, `capture`) adds E's rows: "Your
+ * Capture saw it" with that capture's date, "Opened" with the opening's own
+ * time, and "You got" (the drops as small item icons with counts, names in
+ * `title`). `noShare`: a chest of the account's own (no public id) has no
+ * Share.
  */
 const props = defineProps<{
   kind?: PointKind
@@ -43,6 +70,8 @@ const props = defineProps<{
   sheet?: boolean
   /** A marker's found mark: whether it is marked, whether it is a chest, whether it can be changed here, signed out. */
   foundMark?: { found: boolean; chest: boolean; canMark: boolean; savedHere: boolean } | null
+  capture?: ChestCapture | null
+  noShare?: boolean
 }>()
 defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean] }>()
 
@@ -131,6 +160,30 @@ const stateIcon = computed(() =>
         </span>
       </UiBadge>
     </div>
+    <dl v-if="capture" class="grid gap-1.5 text-sm">
+      <div class="flex justify-between gap-2">
+        <dt class="text-text-secondary">{{ $t('map.chest.seen') }}</dt>
+        <dd class="tabular text-right font-semibold">{{ formatDateTime(capture.seenAt) }}</dd>
+      </div>
+      <div v-if="capture.openedAt !== null" class="flex justify-between gap-2">
+        <dt class="text-text-secondary">{{ $t('map.markState.opened') }}</dt>
+        <dd class="tabular text-right font-semibold">{{ formatDateTime(capture.openedAt) }}</dd>
+      </div>
+      <div v-if="capture.drops.length" class="flex flex-col gap-1.5">
+        <dt class="text-text-secondary">{{ $t('map.chest.got') }}</dt>
+        <dd class="flex flex-wrap gap-x-3 gap-y-1.5">
+          <span
+            v-for="drop in capture.drops"
+            :key="drop.id"
+            class="inline-flex items-center gap-1"
+            :title="drop.name ? `${drop.name} ×${formatNumber(drop.count)}` : undefined"
+          >
+            <GameIcon :src="drop.icon" :name="drop.name" :rarity="drop.rarity" size="xs" />
+            <span class="tabular font-semibold">{{ formatNumber(drop.count) }}</span>
+          </span>
+        </dd>
+      </div>
+    </dl>
     <div v-if="state && stateIcon" class="flex flex-wrap gap-1.5">
       <UiBadge
         :tone="state === 'unlocked' ? 'success' : 'neutral'"
@@ -156,7 +209,7 @@ const stateIcon = computed(() =>
           foundMark.found ? $t(`map.markState.${markWords.state}`) : $t(`map.${markWords.press}`)
         }}
       </UiButton>
-      <UiButton size="sm" variant="secondary" @click="$emit('copy', $event)">
+      <UiButton v-if="!noShare" size="sm" variant="secondary" @click="$emit('copy', $event)">
         <Share2 class="size-4" aria-hidden="true" />
         {{ $t('share.export.share') }}
       </UiButton>

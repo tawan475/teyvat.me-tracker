@@ -93,6 +93,26 @@
   "marksNotSaved": "Tanda temuanmu belum tersimpan. Akan dicoba lagi.",
   "hideFoundMarkTitle": "Sembunyikan penanda yang sudah ditandai ditemukan",
   "savedHereCard": "Disimpan di peramban ini. Masuk untuk menyimpannya di akunmu.",
+  "chestNotSaved": "Peti tidak dapat disimpan",
+  "chest": {
+    "seen": "Capture-mu melihatnya",
+    "got": "Mendapatkan"
+  },
+  "bulk": {
+    "button": "Tandai semua yang tampil…",
+    "titleFound": "Tandai {n} {group} ditemukan?",
+    "titleOpened": "Tandai {n} {group} dibuka?",
+    "scope": "Hanya yang ditampilkan peta sekarang: jenis yang dinyalakan.",
+    "scopeIn": "Hanya yang ditampilkan peta sekarang: {names}, jenis yang dinyalakan.",
+    "capture": "Capture mengembalikan peti ke \"belum dibuka\" saat melihatnya masih tertutup.",
+    "skipped": "Capture melihat {n} di antaranya masih tertutup: tetap tidak ditandai.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} ditandai ditemukan.",
+    "doneOpened": "{n} ditandai dibuka.",
+    "undo": "Batalkan",
+    "cancel": "Batal",
+    "none": "Semua yang tampil sudah ditandai"
+  },
   "comments": {
     "title": "Komentar",
     "sort": "Urutan",

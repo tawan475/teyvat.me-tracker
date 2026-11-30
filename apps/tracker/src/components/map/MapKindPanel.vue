@@ -12,6 +12,7 @@ import { pipRows } from '@/data/map-pins'
 import type { PointKind } from '@/data/map-types'
 import { formatNumber } from '@/lib/format'
 import { t } from '@/i18n'
+import { locale } from '@/i18n/locale'
 
 /**
  * The rail's flyout (design G2), also the phone sheet's body (H-phone):
@@ -60,6 +61,25 @@ export interface MarkerFlyout {
   found?: { have: number; total: number } | null
 }
 
+/**
+ * "Mark all shown…" for the open marker group (design M-A): how many it
+ * would mark and how many it leaves because Capture saw their chest still
+ * closed, its words (`chests`: opened), whether to say what Capture does
+ * (`capture`), and the two writes: `run` marks them (resolving the batch it
+ * marked, or null when saving failed) and `undo` unmarks that batch.
+ */
+export interface BulkMark {
+  count: number
+  skipped: number
+  chests: boolean
+  capture: boolean
+  run: (progress: (done: number, total: number) => void) => Promise<readonly number[] | null>
+  undo: (
+    batch: readonly number[],
+    progress: (done: number, total: number) => void,
+  ) => Promise<boolean>
+}
+
 /** A kind the search found: its look, name and group's word. */
 export interface KindResult extends MarkerTile {
   group: string
@@ -87,6 +107,8 @@ const props = defineProps<{
   kindMore?: number
   /** Markers could not load: the quiet Try again line. */
   failed?: boolean
+  /** The open marker group's bulk mark; null hides its button (read only, or no group). */
+  bulk?: BulkMark | null
 }>()
 const query = defineModel<string>('query', { default: '' })
 const emit = defineEmits<{
@@ -149,6 +171,86 @@ function all() {
       props.group.kinds.map((row) => row.kind),
     )
 }
+
+// ---- bulk mark (M-A): the confirm box inside the flyout, then Undo until it closes ----------
+
+/** `confirm`: asked; `done`: marked, Undo offered for that batch. */
+const bulkState = ref<'closed' | 'confirm' | 'done'>('closed')
+const bulkBusy = ref(false)
+const bulkFailed = ref(false)
+const bulkProgress = ref<{ done: number; total: number } | null>(null)
+let bulkBatch: readonly number[] = []
+const bulkDone = ref(0)
+watch(
+  () => props.markerGroup?.id,
+  () => {
+    bulkState.value = 'closed'
+    bulkFailed.value = false
+    bulkBatch = []
+  },
+)
+function toggleBulk() {
+  bulkState.value = bulkState.value === 'confirm' ? 'closed' : 'confirm'
+  bulkFailed.value = false
+}
+const onProgress = (done: number, total: number) => (bulkProgress.value = { done, total })
+async function confirmBulk() {
+  if (!props.bulk || bulkBusy.value) return
+  bulkBusy.value = true
+  bulkFailed.value = false
+  bulkProgress.value = null
+  try {
+    const batch = await props.bulk.run(onProgress)
+    if (batch === null) {
+      bulkFailed.value = true
+    } else {
+      bulkBatch = batch
+      bulkDone.value = batch.length
+      bulkState.value = 'done'
+    }
+  } finally {
+    bulkBusy.value = false
+    bulkProgress.value = null
+  }
+}
+async function undoBulk() {
+  if (!props.bulk || bulkBusy.value) return
+  bulkBusy.value = true
+  bulkFailed.value = false
+  try {
+    if (await props.bulk.undo(bulkBatch, onProgress)) {
+      bulkState.value = 'closed'
+      bulkBatch = []
+    } else {
+      bulkFailed.value = true
+    }
+  } finally {
+    bulkBusy.value = false
+    bulkProgress.value = null
+  }
+}
+/** The confirm's small text: the filter it keeps to, then what Capture does with chests. */
+const bulkScope = computed(() => {
+  const only = props.only
+  const scope = only?.names.length
+    ? t('map.bulk.scopeIn', {
+        names:
+          only.names.join(t('map.listSeparator')) +
+          (only.more ? ` ${t('map.onlyInMore', { n: only.more })}` : ''),
+      })
+    : t('map.bulk.scope')
+  return props.bulk?.capture ? `${scope} ${t('map.bulk.capture')}` : scope
+})
+/** The group's word mid-sentence: lower case, but in German (its nouns keep their capital). */
+const bulkWord = computed(() => {
+  const id = props.markerGroup?.id
+  if (!id) return ''
+  const word = t(`map.group.${id}`)
+  return locale.value === 'de' ? word : word.toLocaleLowerCase(locale.value)
+})
+const showBulk = computed(() => !!props.bulk && !!props.markerGroup?.rows)
+const progressText = (p: { done: number; total: number }) =>
+  t('map.bulk.progress', { done: formatNumber(p.done), total: formatNumber(p.total) })
 
 /** Search takes the focus when it opens (the rail's Search button). */
 async function focusField() {
@@ -401,6 +503,62 @@ watch(() => !props.group && !props.markerGroup, focusField)
       </button>
     </p>
 
+    <!-- M-A's confirm, inside the flyout over its foot; then the batch's Undo until the flyout closes. -->
+    <div
+      v-if="bulk && markerGroup && bulkState !== 'closed'"
+      class="grid gap-2 rounded-xl border border-border-default bg-surface-overlay px-3 py-2.5 text-sm"
+      role="group"
+      :aria-label="$t('map.bulk.button')"
+    >
+      <template v-if="bulkState === 'done'">
+        <span>
+          {{
+            $t(bulk.chests ? 'map.bulk.doneOpened' : 'map.bulk.doneFound', {
+              n: formatNumber(bulkDone),
+            })
+          }}
+        </span>
+        <p v-if="bulkFailed" class="text-xs text-danger-text">{{ $t('map.marksNotSaved') }}</p>
+        <div class="flex gap-2">
+          <UiButton size="sm" variant="ghost" :disabled="bulkBusy" @click="undoBulk">
+            {{ bulkProgress ? progressText(bulkProgress) : $t('map.bulk.undo') }}
+          </UiButton>
+        </div>
+      </template>
+      <template v-else>
+        <span class="font-semibold">
+          {{
+            $t(bulk.chests ? 'map.bulk.titleOpened' : 'map.bulk.titleFound', {
+              n: formatNumber(bulk.count),
+              group: bulkWord,
+            })
+          }}
+        </span>
+        <span class="text-xs text-text-secondary">{{ bulkScope }}</span>
+        <span v-if="bulk.skipped" class="text-xs text-text-secondary">
+          {{ $t('map.bulk.skipped', { n: formatNumber(bulk.skipped) }) }}
+        </span>
+        <p v-if="bulkFailed" class="text-xs text-danger-text">{{ $t('map.marksNotSaved') }}</p>
+        <div class="flex gap-2">
+          <UiButton
+            size="sm"
+            variant="primary"
+            :disabled="bulkBusy || bulk.count === 0"
+            @click="confirmBulk"
+          >
+            {{
+              bulkProgress
+                ? progressText(bulkProgress)
+                : $t(bulk.chests ? 'map.markOpened' : 'map.markFound')
+            }}
+          </UiButton>
+          <UiButton size="sm" variant="ghost" :disabled="bulkBusy" @click="bulkState = 'closed'">
+            {{ $t('map.bulk.cancel') }}
+          </UiButton>
+        </div>
+      </template>
+    </div>
+
     <div class="flex items-center gap-2 border-t border-border-subtle pt-2.5">
       <FilterChip
         :pressed="hideFound"
@@ -416,11 +574,24 @@ watch(() => !props.group && !props.markerGroup, focusField)
       >
         {{ $t('map.hideFound') }}
       </FilterChip>
-      <span v-if="found" class="tabular ml-auto text-xs text-text-muted">
+      <!-- M-A: the bulk mark's button takes the count's place (the tiles keep found/total). -->
+      <span v-if="found && !showBulk" class="tabular ml-auto text-xs text-text-muted">
         {{
           $t('map.groupFound', { have: formatNumber(found.have), total: formatNumber(found.total) })
         }}
       </span>
+      <UiButton
+        v-if="showBulk && bulk"
+        size="sm"
+        variant="secondary"
+        class="ml-auto"
+        :disabled="bulk.count === 0 && bulkState === 'closed'"
+        :title="bulk.count === 0 ? $t('map.bulk.none') : undefined"
+        :aria-expanded="bulkState === 'confirm'"
+        @click="toggleBulk"
+      >
+        {{ $t('map.bulk.button') }}
+      </UiButton>
     </div>
   </div>
 </template>

@@ -93,6 +93,26 @@
   "marksNotSaved": "Chưa lưu được đánh dấu đã tìm thấy. Sẽ thử lại.",
   "hideFoundMarkTitle": "Ẩn các điểm đã đánh dấu tìm thấy",
   "savedHereCard": "Lưu trong trình duyệt này. Đăng nhập để giữ trong tài khoản của bạn.",
+  "chestNotSaved": "Không lưu được rương",
+  "chest": {
+    "seen": "Capture của bạn đã thấy",
+    "got": "Nhận Được"
+  },
+  "bulk": {
+    "button": "Đánh dấu tất cả đang hiện…",
+    "titleFound": "Đánh dấu {n} {group} là đã tìm thấy?",
+    "titleOpened": "Đánh dấu {n} {group} là đã mở?",
+    "scope": "Chỉ những gì bản đồ đang hiện: các loại đang bật.",
+    "scopeIn": "Chỉ những gì bản đồ đang hiện: {names}, các loại đang bật.",
+    "capture": "Capture đưa rương về \"chưa mở\" khi thấy nó vẫn đóng.",
+    "skipped": "Capture thấy {n} trong số đó vẫn đóng: chúng không được đánh dấu.",
+    "progress": "{done}/{total}",
+    "doneFound": "Đã đánh dấu {n} là đã tìm thấy.",
+    "doneOpened": "Đã đánh dấu {n} là đã mở.",
+    "undo": "Hoàn Tác",
+    "cancel": "Hủy",
+    "none": "Mọi thứ đang hiện đều đã được đánh dấu"
+  },
   "comments": {
     "title": "Bình luận",
     "sort": "Sắp xếp",

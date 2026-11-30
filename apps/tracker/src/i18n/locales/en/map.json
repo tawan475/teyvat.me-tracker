@@ -93,6 +93,26 @@
   "marksNotSaved": "Your found marks could not be saved yet. They are tried again.",
   "hideFoundMarkTitle": "Hide the markers you marked found",
   "savedHereCard": "Saved in this browser. Sign in to keep it on your account.",
+  "chestNotSaved": "The chest could not be saved",
+  "chest": {
+    "seen": "Your Capture saw it",
+    "got": "You got"
+  },
+  "bulk": {
+    "button": "Mark all shown…",
+    "titleFound": "Mark {n} {group} as found?",
+    "titleOpened": "Mark {n} {group} as opened?",
+    "scope": "Only what the map shows now: the kinds switched on.",
+    "scopeIn": "Only what the map shows now: {names}, the kinds switched on.",
+    "capture": "Capture turns a chest back to \"not opened\" when it sees it still closed.",
+    "skipped": "Capture saw {n} of them still closed: they stay unmarked.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} marked as found.",
+    "doneOpened": "{n} marked as opened.",
+    "undo": "Undo",
+    "cancel": "Cancel",
+    "none": "Everything shown is marked already"
+  },
   "comments": {
     "title": "Comments",
     "sort": "Sort",

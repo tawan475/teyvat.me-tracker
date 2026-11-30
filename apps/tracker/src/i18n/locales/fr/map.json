@@ -93,6 +93,26 @@
   "marksNotSaved": "Vos marques « trouvé » n’ont pas encore été enregistrées. Nouvel essai à venir.",
   "hideFoundMarkTitle": "Masquer les marqueurs marqués comme trouvés",
   "savedHereCard": "Enregistré dans ce navigateur. Connectez-vous pour le garder sur votre compte.",
+  "chestNotSaved": "Le coffre n’a pas pu être enregistré",
+  "chest": {
+    "seen": "Votre Capture l’a vu",
+    "got": "Obtenu"
+  },
+  "bulk": {
+    "button": "Marquer tout ce qui est affiché…",
+    "titleFound": "Marquer {n} {group} comme trouvés ?",
+    "titleOpened": "Marquer {n} {group} comme ouverts ?",
+    "scope": "Seulement ce que la carte montre : les types activés.",
+    "scopeIn": "Seulement ce que la carte montre : {names}, les types activés.",
+    "capture": "Capture remet un coffre sur « non ouvert » quand il le voit encore fermé.",
+    "skipped": "Capture en a vu {n} encore fermés : ils restent non marqués.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} marqués comme trouvés.",
+    "doneOpened": "{n} marqués comme ouverts.",
+    "undo": "Annuler",
+    "cancel": "Annuler",
+    "none": "Tout ce qui est affiché est déjà marqué"
+  },
   "comments": {
     "title": "Commentaires",
     "sort": "Tri",

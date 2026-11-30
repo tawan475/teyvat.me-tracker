@@ -93,6 +93,26 @@
   "marksNotSaved": "你的發現標記尚未儲存，將會重試。",
   "hideFoundMarkTitle": "隱藏已標記發現的標點",
   "savedHereCard": "儲存在此瀏覽器。登入後可儲存到你的帳號。",
+  "chestNotSaved": "寶箱未能儲存",
+  "chest": {
+    "seen": "你的 Capture 看到它",
+    "got": "獲得"
+  },
+  "bulk": {
+    "button": "標記全部顯示的…",
+    "titleFound": "將 {n} 個{group}標記為已發現？",
+    "titleOpened": "將 {n} 個{group}標記為已開啟？",
+    "scope": "僅限地圖目前顯示的：已開啟的種類。",
+    "scopeIn": "僅限地圖目前顯示的：{names}，已開啟的種類。",
+    "capture": "Capture 看到寶箱仍未開啟時，會將其改回「未開啟」。",
+    "skipped": "其中 {n} 個 Capture 看到仍未開啟，不會標記。",
+    "progress": "{done}/{total}",
+    "doneFound": "已將 {n} 個標記為已發現。",
+    "doneOpened": "已將 {n} 個標記為已開啟。",
+    "undo": "復原",
+    "cancel": "取消",
+    "none": "顯示的全部已標記"
+  },
   "comments": {
     "title": "留言",
     "sort": "排序",

@@ -93,6 +93,26 @@
   "marksNotSaved": "Suas marcas de encontrado ainda não foram salvas. Será tentado de novo.",
   "hideFoundMarkTitle": "Esconder os marcadores marcados como encontrados",
   "savedHereCard": "Salvo neste navegador. Entre para guardar na sua conta.",
+  "chestNotSaved": "Não foi possível salvar o baú",
+  "chest": {
+    "seen": "Seu Capture viu",
+    "got": "Obtido"
+  },
+  "bulk": {
+    "button": "Marcar tudo o que aparece…",
+    "titleFound": "Marcar {n} {group} como encontrados?",
+    "titleOpened": "Marcar {n} {group} como abertos?",
+    "scope": "Só o que o mapa mostra agora: os tipos ligados.",
+    "scopeIn": "Só o que o mapa mostra agora: {names}, os tipos ligados.",
+    "capture": "O Capture volta um baú para \"não aberto\" quando o vê ainda fechado.",
+    "skipped": "O Capture viu {n} deles ainda fechados: ficam sem marca.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} marcados como encontrados.",
+    "doneOpened": "{n} marcados como abertos.",
+    "undo": "Desfazer",
+    "cancel": "Cancelar",
+    "none": "Tudo o que aparece já está marcado"
+  },
   "comments": {
     "title": "Comentários",
     "sort": "Ordem",

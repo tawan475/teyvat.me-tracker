@@ -93,6 +93,26 @@
   "marksNotSaved": "발견 표시를 아직 저장하지 못했습니다. 다시 시도합니다.",
   "hideFoundMarkTitle": "발견으로 표시한 마커 숨기기",
   "savedHereCard": "이 브라우저에 저장됩니다. 로그인하면 계정에 보관됩니다.",
+  "chestNotSaved": "보물상자를 저장하지 못했습니다",
+  "chest": {
+    "seen": "Capture가 확인함",
+    "got": "획득"
+  },
+  "bulk": {
+    "button": "표시된 것 모두 표시…",
+    "titleFound": "{group} {n}개를 발견으로 표시할까요?",
+    "titleOpened": "{group} {n}개를 열림으로 표시할까요?",
+    "scope": "지금 지도에 보이는 것만: 켜 둔 종류.",
+    "scopeIn": "지금 지도에 보이는 것만: {names}, 켜 둔 종류.",
+    "capture": "Capture는 아직 닫힌 보물상자를 보면 \"열리지 않음\"으로 되돌립니다.",
+    "skipped": "그중 {n}개는 Capture가 아직 닫힌 것을 봐서 표시하지 않습니다.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n}개를 발견으로 표시했습니다.",
+    "doneOpened": "{n}개를 열림으로 표시했습니다.",
+    "undo": "되돌리기",
+    "cancel": "취소",
+    "none": "보이는 것이 모두 이미 표시되어 있습니다"
+  },
   "comments": {
     "title": "댓글",
     "sort": "정렬",

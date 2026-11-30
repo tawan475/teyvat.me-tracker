@@ -15,6 +15,8 @@ import {
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it, vi } from 'vitest'
 import { Client, ORIGIN, irminsulForm, sampleGood, signUp, withEnv } from './client'
+import { chestCandidates, chestFacts, matchChests, shownFound } from '../../src/data/map-chests'
+import { markerGroup } from '../../src/data/map-markers'
 
 // Capture's gi_chests (contract v1 + addition 1): every upload that carries
 // it is merged into the account's chest store (map_chests), never a snapshot,
@@ -307,6 +309,41 @@ describe('chests merged from uploads', () => {
 })
 
 describe('the read and the hand change', () => {
+  it('gives the map card the hand opening after a re-read (T6)', async () => {
+    const { client, account, importKey } = await setup()
+    await send(importKey, withChests({ seen: [seen(10, 1)] }), T)
+    // A seed marker on the chest's spot (made up), marked found by hand before.
+    const marker = markerGroup(1)
+    marker.n[0] = 77
+    marker.kind[0] = 1
+    marker.x[0] = 100.5
+    marker.z[0] = -30.25
+    const cardOf = async () => {
+      const records = (await storeOf(client, account.id)).get(3)!
+      const match = matchChests(
+        records,
+        chestCandidates([marker], () => true),
+      )
+      const c = match.byMarker.get(77)!
+      return { facts: chestFacts(records[c]!), found: shownFound(new Set([77]), records, match) }
+    }
+    // Capture saw it closed: not opened, and the hand mark gives way (D27).
+    const before = await cardOf()
+    expect(before.facts.opened).toBe(false)
+    expect(before.found.has(77)).toBe(false)
+
+    const opened = await client.fetch(path(account.id), {
+      method: 'PATCH',
+      json: { scene: 3, group: 10, config: 1, opened: true },
+    })
+    expect(opened.status).toBe(200)
+    const after = await cardOf()
+    expect(after.facts.opened).toBe(true)
+    expect(after.facts.openedAt).not.toBeNull()
+    expect(after.facts.drops).toEqual([])
+    expect(after.found.has(77)).toBe(true)
+  })
+
   it('answers the store to those who can view it, with an ETag', async () => {
     const { client, account, importKey } = await setup()
     expect(await client.json<MapChestsResponse>(path(account.id))).toEqual({ scenes: {} })

@@ -51,10 +51,22 @@ export function changeLocalMark(
   n: number,
   on: boolean,
 ): Set<number> | null {
+  return changeLocalMarks(store, scene, [n], on)
+}
+
+/** As changeLocalMark, for many markers in one write (the bulk mark and its undo). */
+export function changeLocalMarks(
+  store: MarksStore,
+  scene: number,
+  ns: readonly number[],
+  on: boolean,
+): Set<number> | null {
   const marks = readLocalMarks(store, scene)
   if (marks === null) return null
-  if (on) marks.add(n)
-  else marks.delete(n)
+  for (const n of ns) {
+    if (on) marks.add(n)
+    else marks.delete(n)
+  }
   writeLocalMarks(store, scene, marks)
   return marks
 }
@@ -149,6 +161,12 @@ export type MarkSend = (
   options: MarkSendOptions,
 ) => Promise<unknown>
 
+/** `flush`'s options: `keepalive` (the page is being left); `progress`: markers sent of all, after each request. */
+export interface MarkFlushOptions {
+  keepalive?: boolean
+  progress?: (done: number, total: number) => void
+}
+
 /** Changes by scene, then marker number: found or not. */
 export type Changes = Map<number, Map<number, boolean>>
 
@@ -194,6 +212,15 @@ export class MarkQueue {
     this.schedule(urgent ? MARK_PRESS_MS : MARK_FLUSH_MS)
   }
 
+  /** Marks (`found`) or unmarks many markers of `scene` (a bulk mark), saved with the next flush. */
+  changeMany(scene: number, ns: readonly number[], found: boolean): void {
+    if (!ns.length) return
+    let held = this.queued.get(scene)
+    if (!held) this.queued.set(scene, (held = new Map()))
+    for (const n of ns) held.set(n, found)
+    this.schedule(MARK_FLUSH_MS)
+  }
+
   /** Whether anything waits or is on its way. */
   get busy(): boolean {
     return this.queued.size > 0 || this.sending !== null
@@ -225,7 +252,7 @@ export class MarkQueue {
    * stay queued). `keepalive`: the page is being left (hidden, closed), so
    * the requests are made to outlive it.
    */
-  flush(options: { keepalive?: boolean } = {}): Promise<boolean> {
+  flush(options: MarkFlushOptions = {}): Promise<boolean> {
     this.cancel()
     if (this.running) {
       // Behind the request on its way: then what came meanwhile (after a failure, the retry's timer).
@@ -235,7 +262,7 @@ export class MarkQueue {
     const batch = this.queued
     this.queued = new Map()
     this.sending = batch
-    this.running = this.sendAll(batch, options.keepalive === true).then(
+    this.running = this.sendAll(batch, options.keepalive === true, options.progress).then(
       () => {
         this.sending = null
         this.running = null
@@ -286,7 +313,11 @@ export class MarkQueue {
     this.keep(left)
   }
 
-  private async sendAll(batch: Changes, keepalive: boolean): Promise<void> {
+  private async sendAll(
+    batch: Changes,
+    keepalive: boolean,
+    progress?: (done: number, total: number) => void,
+  ): Promise<void> {
     const size = keepalive ? KEEPALIVE_PART : MAP_MARK_LIMITS.perRequest
     const parts: [number, [number, boolean][]][] = []
     for (const [scene, changes] of batch) {
@@ -301,8 +332,17 @@ export class MarkQueue {
         { keepalive },
       )
     // Leaving the page: every part at once (a later one might never start).
-    if (keepalive) await Promise.all(parts.map(one))
-    else for (const part of parts) await one(part)
+    if (keepalive) {
+      await Promise.all(parts.map(one))
+      return
+    }
+    const total = parts.reduce((sum, [, part]) => sum + part.length, 0)
+    let done = 0
+    for (const part of parts) {
+      await one(part)
+      done += part[1].length
+      progress?.(done, total)
+    }
   }
 
   /** Runs `flush` within `ms`: an earlier time replaces a later one, never the other way. */

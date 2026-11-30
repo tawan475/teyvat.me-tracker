@@ -7,6 +7,7 @@ import {
   KEEPALIVE_PART,
   MarkQueue,
   changeLocalMark,
+  changeLocalMarks,
   foundByKind,
   keepPendingMarks,
   localMarksKey,
@@ -185,6 +186,42 @@ describe('MarkQueue', () => {
     expect(server.keepalive.every((k) => !k)).toBe(true)
   })
 
+  it('takes a bulk mark as one change set and tells the progress of each request', async () => {
+    const server = recorder()
+    const clock = fakeTimers()
+    const queue = new MarkQueue(server.send, clock.timers)
+    queue.changeMany(
+      3,
+      Array.from({ length: 12_000 }, (_, i) => i + 1),
+      true,
+    )
+    const steps: [number, number][] = []
+    expect(await queue.flush({ progress: (done, total) => steps.push([done, total]) })).toBe(true)
+    expect(server.sent.map((r) => r.add.length)).toEqual([5_000, 5_000, 2_000])
+    expect(steps).toEqual([
+      [5_000, 12_000],
+      [10_000, 12_000],
+      [12_000, 12_000],
+    ])
+    // Its undo: the same markers back, in one more set.
+    queue.changeMany(3, [1, 2], false)
+    await queue.flush()
+    expect(server.sent.at(-1)).toEqual({ scene: 3, add: [], remove: [1, 2] })
+  })
+
+  it('resolves false when a bulk request fails, and keeps the changes for the retry', async () => {
+    const server = recorder()
+    const clock = fakeTimers()
+    const queue = new MarkQueue(server.send, clock.timers)
+    server.fail = true
+    queue.changeMany(3, [1, 2, 3], true)
+    expect(await queue.flush()).toBe(false)
+    expect(queue.busy).toBe(true)
+    server.fail = false
+    await clock.advance(MARK_RETRY_MS)
+    expect(server.sent).toEqual([{ scene: 3, add: [1, 2, 3], remove: [] }])
+  })
+
   it('sends a flush on leaving the page as keepalive parts, all at once', async () => {
     let inFlight = 0
     let most = 0
@@ -209,7 +246,12 @@ describe('MarkQueue', () => {
     const clock = fakeTimers()
     const server = recorder()
     const kept: Changes[] = []
-    const queue = new MarkQueue(server.send, clock.timers, () => {}, (c) => kept.push(c))
+    const queue = new MarkQueue(
+      server.send,
+      clock.timers,
+      () => {},
+      (c) => kept.push(c),
+    )
     queue.change(3, 10, true)
     queue.change(3, 11, false)
     server.fail = true
@@ -231,7 +273,12 @@ describe('MarkQueue', () => {
 
     // Disposed with changes waiting (no flush first): kept, not dropped.
     const other: Changes[] = []
-    const second = new MarkQueue(server.send, clock.timers, () => {}, (c) => other.push(c))
+    const second = new MarkQueue(
+      server.send,
+      clock.timers,
+      () => {},
+      (c) => other.push(c),
+    )
     second.change(7, 1, true)
     second.dispose()
     expect(other).toEqual([new Map([[7, new Map([[1, true]])]])])
@@ -258,7 +305,12 @@ describe('MarkQueue', () => {
   it('saves everything and keeps nothing when the close works', async () => {
     const server = recorder()
     const kept: Changes[] = []
-    const queue = new MarkQueue(server.send, fakeTimers().timers, () => {}, (c) => kept.push(c))
+    const queue = new MarkQueue(
+      server.send,
+      fakeTimers().timers,
+      () => {},
+      (c) => kept.push(c),
+    )
     queue.change(3, 10, true)
     await queue.close()
     expect(server.sent).toEqual([{ scene: 3, add: [10], remove: [] }])
@@ -361,6 +413,16 @@ describe('marks in this browser', () => {
     store.data.set(localMarksKey(4), toBase64(new Uint8Array([9, 1])))
     expect(changeLocalMark(store, 4, 1, true)).toBeNull()
     expect(store.data.get(localMarksKey(4))).toBe(toBase64(new Uint8Array([9, 1])))
+  })
+
+  it('marks and unmarks many in one write, over what the browser holds', () => {
+    const store = memory()
+    writeLocalMarks(store, 3, [9])
+    expect([...changeLocalMarks(store, 3, [1, 2, 3], true)!].sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 9,
+    ])
+    expect([...changeLocalMarks(store, 3, [1, 2], false)!].sort((a, b) => a - b)).toEqual([3, 9])
+    expect([...readLocalMarks(store, 3)!].sort((a, b) => a - b)).toEqual([3, 9])
   })
 
   it("names the scene of another tab's change (the storage event's key)", () => {

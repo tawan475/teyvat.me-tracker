@@ -6,6 +6,7 @@ import { api } from '@/api'
 import {
   MarkQueue,
   changeLocalMark,
+  changeLocalMarks,
   keepPendingMarks,
   localMarksScene,
   readLocalMarks,
@@ -176,6 +177,39 @@ export function useMapMarks(options: {
     queue?.change(scene, n, on, true)
   }
 
+  /**
+   * Marks (`on`) or unmarks many markers at once (the bulk mark and its
+   * undo): shown at once, then saved now in requests of the server's limit
+   * (`progress` after each). Resolves false when a request failed: the
+   * changes stay shown and queued, tried again a minute later.
+   */
+  async function setMany(
+    ns: readonly number[],
+    on: boolean,
+    progress?: (done: number, total: number) => void,
+  ): Promise<boolean> {
+    const scene = options.scene()
+    if (scene === null || !canMark.value) return false
+    if (accountId() === null) {
+      const next = changeLocalMarks(browserStore, scene, ns, on)
+      if (next === null) return false
+      setLocal(scene, next)
+      progress?.(ns.length, ns.length)
+      return true
+    }
+    if (!queue) return false
+    const next = new Set(read.value?.get(scene) ?? NONE)
+    for (const n of ns) {
+      if (on) next.add(n)
+      else next.delete(n)
+    }
+    const all = new Map(read.value ?? [])
+    all.set(scene, next)
+    read.value = all
+    queue.changeMany(scene, ns, on)
+    return queue.flush({ progress })
+  }
+
   // Another tab marked while signed out: that scene is read again.
   function onStorage(event: StorageEvent) {
     const scene = localMarksScene(event.key)
@@ -220,5 +254,5 @@ export function useMapMarks(options: {
     queue = null
   })
 
-  return { found, canMark, setFound }
+  return { found, canMark, setFound, setMany }
 }

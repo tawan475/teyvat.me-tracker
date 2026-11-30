@@ -93,6 +93,26 @@
   "marksNotSaved": "Bulundu işaretlerin henüz kaydedilemedi. Yeniden denenecek.",
   "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri gizle",
   "savedHereCard": "Bu tarayıcıda kayıtlı. Hesabında tutmak için giriş yap.",
+  "chestNotSaved": "Sandık kaydedilemedi",
+  "chest": {
+    "seen": "Capture’ın gördü",
+    "got": "Elde Edildi"
+  },
+  "bulk": {
+    "button": "Gösterilenlerin hepsini işaretle…",
+    "titleFound": "{n} {group} bulundu olarak işaretlensin mi?",
+    "titleOpened": "{n} {group} açıldı olarak işaretlensin mi?",
+    "scope": "Yalnızca haritanın şu an gösterdikleri: açık türler.",
+    "scopeIn": "Yalnızca haritanın şu an gösterdikleri: {names}, açık türler.",
+    "capture": "Capture, hâlâ kapalı gördüğü sandığı \"açılmadı\"ya geri çevirir.",
+    "skipped": "Capture bunlardan {n} tanesini hâlâ kapalı gördü: işaretsiz kalırlar.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} bulundu olarak işaretlendi.",
+    "doneOpened": "{n} açıldı olarak işaretlendi.",
+    "undo": "Geri Al",
+    "cancel": "İptal",
+    "none": "Gösterilen her şey zaten işaretli"
+  },
   "comments": {
     "title": "Yorumlar",
     "sort": "Sıralama",

@@ -68,9 +68,28 @@ import {
   type MarkerKind,
 } from '@/data/map-markers'
 import { foundByKind, markersNotFound } from '@/data/map-marks'
+import {
+  CHEST_GROUPS,
+  OWN_CHEST_BASE,
+  OWN_KIND_BASE,
+  bulkPick,
+  chestCandidates,
+  chestFacts,
+  closedByCapture,
+  isOwnChest,
+  matchChests,
+  orderDrops,
+  ownChestGroup,
+  ownChestKinds,
+  shownFound,
+  type DropItem,
+} from '@/data/map-chests'
+import { weaponInfo } from '@gdt/game-data/catalog'
 import { pinFill } from '@/data/map-pins'
 import { mapMarkUrl } from '@/data/map-host'
-import { gameIcon, loadGameIcons } from '@/lib/assets'
+import { gameIcon, loadGameIcons, loadMaterialIcons, materialIcon, weaponIcon } from '@/lib/assets'
+import { itemName } from '@/data/weapons'
+import { materialName, materialRarity } from '@/utils/materials'
 import {
   AREA_ZOOM_LEVEL,
   areaExploration,
@@ -113,9 +132,10 @@ import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
-import MapDetail from './MapDetail.vue'
+import MapDetail, { type ChestCapture } from './MapDetail.vue'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapKindPanel, {
+  type BulkMark,
   type KindResult,
   type MarkerFlyout,
   type MarkerTile,
@@ -125,6 +145,7 @@ import MapRail, { type RailMarkerGroup, type RailPick } from './MapRail.vue'
 import MapRegionPanel from './MapRegionPanel.vue'
 import { useMapSettings } from './map-settings'
 import { useMapMarks } from './use-map-marks'
+import { loadDropItems, useMapChests } from './use-map-chests'
 import { useReadOnly } from '@/views/account/context'
 
 /**
@@ -207,6 +228,16 @@ const marks = useMapMarks({
   scene: () => map.value?.scene ?? null,
   readOnly: () => inspectOnly || props.account?.access === 'viewer',
 })
+/** The chests the account's Capture saw (T6), matched to the markers further down. */
+const chests = useMapChests({
+  account: () => props.account,
+  readOnly: () => inspectOnly || props.account?.access === 'viewer',
+})
+/** The account's stored chests on this map (empty signed out). */
+const sceneChests = computed(() => {
+  const scene = map.value?.scene
+  return (scene === undefined ? undefined : chests.scenes.value.get(scene)) ?? []
+})
 
 const NO_INDEX: TileIndex = { mapId: '', has: () => false }
 /** A failed index shows the error over the map; "Try again" asks again (the cache dropped it). */
@@ -287,7 +318,7 @@ watch(selected, (id) => {
 watch([() => map.value?.id, selected, linkPending], ([id, point, pending]) => {
   if (!id) return
   const query: Record<string, string> = { m: id }
-  if (point !== null) query.p = String(point)
+  if (point !== null && !isOwnChest(markerNumber(point))) query.p = String(point)
   else if (pending !== null) query.p = String(pending)
   if (route.query.m === query.m && route.query.p === query.p) return
   void router.replace({ query, hash: route.hash })
@@ -545,6 +576,8 @@ const neededGroups = computed(() => {
   for (const pick of [wide.value ? flyout.value : menuOpen.value ? sheetPick.value : null]) {
     if (pick && rail.has(pick)) need.add(pick)
   }
+  // The account's chests on this map are matched to the chests' and puzzles' markers.
+  if (sceneChests.value.length) for (const g of CHEST_GROUPS) if (rail.has(g)) need.add(g)
   return [...need]
 })
 watch(
@@ -595,7 +628,7 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
   const rows = counts ? markerKindRows(base.kinds, pick, counts, base.names) : null
   // Found / total once any of the group's markers is marked, plain totals before.
   const file = mapMarkers.value.get(pick)
-  const foundKinds = file ? foundByKind(file, marks.found.value) : new Map<number, number>()
+  const foundKinds = file ? foundByKind(file, shownMarks.value) : new Map<number, number>()
   const marked = foundKinds.size > 0
   return {
     id: pick,
@@ -619,6 +652,46 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
 }
 const railMarker = computed(() => markerFlyout(flyout.value))
 const sheetMarker = computed(() => markerFlyout(sheetPick.value))
+
+/**
+ * "Mark all shown…" (design M-A) for a marker group: its markers of the
+ * kinds switched on, on this map, inside the region filter, not found yet;
+ * those whose chest Capture saw still closed are left out and counted.
+ * Hidden where marks can't be changed (a viewer, staff Inspect).
+ */
+function bulkFor(pick: RailPick | null): BulkMark | null {
+  const file = pick ? mapMarkers.value.get(pick) : undefined
+  if (!pick || !file || !marks.canMark.value) return null
+  const picked = bulkPick(
+    file,
+    markersOn.value,
+    areaFilter.value,
+    shownMarks.value,
+    capturedClosed.value,
+  )
+  const chestLike = (CHEST_GROUPS as readonly string[]).includes(pick)
+  return {
+    count: picked.ns.length,
+    skipped: picked.skipped,
+    chests: pick === 'chests',
+    capture: chestLike && chests.hasData.value,
+    run: async (progress) => {
+      // What the map shows at the press (it may have moved since the box opened).
+      const now = bulkPick(
+        file,
+        markersOn.value,
+        areaFilter.value,
+        shownMarks.value,
+        capturedClosed.value,
+      )
+      if (!now.ns.length) return []
+      return (await marks.setMany(now.ns, true, progress)) ? now.ns : null
+    },
+    undo: (batch, progress) => marks.setMany(batch, false, progress),
+  }
+}
+const railBulk = computed(() => bulkFor(railMarker.value?.id ?? null))
+const sheetBulk = computed(() => bulkFor(sheetMarker.value?.id ?? null))
 
 function toggleMarker(id: number) {
   if (markersOn.value.has(id)) {
@@ -663,6 +736,106 @@ function pickKind(id: number) {
   else sheetPick.value = kind.group
 }
 
+// ---- the account's chests (T6) -------------------------------------------------------------
+
+/**
+ * Which stored chests are which markers: by position, over the chests' and
+ * puzzles' markers on the picked floor (and those of unknown floor), or all
+ * of them on the surface. Computed when the store, the files or the floor
+ * change, never per frame.
+ */
+const chestMatch = computed(() => {
+  const records = sceneChests.value
+  if (!records.length) return { byMarker: new Map<number, number>(), own: [] as number[] }
+  const picked = floor.value
+  const pickedGroup =
+    picked === null ? null : (data.value?.groups.find((g) => g.floors.includes(picked))?.id ?? null)
+  const onFloor = (f: number) => picked === null || f === picked || f === pickedGroup || f === -1
+  return matchChests(
+    records,
+    chestCandidates(
+      CHEST_GROUPS.map((g) => mapMarkers.value.get(g)),
+      onFloor,
+    ),
+  )
+})
+/** The own chests' kinds (one per stored tier, each a seed chest kind's look) and their seed kinds. */
+const ownKinds = computed(() =>
+  markerBase.value ? ownChestKinds(markerBase.value.kinds) : { kinds: [], seedOf: new Map() },
+)
+/** The chests no marker took, drawn as pins of their own at their exact spot. */
+const ownGroup = computed(() =>
+  ownChestGroup(sceneChests.value, chestMatch.value.own, ownKinds.value.kinds),
+)
+/** Found as the map shows it: the hand marks, the store deciding for its chests (D27). */
+const shownMarks = computed(() =>
+  shownFound(marks.found.value, sceneChests.value, chestMatch.value),
+)
+/** Markers whose chest Capture last saw closed: a bulk mark leaves them unmarked. */
+const capturedClosed = computed(() => closedByCapture(sceneChests.value, chestMatch.value))
+/** The canvas's kinds: the marker files' and the own chests'. */
+const canvasKinds = computed(() => {
+  const base = markerBase.value?.kinds
+  if (!base || !ownKinds.value.kinds.length) return base ?? null
+  const kinds = [...base.kinds, ...ownKinds.value.kinds]
+  return { ...base, kinds, byId: new Map(kinds.map((k) => [k.id, k])) }
+})
+/** Own chests are drawn while a kind of the chests group is on. */
+const chestsOn = computed(() => {
+  const byId = markerBase.value?.kinds.byId
+  return !!byId && [...markersOn.value].some((id) => byId.get(id)?.group === 'chests')
+})
+const canvasKindsOn = computed(() =>
+  chestsOn.value && ownGroup.value.length
+    ? new Set([...markersOn.value, ...ownKinds.value.kinds.map((k) => k.id)])
+    : markersOn.value,
+)
+/** The selected own chest: its record. */
+const selectedOwn = computed(() => {
+  const n = selected.value === null ? null : markerNumber(selected.value)
+  if (!isOwnChest(n)) return null
+  const c = chestMatch.value.own[n - OWN_CHEST_BASE]
+  return c === undefined ? null : (sceneChests.value[c] ?? null)
+})
+/** The stored chest a marker is, when the store has it here. */
+function storedChestOf(n: number) {
+  const c = chestMatch.value.byMarker.get(n)
+  return c === undefined ? null : (sceneChests.value[c] ?? null)
+}
+
+/** Item id → key for "You got", loaded when a card first has drops. */
+const dropTable = shallowRef<Map<number, DropItem> | null>(null)
+function chestCapture(record: NonNullable<ReturnType<typeof storedChestOf>>): ChestCapture {
+  const facts = chestFacts(record)
+  if (facts.drops.length && !dropTable.value) {
+    void loadDropItems().then((table) => (dropTable.value = table))
+    void loadMaterialIcons().catch(() => {})
+  }
+  const table = dropTable.value
+  const rarity = (id: number) => {
+    const item = table?.get(id)
+    if (!item) return undefined
+    return (item.weapon ? weaponInfo(item.key)?.rarity : materialRarity(item.key)) ?? 0
+  }
+  return {
+    seenAt: facts.seenAt,
+    openedAt: facts.openedAt,
+    drops: table
+      ? orderDrops(facts.drops, rarity).map((row) => {
+          const item = row.known ? table.get(row.id) : undefined
+          if (!item) return { id: row.id, count: row.count, name: '', icon: '' }
+          return {
+            id: row.id,
+            count: row.count,
+            name: item.weapon ? itemName(item.key) : materialName(item.key),
+            icon: item.weapon ? weaponIcon(item.key) : materialIcon(item.key),
+            rarity: row.rarity || undefined,
+          }
+        })
+      : [],
+  }
+}
+
 /** The selected marker, when it is one and its group is in. */
 const selectedMarker = computed<FoundMarker | null>(() => {
   const n = selected.value === null ? null : markerNumber(selected.value)
@@ -688,6 +861,8 @@ const canvasMarkers = computed<MarkerGroup[]>(() => {
     }
     out.push(held.group)
   }
+  // The own chests (no area: a region filter keeps them).
+  if (chestsOn.value && ownGroup.value.length) out.push(ownGroup.value)
   return out
 })
 /** Hide found leaves the found markers out too (the selected one stays). */
@@ -696,13 +871,14 @@ const hidden = new WeakMap<
   { found: ReadonlySet<number>; keep: number | null; group: MarkerGroup }
 >()
 const drawnMarkers = computed<MarkerGroup[]>(() => {
-  const found = marks.found.value
-  if (!settings.value.hideFound || !found.size) return canvasMarkers.value
-  const keep = selectedMarker.value?.n ?? null
+  const shown = shownMarks.value
+  if (!settings.value.hideFound || !shown.size) return canvasMarkers.value
+  const sel = selected.value === null ? null : markerNumber(selected.value)
+  const keep = selectedMarker.value?.n ?? (isOwnChest(sel) ? sel : null)
   return canvasMarkers.value.map((group) => {
     let held = hidden.get(group)
-    if (!held || held.found !== found || held.keep !== keep) {
-      held = { found, keep, group: markersNotFound(group, found, keep) }
+    if (!held || held.found !== shown || held.keep !== keep) {
+      held = { found: shown, keep, group: markersNotFound(group, shown, keep) }
       hidden.set(group, held)
     }
     return held.group
@@ -914,7 +1090,7 @@ const detail = computed(() => {
       hoyolab: on ? hoyolabLink(on, p.x, p.z, locale.value) : null,
     }
   }
-  return markerDetail.value
+  return markerDetail.value ?? ownDetail.value
 })
 
 /** A marker's card: its kind's icon and name, the place line from its area and floor, tier dots. */
@@ -931,14 +1107,24 @@ const markerDetail = computed(() => {
         ? (text.value?.floors[String(where.floor)] ?? t('map.underground'))
         : ''
   const tile = markerTile(kind)
+  // A chest the account's Capture saw: the store's state, its rows, its button (T6).
+  const stored = storedChestOf(m.n)
   return {
     marker: { icon: tile.icon, fill: tile.fill, round: tile.round, tier: tile.tier },
-    foundMark: {
-      found: marks.found.value.has(m.n),
-      chest: kind.group === 'chests',
-      canMark: marks.canMark.value,
-      savedHere: props.frame === 'public' && !props.account,
-    },
+    foundMark: stored
+      ? {
+          found: stored.status === 'opened',
+          chest: true,
+          canMark: chests.canChange.value,
+          savedHere: false,
+        }
+      : {
+          found: marks.found.value.has(m.n),
+          chest: kind.group === 'chests',
+          canMark: marks.canMark.value,
+          savedHere: props.frame === 'public' && !props.account,
+        },
+    capture: stored ? chestCapture(stored) : null,
     // A kind the names table lacks: its group's word.
     name: tile.name || (groupWorded(kind.group) ? t(`map.group.${kind.group}`) : ''),
     place: placeLine(floorName, m.area, mapName(on.id), places.value).join(' · '),
@@ -946,10 +1132,47 @@ const markerDetail = computed(() => {
   }
 })
 
-/** The card's Mark opened / Mark found button (a second press undoes it). */
+/**
+ * An own chest's card: its tier's look and name, its map, no comments and
+ * no Share (it has no public id).
+ */
+const ownDetail = computed(() => {
+  const record = selectedOwn.value
+  const on = map.value
+  if (!record || !on) return null
+  const kind = canvasKinds.value?.byId.get(OWN_KIND_BASE + record.tier)
+  if (!kind) return null
+  const tile = markerTile(kind)
+  const seed = ownKinds.value.seedOf.get(kind.id)
+  return {
+    marker: { icon: tile.icon, fill: tile.fill, round: false, tier: kind.tier },
+    foundMark: {
+      found: record.status === 'opened',
+      chest: true,
+      canMark: chests.canChange.value,
+      savedHere: false,
+    },
+    capture: chestCapture(record),
+    noShare: true,
+    name: (seed && markerName(seed)) || t('map.group.chests'),
+    place: mapName(on.id),
+    hoyolab: hoyolabLink(on, record.x, record.z, locale.value),
+  }
+})
+
+/** The card's Mark opened / Mark found button (a second press undoes it): the store's chests through the store. */
 function markSelected(found: boolean) {
+  const scene = map.value?.scene
+  const own = selectedOwn.value
+  if (own && scene !== undefined) {
+    void chests.setOpened(scene, own, found)
+    return
+  }
   const m = selectedMarker.value
-  if (m) marks.setFound(m.n, found)
+  if (!m) return
+  const stored = storedChestOf(m.n)
+  if (stored && scene !== undefined) void chests.setOpened(scene, stored, found)
+  else marks.setFound(m.n, found)
 }
 
 async function copyLink(event: MouseEvent) {
@@ -1079,9 +1302,9 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             :region-labels="regionLabels"
             :area-labels="areaLabels"
             :markers="drawnMarkers"
-            :marker-kinds="markerBase?.kinds ?? null"
-            :marker-kinds-on="markersOn"
-            :marker-found="marks.found.value"
+            :marker-kinds="canvasKinds"
+            :marker-kinds-on="canvasKindsOn"
+            :marker-found="shownMarks"
             @markers-capped="markersCapped = $event"
             @select="onSelect"
             @floor-group="onFloorGroup"
@@ -1141,6 +1364,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :kind-results="kindResults"
                 :kind-more="Math.max(0, kindsFound.length - kindResults.length)"
                 :failed="markersFailed"
+                :bulk="railBulk"
                 closable
                 @kind="toggleKind"
                 @all="setKinds"
@@ -1254,7 +1478,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
               @copy="copyLink"
               @mark="markSelected"
             />
-            <MapComments v-if="selected !== null" :point="selected" />
+            <MapComments v-if="selected !== null && !selectedOwn" :point="selected" />
           </div>
         </template>
 
@@ -1269,7 +1493,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             @copy="copyLink"
             @mark="markSelected"
           />
-          <MapComments v-if="selected !== null" :point="selected" />
+          <MapComments v-if="selected !== null && !selectedOwn" :point="selected" />
         </aside>
       </div>
     </div>
@@ -1300,6 +1524,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :kind-results="kindResults"
         :kind-more="Math.max(0, kindsFound.length - kindResults.length)"
         :failed="markersFailed"
+        :bulk="sheetBulk"
         @kind="toggleKind"
         @all="setKinds"
         @marker="toggleMarker"

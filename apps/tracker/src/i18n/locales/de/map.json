@@ -93,6 +93,26 @@
   "marksNotSaved": "Deine Fund-Markierungen wurden noch nicht gespeichert. Es wird erneut versucht.",
   "hideFoundMarkTitle": "Als gefunden markierte Marker ausblenden",
   "savedHereCard": "In diesem Browser gespeichert. Melde dich an, um es in deinem Konto zu behalten.",
+  "chestNotSaved": "Die Truhe konnte nicht gespeichert werden",
+  "chest": {
+    "seen": "Dein Capture hat sie gesehen",
+    "got": "Erhalten"
+  },
+  "bulk": {
+    "button": "Alle gezeigten markieren…",
+    "titleFound": "{n} {group} als gefunden markieren?",
+    "titleOpened": "{n} {group} als geöffnet markieren?",
+    "scope": "Nur, was die Karte jetzt zeigt: die eingeschalteten Arten.",
+    "scopeIn": "Nur, was die Karte jetzt zeigt: {names}, die eingeschalteten Arten.",
+    "capture": "Capture setzt eine Truhe auf „nicht geöffnet“ zurück, wenn es sie noch geschlossen sieht.",
+    "skipped": "Capture hat {n} davon noch geschlossen gesehen: sie bleiben unmarkiert.",
+    "progress": "{done}/{total}",
+    "doneFound": "{n} als gefunden markiert.",
+    "doneOpened": "{n} als geöffnet markiert.",
+    "undo": "Rückgängig",
+    "cancel": "Abbrechen",
+    "none": "Alles Gezeigte ist schon markiert"
+  },
   "comments": {
     "title": "Kommentare",
     "sort": "Sortierung",

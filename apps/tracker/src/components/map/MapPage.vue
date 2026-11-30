@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AccountResponse } from '@gdt/shared'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { ChevronDown, ChevronUp, Info, Layers, Minus, Plus } from 'lucide-vue-next'
@@ -25,13 +25,49 @@ import {
   floorsShownAt,
   GAME_ZOOM,
   hoyolabLink,
+  kindShownAt,
   pointName,
   pointStates,
   searchPoints,
   stepLevel,
+  upgradeMapView,
   type PointState,
   type TileIndex,
 } from '@/data/map-model'
+import {
+  loadMarkerGroup,
+  loadMarkerIndex,
+  loadMarkerKinds,
+  loadMarkerNames,
+} from '@/data/map-marker-data'
+import {
+  defaultMarkerKinds,
+  findLoadedMarker,
+  findMarkerOnMap,
+  groupCounts,
+  groupsToLoad,
+  markerFloor,
+  markerFloorToShow,
+  markerKindRows,
+  markerKindsOn,
+  markerRailGroups,
+  markersInAreas,
+  TILE_SEARCH_FROM,
+  tierRows,
+  type FoundMarker,
+} from '@/data/map-marker-view'
+import {
+  isMarkerId,
+  markerId,
+  markerKindName,
+  markerNumber,
+  searchMarkerKinds,
+  type MarkerGroup,
+  type MarkerKind,
+} from '@/data/map-markers'
+import { pinFill } from '@/data/map-pins'
+import { mapMarkUrl } from '@/data/map-host'
+import { gameIcon, loadGameIcons } from '@/lib/assets'
 import {
   AREA_ZOOM_LEVEL,
   areaExploration,
@@ -49,6 +85,7 @@ import {
   mapSea,
   menuGroups,
   parsePointId,
+  placeLine,
   placeParts,
   pointLink,
   pointsInAreas,
@@ -75,8 +112,13 @@ import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
 import MapDetail from './MapDetail.vue'
 import MapFloorPicker from './MapFloorPicker.vue'
-import MapKindPanel, { type SearchResult } from './MapKindPanel.vue'
-import MapRail, { type RailPick } from './MapRail.vue'
+import MapKindPanel, {
+  type KindResult,
+  type MarkerFlyout,
+  type MarkerTile,
+  type SearchResult,
+} from './MapKindPanel.vue'
+import MapRail, { type RailMarkerGroup, type RailPick } from './MapRail.vue'
 import MapRegionPanel from './MapRegionPanel.vue'
 import { useMapSettings } from './map-settings'
 
@@ -105,7 +147,7 @@ const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
 const accounts = useAccounts()
-const { settings, save } = useMapSettings()
+const { settings, save, ready: settingsReady } = useMapSettings()
 const wide = useMediaQuery('(min-width: 64rem)')
 
 // ---- data -------------------------------------------------------------------------------------
@@ -233,6 +275,10 @@ function onSelect(id: number | null) {
   selected.value = id
   const point = id === null ? null : pointById.value.get(id)
   if (point?.floor && point.floor !== floor.value) floor.value = point.floor
+  const n = id === null ? null : markerNumber(id)
+  const marker = n === null ? null : findLoadedMarker(mapMarkers.value, n)
+  const on = marker && data.value ? markerFloorToShow(marker.floor, data.value.floors) : null
+  if (on !== null && on !== floor.value) floor.value = on
 }
 
 // ---- floors -------------------------------------------------------------------------------
@@ -306,12 +352,6 @@ function setKinds(kinds: readonly PointKind[]) {
   const add = kinds.filter((k) => !settings.value.kinds.includes(k))
   if (add.length) save({ ...settings.value, kinds: [...settings.value.kinds, ...add] })
 }
-/** The flyout of a group the map doesn't have (another map open) falls back to the first. */
-watch(groups, (list) => {
-  const id = (p: RailPick | null) => p && p !== 'search' && !list.some((g) => g.id === p)
-  if (id(flyout.value)) flyout.value = list[0]?.id ?? null
-  if (id(sheetPick.value)) sheetPick.value = list[0]?.id ?? 'search'
-})
 const kindName = (kind: PointKind) => text.value?.labels[kind] || kind
 function toggleKind(kind: PointKind) {
   const on = settings.value.kinds.includes(kind)
@@ -331,7 +371,13 @@ const points = computed(() =>
     selected.value,
   ),
 )
-const showHint = computed(() => hiddenByZoom(settings.value.kinds, zoomLevel.value))
+/** The zoom note: a kind on but not drawn at this zoom, or more pins in view than a frame draws. */
+const showHint = computed(
+  () =>
+    hiddenByZoom(settings.value.kinds, zoomLevel.value) ||
+    (canvasMarkers.value.length > 0 &&
+      (!kindShownAt('waypoint', zoomLevel.value) || markersCapped.value)),
+)
 
 /** Search results listed at most (waypoints share one name: "waypoint" matches hundreds). */
 const MAX_RESULTS = 50
@@ -363,6 +409,269 @@ function pickResult(id: number) {
   flyout.value = null
   openPoint(point, true)
 }
+
+// ---- markers (map-p2) ---------------------------------------------------------------------
+
+/**
+ * The marker files' index, kinds and names (gi-cdn, contract v1). A failure
+ * never stops the map: the flyout says so quietly, with Try again.
+ */
+const markerBaseRes = useResource(locale, async (lang) => {
+  const index = await loadMarkerIndex()
+  const [kinds, names] = await Promise.all([
+    loadMarkerKinds(index.rev),
+    loadMarkerNames(index.rev, lang),
+  ])
+  return { index, kinds, names }
+})
+const markerBase = computed(() => markerBaseRes.data.value ?? null)
+// Icons not on gi-cdn resolve like any game image (nanoka first): the names nanoka lacks, once.
+void loadGameIcons().catch(() => {})
+
+/** Group files loaded, by map and group (`<map>\n<group>`); a failed load sets `groupFailed`. */
+const markerFiles = shallowRef(new Map<string, MarkerGroup>())
+const groupFailed = ref(false)
+const markersFailed = computed(() => !!markerBaseRes.error.value || groupFailed.value)
+
+function loadGroup(mapKey: string, group: string): Promise<MarkerGroup> {
+  const base = markerBase.value
+  if (!base) return Promise.reject(new Error('Markers not loaded'))
+  const key = `${mapKey}\n${group}`
+  const had = markerFiles.value.get(key)
+  if (had) return Promise.resolve(had)
+  return loadMarkerGroup(base.index.rev, mapKey, group).then(
+    (file) => {
+      if (!markerFiles.value.has(key)) {
+        const next = new Map(markerFiles.value)
+        next.set(key, file)
+        markerFiles.value = next
+      }
+      return file
+    },
+    (error: unknown) => {
+      groupFailed.value = true
+      throw error
+    },
+  )
+}
+
+/** The current map's loaded groups, by group. */
+const mapMarkers = computed(() => {
+  const out = new Map<string, MarkerGroup>()
+  const id = map.value?.id
+  if (!id) return out
+  for (const [key, file] of markerFiles.value) {
+    const [m, group] = key.split('\n') as [string, string]
+    if (m === id) out.set(group, file)
+  }
+  return out
+})
+const markerCounts = computed(() => groupCounts(mapMarkers.value))
+/** The rail's marker groups on this map. */
+const markerRail = computed(() =>
+  markerBase.value && map.value
+    ? markerRailGroups(
+        markerBase.value.index,
+        markerBase.value.kinds,
+        map.value.id,
+        markerCounts.value,
+      )
+    : [],
+)
+/** Kinds switched on for this visit only (a link's marker), never saved. */
+const visitKinds = ref<number[]>([])
+const markersOn = computed(() => new Set([...settings.value.markers, ...visitKinds.value]))
+
+// The default kinds, once: a new view, or one saved before markers (v below 2).
+watch(
+  [() => markerBase.value?.kinds, settingsReady, () => settings.value.v],
+  ([kinds, ok]) => {
+    if (!kinds || !ok) return
+    const next = upgradeMapView(settings.value, defaultMarkerKinds(kinds))
+    if (next) save(next)
+  },
+  { immediate: true },
+)
+
+/** A group's file is needed when one of its kinds is on, or its flyout is open. */
+const neededGroups = computed(() => {
+  const need = new Set(groupsToLoad(markerRail.value, markersOn.value))
+  const rail = new Set(markerRail.value.map((g) => g.id))
+  for (const pick of [wide.value ? flyout.value : menuOpen.value ? sheetPick.value : null]) {
+    if (pick && rail.has(pick)) need.add(pick)
+  }
+  return [...need]
+})
+watch(
+  [neededGroups, () => map.value?.id],
+  ([list, id]) => {
+    if (!id) return
+    for (const group of list) loadGroup(id, group).catch(() => {})
+  },
+  { immediate: true },
+)
+
+function retryMarkers() {
+  groupFailed.value = false
+  if (markerBaseRes.error.value) void markerBaseRes.reload()
+  else if (map.value)
+    for (const group of neededGroups.value) loadGroup(map.value.id, group).catch(() => {})
+}
+
+const markerKind = (id: number): MarkerKind | undefined => markerBase.value?.kinds.byId.get(id)
+const markerName = (kind: MarkerKind) =>
+  markerBase.value ? markerKindName(kind, markerBase.value.names, kind.ref) : kind.ref
+/** A kind's icon: gi-cdn's own (`host: 'g'`), else a game image ('' until known, or none). */
+const markerIcon = (kind: MarkerKind) =>
+  !kind.icon ? '' : kind.host === 'g' ? mapMarkUrl(kind.icon) : gameIcon(kind.icon)
+const markerTile = (kind: MarkerKind): MarkerTile => ({
+  id: kind.id,
+  name: markerName(kind),
+  icon: markerIcon(kind),
+  fill: pinFill(kind),
+  round: kind.round,
+  tier: kind.tier,
+})
+
+const railMarkers = computed<RailMarkerGroup[]>(() =>
+  markerRail.value.map((g) => ({
+    id: g.id,
+    icon: g.icon ? markerIcon(g.icon) : '',
+    round: !!g.icon?.round,
+    fill: g.icon ? pinFill(g.icon) : pinFill({ group: g.id }),
+    on: markerKindsOn(g, markersOn.value),
+  })),
+)
+
+function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
+  const base = markerBase.value
+  if (!base || !pick || !markerRail.value.some((g) => g.id === pick)) return null
+  const counts = markerCounts.value.get(pick)
+  const rows = counts ? markerKindRows(base.kinds, pick, counts) : null
+  return {
+    id: pick,
+    rows:
+      rows?.map((row) => ({
+        ...markerTile(row.kind),
+        total: row.total,
+        on: markersOn.value.has(row.kind.id),
+      })) ?? null,
+    search: (rows?.length ?? 0) > TILE_SEARCH_FROM,
+    tiers: rows ? tierRows(rows).map(markerTile) : [],
+  }
+}
+const railMarker = computed(() => markerFlyout(flyout.value))
+const sheetMarker = computed(() => markerFlyout(sheetPick.value))
+
+function toggleMarker(id: number) {
+  if (markersOn.value.has(id)) {
+    visitKinds.value = visitKinds.value.filter((k) => k !== id)
+    if (settings.value.markers.includes(id)) {
+      save({ ...settings.value, markers: settings.value.markers.filter((k) => k !== id) })
+    }
+    return
+  }
+  save({ ...settings.value, markers: [...settings.value.markers, id] })
+}
+function setMarkers(ids: readonly number[]) {
+  const add = ids.filter((id) => !settings.value.markers.includes(id))
+  if (add.length) save({ ...settings.value, markers: [...settings.value.markers, ...add] })
+}
+
+/** Kinds found by name (every group the map has), listed before the places. */
+const MAX_KIND_RESULTS = 20
+const kindResults = computed<KindResult[]>(() => {
+  const base = markerBase.value
+  if (!base || !query.value.trim()) return []
+  const here = new Set(markerRail.value.map((g) => g.id))
+  return searchMarkerKinds(
+    base.kinds.kinds.filter((k) => here.has(k.group)),
+    base.names,
+    query.value,
+  )
+    .slice(0, MAX_KIND_RESULTS)
+    .map((kind) => ({ ...markerTile(kind), group: t(`map.group.${kind.group}`) }))
+})
+/** A kind from the search: on (saved), and its group's flyout open. */
+function pickKind(id: number) {
+  const kind = markerKind(id)
+  if (!kind) return
+  if (!markersOn.value.has(id))
+    save({ ...settings.value, markers: [...settings.value.markers, id] })
+  query.value = ''
+  if (wide.value) flyout.value = kind.group
+  else sheetPick.value = kind.group
+}
+
+/** The selected marker, when it is one and its group is in. */
+const selectedMarker = computed<FoundMarker | null>(() => {
+  const n = selected.value === null ? null : markerNumber(selected.value)
+  return n === null ? null : findLoadedMarker(mapMarkers.value, n)
+})
+
+/** Which groups the canvas draws: those with a kind on, each under the region filter. */
+const filtered = new WeakMap<MarkerGroup, { key: string; group: MarkerGroup }>()
+const canvasMarkers = computed<MarkerGroup[]>(() => {
+  const filter = areaFilter.value
+  const sel = selectedMarker.value
+  // The selected marker stays under a filter (as points do); only then is it part of the key.
+  const keepN = filter && sel && sel.area !== 0 && !filter.has(sel.area) ? sel.n : null
+  const key = `${areasHere.value.join(',')}|${keepN ?? ''}`
+  const out: MarkerGroup[] = []
+  for (const id of groupsToLoad(markerRail.value, markersOn.value)) {
+    const file = mapMarkers.value.get(id)
+    if (!file) continue
+    let held = filtered.get(file)
+    if (!held || held.key !== key) {
+      held = { key, group: markersInAreas(file, filter, keepN) }
+      filtered.set(file, held)
+    }
+    out.push(held.group)
+  }
+  return out
+})
+const markersCapped = ref(false)
+const NO_FOUND: ReadonlySet<number> = new Set()
+
+/** A marker from a link (`?p=`): its group found and loaded, its kind on for this visit, centred. */
+function openMarker(found: FoundMarker) {
+  const m = map.value
+  if (!m) return
+  if (!markersOn.value.has(found.kind)) visitKinds.value = [...visitKinds.value, found.kind]
+  canvas.value?.centreOn(found.x, found.z, Math.min(zoomLevel.value, 3), m.id)
+  selected.value = markerId(found.n)
+  floor.value = data.value ? markerFloorToShow(found.floor, data.value.floors) : null
+}
+
+// A link's marker: once the index is in, the map's groups are searched, chests first.
+watch(
+  () => !!canvas.value && !!data.value && !!markerBase.value && !!map.value,
+  async (ready) => {
+    if (!ready || linked === null || !isMarkerId(linked)) return
+    const base = markerBase.value!
+    const id = map.value!.id
+    const listed = base.index.maps[id]?.groups ?? {}
+    const order = base.kinds.groups.filter((g) => (listed[g]?.n ?? 0) > 0)
+    const found = await findMarkerOnMap(order, (g) => loadGroup(id, g), markerNumber(linked)!)
+    if (found && map.value?.id === id) openMarker(found)
+  },
+  { once: true },
+)
+
+/**
+ * The flyout of a group the map doesn't have (another map open) falls back
+ * to the first. A marker group's pick waits for the marker index.
+ */
+watch([groups, markerRail, () => !!markerBase.value], ([list, rail, based]) => {
+  const gone = (p: RailPick | null) =>
+    !!p &&
+    p !== 'search' &&
+    !list.some((g) => g.id === p) &&
+    !rail.some((g) => g.id === p) &&
+    (based || p === 'teleports')
+  if (gone(flyout.value)) flyout.value = list[0]?.id ?? null
+  if (gone(sheetPick.value)) sheetPick.value = list[0]?.id ?? 'search'
+})
 
 // ---- regions ------------------------------------------------------------------------------
 
@@ -499,22 +808,47 @@ const regionLabels = computed<RegionLabel[]>(() =>
 
 const detail = computed(() => {
   const p = selectedPoint.value
-  if (!p || !text.value) return null
-  const on = data.value ? mapOfPoint(data.value.maps, p) : undefined
+  if (p && text.value) {
+    const on = data.value ? mapOfPoint(data.value.maps, p) : undefined
+    return {
+      kind: p.kind,
+      name: pointName(p, text.value),
+      place: placeOf(p, false),
+      state: states.value.get(p.id) ?? 'unknown',
+      hoyolab: on ? hoyolabLink(on, p.x, p.z, locale.value) : null,
+    }
+  }
+  return markerDetail.value
+})
+
+/** A marker's card: its kind's icon and name, the place line from its area and floor, tier dots. */
+const markerDetail = computed(() => {
+  const m = selectedMarker.value
+  const kind = m ? markerKind(m.kind) : undefined
+  const on = map.value
+  if (!m || !kind || !on || !data.value) return null
+  const where = markerFloor(m.floor, data.value.floors, data.value.groups)
+  const floorName =
+    where === 'underground'
+      ? t('map.underground')
+      : where
+        ? (text.value?.floors[String(where.floor)] ?? t('map.underground'))
+        : ''
+  const tile = markerTile(kind)
   return {
-    kind: p.kind,
-    name: pointName(p, text.value),
-    place: placeOf(p, false),
-    state: states.value.get(p.id) ?? 'unknown',
-    hoyolab: on ? hoyolabLink(on, p.x, p.z, locale.value) : null,
+    marker: { icon: tile.icon, fill: tile.fill, round: tile.round, tier: tile.tier },
+    name: tile.name,
+    place: placeLine(floorName, m.area, mapName(on.id), places.value).join(' · '),
+    hoyolab: hoyolabLink(on, m.x, m.z, locale.value),
   }
 })
 
 async function copyLink(event: MouseEvent) {
   const p = selectedPoint.value
-  const on = p && data.value ? mapOfPoint(data.value.maps, p) : undefined
-  if (!p || !on) return
-  const link = pointLink(location.origin, on, p.id)
+  const on =
+    p && data.value ? mapOfPoint(data.value.maps, p) : selectedMarker.value ? map.value : undefined
+  if ((!p && !selectedMarker.value) || !on || selected.value === null) return
+  const link = pointLink(location.origin, on, selected.value)
   // Phones and others with a share sheet get it; elsewhere the link is copied.
   if (typeof navigator.share === 'function') {
     try {
@@ -635,6 +969,11 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             :label="canvasLabel"
             :region-labels="regionLabels"
             :area-labels="areaLabels"
+            :markers="canvasMarkers"
+            :marker-kinds="markerBase?.kinds ?? null"
+            :marker-kinds-on="markersOn"
+            :marker-found="NO_FOUND"
+            @markers-capped="markersCapped = $event"
             @select="onSelect"
             @floor-group="onFloorGroup"
             @area-pick="pickArea"
@@ -654,16 +993,29 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             v-if="wide"
             class="pointer-events-none absolute top-4 bottom-4 left-4 z-10 flex items-start gap-2"
           >
-            <UiPanel flush class="pointer-events-auto p-1.5 shadow-lg">
+            <!-- The rail scrolls when its groups pass the map's height (13 marker groups). -->
+            <UiPanel flush class="pointer-events-auto max-h-full overflow-y-auto p-1.5 shadow-lg">
               <nav :aria-label="$t('map.menu')">
-                <MapRail :groups="groups" :kinds="settings.kinds" :open="flyout" @pick="railPick" />
+                <MapRail
+                  :groups="groups"
+                  :kinds="settings.kinds"
+                  :markers="railMarkers"
+                  :open="flyout"
+                  @pick="railPick"
+                />
               </nav>
             </UiPanel>
             <UiPanel
               v-if="flyout"
               flush
               class="pointer-events-auto max-h-full w-[21.5rem] overflow-y-auto p-3.5 shadow-lg"
-              :aria-label="railGroup ? $t(`map.groups.${railGroup.id}`) : $t('map.search')"
+              :aria-label="
+                railMarker
+                  ? $t(`map.group.${railMarker.id}`)
+                  : railGroup
+                    ? $t(`map.groups.${railGroup.id}`)
+                    : $t('map.search')
+              "
               @keydown.esc="flyout = null"
             >
               <MapKindPanel
@@ -676,9 +1028,16 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
                 :only="onlyIn"
+                :marker-group="railMarker"
+                :kind-results="kindResults"
+                :failed="markersFailed"
                 closable
                 @kind="toggleKind"
                 @all="setKinds"
+                @marker="toggleMarker"
+                @marker-all="setMarkers"
+                @kind-pick="pickKind"
+                @retry="retryMarkers"
                 @hide="toggleHide"
                 @pick="pickResult"
                 @close="flyout = null"
@@ -800,6 +1159,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         <MapRail
           :groups="groups"
           :kinds="settings.kinds"
+          :markers="railMarkers"
           :open="sheetPick"
           sideways
           @pick="sheetPick = $event"
@@ -815,8 +1175,15 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :results="results"
         :more="Math.max(0, found.length - results.length)"
         :only="onlyIn"
+        :marker-group="sheetMarker"
+        :kind-results="kindResults"
+        :failed="markersFailed"
         @kind="toggleKind"
         @all="setKinds"
+        @marker="toggleMarker"
+        @marker-all="setMarkers"
+        @kind-pick="pickKind"
+        @retry="retryMarkers"
         @hide="toggleHide"
         @pick="pickResult"
         @clear="saveAreas([])"

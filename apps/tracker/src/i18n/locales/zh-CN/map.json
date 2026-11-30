@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "传送"
   },
+  "group": {
+    "chests": "宝箱",
+    "puzzles": "解谜",
+    "oculi": "神瞳",
+    "collectibles": "收集品",
+    "enemies": "敌人",
+    "animals": "野生生物",
+    "specialties": "区域特产",
+    "ores": "矿物",
+    "materials": "材料",
+    "wood": "木材",
+    "fishing": "钓鱼",
+    "landmarks": "地标",
+    "other": "其他"
+  },
   "totalTitle": "本地图共 {n} 个",
   "unlockedTitle": "已解锁 {have}/{total}",
   "hideFound": "隐藏已解锁",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": "、",
   "clearFilter": "清除地区筛选",
+  "underground": "地下",
+  "tierTitle": "第 {n} 级（共 4 级）",
+  "tiers": "宝箱等级",
+  "markersFailed": "标记无法加载。",
+  "tryAgain": "重试",
+  "searchKinds": "搜索此分类",
   "comments": {
     "title": "评论",
     "sort": "排序",

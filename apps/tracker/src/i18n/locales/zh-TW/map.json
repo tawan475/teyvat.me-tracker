@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "傳送"
   },
+  "group": {
+    "chests": "寶箱",
+    "puzzles": "解謎",
+    "oculi": "神瞳",
+    "collectibles": "收集品",
+    "enemies": "敵人",
+    "animals": "野生生物",
+    "specialties": "區域特產",
+    "ores": "礦物",
+    "materials": "素材",
+    "wood": "木材",
+    "fishing": "釣魚",
+    "landmarks": "地標",
+    "other": "其他"
+  },
   "totalTitle": "本地圖共 {n} 個",
   "unlockedTitle": "已解鎖 {have}/{total}",
   "hideFound": "隱藏已解鎖",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": "、",
   "clearFilter": "清除地區篩選",
+  "underground": "地下",
+  "tierTitle": "第 {n} 級（共 4 級）",
+  "tiers": "寶箱等級",
+  "markersFailed": "標記無法載入。",
+  "tryAgain": "重試",
+  "searchKinds": "搜尋此分類",
   "comments": {
     "title": "留言",
     "sort": "排序",

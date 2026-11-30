@@ -442,8 +442,10 @@ describe('saved filters', () => {
     expect(DEFAULT_MAP_VIEW_SETTINGS).toEqual({
       map: 'teyvat',
       kinds: ['waypoint', 'statue', 'domain'],
+      markers: [],
       hideFound: false,
       areas: [],
+      v: 0,
     })
   })
 
@@ -463,12 +465,21 @@ describe('saved filters', () => {
         kinds: ['domain', 'chest', 'waypoint', 'domain'],
         hideFound: true,
       }),
-    ).toEqual({ map: 'teyvat', kinds: ['waypoint', 'domain'], hideFound: true, areas: [] })
+    ).toEqual({
+      map: 'teyvat',
+      kinds: ['waypoint', 'domain'],
+      markers: [],
+      hideFound: true,
+      areas: [],
+      v: 0,
+    })
     expect(normalizeMapViewSettings({ map: 'frost-moon', kinds: [], hideFound: 'yes' })).toEqual({
       map: 'frost-moon',
       kinds: [],
+      markers: [],
       hideFound: false,
       areas: [],
+      v: 0,
     })
   })
 
@@ -499,7 +510,7 @@ describe('saved filters', () => {
     })
     expect(mapViewToSave(read, { kinds: 'x' }).kinds).toEqual(['waypoint'])
     // Never more than the server takes.
-    const many = { kinds: Array.from({ length: 80 }, (_, i) => `k${i}`) }
+    const many = { kinds: Array.from({ length: MAX_MAP_KINDS + 80 }, (_, i) => `k${i}`) }
     expect(mapViewToSave(read, many).kinds).toHaveLength(MAX_MAP_KINDS)
   })
 

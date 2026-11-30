@@ -687,10 +687,24 @@ export function placeParts(
   places: ReadonlyMap<number, AreaPlace> | null,
   text: MapText | null,
 ): string[] {
+  const floorName = point.floor ? (text?.floors[String(point.floor)] ?? '') : ''
+  return placeLine(floorName, point.area, mapName, places)
+}
+
+/**
+ * A place line from its parts (points and markers alike): the floor's name
+ * (or "Underground") when given, then the area and its region (the region
+ * once when the two are named alike); the map's name when nothing else is known.
+ */
+export function placeLine(
+  floorName: string,
+  area: number,
+  mapName: string,
+  places: ReadonlyMap<number, AreaPlace> | null,
+): string[] {
   const parts: string[] = []
-  const floorName = point.floor ? text?.floors[String(point.floor)] : ''
   if (floorName) parts.push(floorName)
-  const place = places?.get(point.area)
+  const place = places?.get(area)
   if (place?.area) parts.push(place.area)
   if (place?.region && place.region !== place.area) parts.push(place.region)
   if (!place?.area && !place?.region && mapName) parts.push(mapName)

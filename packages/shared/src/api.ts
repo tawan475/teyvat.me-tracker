@@ -327,6 +327,7 @@ export const userSettingsPatch = z
           .max(MAX_MAP_AREAS)
           .refine((areas) => new Set(areas).size === areas.length, 'Each area once')
           .optional(),
+        v: z.number().int().min(0).max(1000).optional(),
       })
       .strict()
       .nullable(),

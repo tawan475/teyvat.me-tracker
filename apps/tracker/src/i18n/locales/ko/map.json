@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "워프"
   },
+  "group": {
+    "chests": "보물상자",
+    "puzzles": "수수께끼",
+    "oculi": "신의 눈동자",
+    "collectibles": "수집품",
+    "enemies": "적",
+    "animals": "야생 생물",
+    "specialties": "지역 특산물",
+    "ores": "광물",
+    "materials": "재료",
+    "wood": "목재",
+    "fishing": "낚시",
+    "landmarks": "주요 지점",
+    "other": "기타"
+  },
   "totalTitle": "이 맵에 {n}개",
   "unlockedTitle": "해금 {have}/{total}",
   "hideFound": "해금 완료 숨기기",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": ", ",
   "clearFilter": "지역 필터 해제",
+  "underground": "지하",
+  "tierTitle": "등급 {n} / 4",
+  "tiers": "보물상자 등급",
+  "markersFailed": "마커를 불러오지 못했습니다.",
+  "tryAgain": "다시 시도",
+  "searchKinds": "이 그룹 검색",
   "comments": {
     "title": "댓글",
     "sort": "정렬",

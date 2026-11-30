@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "Teletransporte"
   },
+  "group": {
+    "chests": "Cofres",
+    "puzzles": "Acertijos",
+    "oculi": "Oculi",
+    "collectibles": "Coleccionables",
+    "enemies": "Enemigos",
+    "animals": "Fauna",
+    "specialties": "Especialidades",
+    "ores": "Minerales",
+    "materials": "Materiales",
+    "wood": "Madera",
+    "fishing": "Pesca",
+    "landmarks": "Puntos de interés",
+    "other": "Otros"
+  },
   "totalTitle": "{n} en este mapa",
   "unlockedTitle": "{have} de {total} desbloqueados",
   "hideFound": "Ocultar desbloqueados",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": ", ",
   "clearFilter": "Quitar el filtro de regiones",
+  "underground": "Subterráneo",
+  "tierTitle": "Nivel {n} de 4",
+  "tiers": "Niveles de cofre",
+  "markersFailed": "No se pudieron cargar los marcadores.",
+  "tryAgain": "Reintentar",
+  "searchKinds": "Buscar en este grupo",
   "comments": {
     "title": "Comentarios",
     "sort": "Orden",

@@ -149,10 +149,12 @@ export interface MapViewPreference {
   hideFound: boolean
   /** The region filter: WorldArea LEVEL_1 ids (`MapPoint.area`), in the order picked; absent = none. */
   areas?: number[]
+  /** The view's format: 2 once the default marker kinds (`m<id>` in `kinds`) were added; absent before. */
+  v?: number
 }
 
-/** Point kinds a saved map view holds at most (phase 1 has 3; later phases add more). */
-export const MAX_MAP_KINDS = 64
+/** Point kinds a saved map view holds at most: the game's own kinds and the marker kinds (`m<id>`, ~600). */
+export const MAX_MAP_KINDS = 1024
 
 /** Area ids the map view's region filter holds at most (Teyvat has about 70 at 7.2). */
 export const MAX_MAP_AREAS = 500

@@ -13,21 +13,28 @@ import type { PointKind } from '@/data/map-types'
  * is, whether the account unlocked it (a word and an icon, never colour
  * alone), Share (the share sheet, else the link copied) and Open on HoYoLAB. A side panel on desktop, a bottom
  * sheet over the map on phones (`sheet`). No tips yet (phase 4).
+ *
+ * A marker (map-p2) opens the same card: `marker` in place of `kind` gives
+ * the kind's icon (a portrait as a circle, the plain dot when it has none)
+ * and, on tiered chests, the tier dots under the place line; no state badge.
  */
 const props = defineProps<{
-  kind: PointKind
+  kind?: PointKind
+  marker?: { icon: string; fill: string; round: boolean; tier?: number }
   name: string
   place: string
-  state: PointState
+  state?: PointState
   /** HoYoLAB's map at this spot, null when the map has no twin there. */
   hoyolab: string | null
   sheet?: boolean
 }>()
 defineEmits<{ close: []; copy: [event: MouseEvent] }>()
 
-const mark = computed(() => mapMarkUrl(MAP_MARKS[props.kind].sprite))
-const stateIcon = computed(
-  () => ({ unlocked: LockOpen, locked: Lock, unknown: CircleHelp })[props.state],
+const mark = computed(() =>
+  props.marker ? props.marker.icon : props.kind ? mapMarkUrl(MAP_MARKS[props.kind].sprite) : '',
+)
+const stateIcon = computed(() =>
+  props.state ? { unlocked: LockOpen, locked: Lock, unknown: CircleHelp }[props.state] : null,
 )
 </script>
 
@@ -48,22 +55,47 @@ const stateIcon = computed(
         :class="sheet ? 'size-13' : 'size-16'"
       >
         <img
+          v-if="mark"
           :src="mark"
           alt=""
-          class="object-contain"
-          :class="sheet ? 'size-10' : 'size-12'"
+          :class="[
+            sheet ? 'size-10' : 'size-12',
+            marker?.round ? 'rounded-full object-cover object-top' : 'object-contain',
+          ]"
           data-skeleton="off"
         />
+        <span
+          v-else-if="marker"
+          class="grid size-8 place-items-center rounded-full"
+          :style="{ background: marker.fill, boxShadow: '0 0 0 1.5px #f8fafc' }"
+          aria-hidden="true"
+        >
+          <span class="size-1.5 rounded-full bg-[#f8fafc]" />
+        </span>
       </div>
       <div class="min-w-0 flex-1">
         <h2 class="text-lg font-semibold break-words sm:text-xl">{{ name }}</h2>
         <p v-if="place" class="text-sm break-words text-text-secondary">{{ place }}</p>
+        <!-- A tiered chest's dots (E): the tier in dots and words, never colour alone. -->
+        <p
+          v-if="marker?.tier"
+          class="mt-1.5 flex gap-[3px]"
+          :title="$t('map.tierTitle', { n: marker.tier })"
+        >
+          <span
+            v-for="n in marker.tier"
+            :key="n"
+            class="size-2 rounded-full bg-text-primary"
+            aria-hidden="true"
+          />
+          <span class="sr-only">{{ $t('map.tierTitle', { n: marker.tier }) }}</span>
+        </p>
       </div>
       <UiIconButton :label="$t('common.close')" class="-mt-1 -mr-1.5" @click="$emit('close')">
         <X class="size-5" aria-hidden="true" />
       </UiIconButton>
     </div>
-    <div class="flex flex-wrap gap-1.5">
+    <div v-if="state && stateIcon" class="flex flex-wrap gap-1.5">
       <UiBadge
         :tone="state === 'unlocked' ? 'success' : 'neutral'"
         :title="$t(`map.stateTitle.${state}`)"

@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "เทเลพอร์ต"
   },
+  "group": {
+    "chests": "หีบสมบัติ",
+    "puzzles": "ปริศนากลไก",
+    "oculi": "Oculus",
+    "collectibles": "ของสะสม",
+    "enemies": "ศัตรู",
+    "animals": "สิ่งมีชีวิตในป่า",
+    "specialties": "ของพิเศษท้องถิ่น",
+    "ores": "แร่",
+    "materials": "วัสดุ",
+    "wood": "วัสดุไม้",
+    "fishing": "ตกปลา",
+    "landmarks": "แลนด์มาร์ก",
+    "other": "อื่น ๆ"
+  },
   "totalTitle": "{n} จุดในแผนที่นี้",
   "unlockedTitle": "ปลดล็อกแล้ว {have}/{total}",
   "hideFound": "ซ่อนที่ปลดล็อกแล้ว",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": ", ",
   "clearFilter": "ล้างตัวกรองภูมิภาค",
+  "underground": "ใต้ดิน",
+  "tierTitle": "ระดับ {n} จาก 4",
+  "tiers": "ระดับหีบสมบัติ",
+  "markersFailed": "โหลดหมุดไม่สำเร็จ",
+  "tryAgain": "ลองอีกครั้ง",
+  "searchKinds": "ค้นหาในกลุ่มนี้",
   "comments": {
     "title": "ความคิดเห็น",
     "sort": "การเรียง",

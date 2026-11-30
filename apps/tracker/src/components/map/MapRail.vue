@@ -9,15 +9,29 @@ import { formatNumber } from '@/lib/format'
 /**
  * The kinds' icon rail (design G2): Search, a divider, then one button per
  * kind group with the game's mark of its first kind, the group's name and a
- * badge with how many of its kinds are on. Built from the groups the page
- * gives it, so it takes any number. `sideways` is the phone sheet's row
- * (H-phone). `open` names the button whose flyout is open.
+ * badge with how many of its kinds are on; then the marker groups (map-p2)
+ * the same way, each with its most numerous kind's icon (`markers`, in the
+ * contract's group order). Built from the groups the page gives it, so it
+ * takes any number. `sideways` is the phone sheet's row (H-phone). `open`
+ * names the button whose flyout is open.
  */
-export type RailPick = MapGroupId | 'search'
+export type RailPick = MapGroupId | 'search' | (string & {})
+
+/** A marker group's rail button: its key (`map.group.<id>`), icon (a URL, '' for the plain dot) and kinds on. */
+export interface RailMarkerGroup {
+  id: string
+  icon: string
+  /** The icon is a portrait: cropped to a circle. */
+  round: boolean
+  /** The head's fill for the plain dot. */
+  fill: string
+  on: number
+}
 
 defineProps<{
   groups: readonly MenuGroup[]
   kinds: readonly PointKind[]
+  markers?: readonly RailMarkerGroup[]
   open: RailPick | null
   sideways?: boolean
 }>()
@@ -65,6 +79,33 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
         >{{ formatNumber(kindsOn(g, kinds)) }}</span
       >
     </button>
+    <button
+      v-for="g in markers ?? []"
+      :key="g.id"
+      type="button"
+      class="rail-btn"
+      :aria-pressed="open === g.id"
+      @click="$emit('pick', g.id)"
+    >
+      <img
+        v-if="g.icon"
+        :src="g.icon"
+        alt=""
+        class="size-7.5 object-contain"
+        :class="g.round ? 'rounded-full object-cover' : ''"
+        data-skeleton="off"
+      />
+      <span v-else class="dot-pin" :style="{ background: g.fill }" aria-hidden="true">
+        <span />
+      </span>
+      <span class="rail-name">{{ $t(`map.group.${g.id}`) }}</span>
+      <span
+        v-if="g.on > 0"
+        class="tabular absolute top-1 right-1.5 min-w-4 rounded-full bg-accent px-1 text-[0.625rem] leading-4 font-bold text-white"
+        :title="$t('map.kindsOn', { n: formatNumber(g.on) })"
+        >{{ formatNumber(g.on) }}</span
+      >
+    </button>
   </div>
 </template>
 
@@ -97,6 +138,22 @@ const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
 .rail-btn:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
+}
+/* A kind with no icon: the pin's plain head with a dot (as drawn on the map). */
+.dot-pin {
+  display: flex;
+  width: 1.875rem;
+  height: 1.875rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1.5px #f8fafc;
+}
+.dot-pin > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #f8fafc;
 }
 /* A group's name is the game's word: long in some languages, so it wraps and breaks. */
 .rail-name {

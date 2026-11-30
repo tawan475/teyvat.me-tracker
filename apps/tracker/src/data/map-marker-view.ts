@@ -1,0 +1,284 @@
+/**
+ * The map page's marker parts (map-p2, design E / G2): the rail's marker
+ * groups, a group's tiles with their counts on the map, the default kinds
+ * of the saved view, the region filter on markers, finding a marker by its
+ * number (`?p=` links) and the card's floor line. Pure: no fetch, no Vue;
+ * MapPage.vue builds on these, over T1's readers (map-markers.ts).
+ */
+import { foldText } from './map-model'
+import {
+  countByKind,
+  markerGroup,
+  markerKindName,
+  type MarkerGroup,
+  type MarkerIndex,
+  type MarkerKind,
+  type MarkerKinds,
+  type MarkerNames,
+} from './map-markers'
+import type { LayerFloor, LayerGroup } from './map-types'
+
+// ---- the saved view's defaults ------------------------------------------------------------
+
+/** The chest kinds on by default besides the tiered four (by `ref`). */
+const DEFAULT_REFS: ReadonlySet<string> = new Set(['chest.remarkable'])
+
+/** Groups whose every kind is on by default. */
+const DEFAULT_GROUPS: ReadonlySet<string> = new Set(['oculi'])
+
+/**
+ * The marker kinds a new view starts with (and an old one gets once): the
+ * tiered chests, Remarkable chests and every oculus, read from kinds.json
+ * (never fixed ids), in its order.
+ */
+export function defaultMarkerKinds(kinds: Pick<MarkerKinds, 'kinds'>): number[] {
+  return kinds.kinds
+    .filter(
+      (k) =>
+        (k.group === 'chests' && (k.tier !== undefined || DEFAULT_REFS.has(k.ref))) ||
+        DEFAULT_GROUPS.has(k.group),
+    )
+    .map((k) => k.id)
+}
+
+// ---- the rail and the flyout --------------------------------------------------------------
+
+/** One tile of a marker group's flyout: the kind and its points on the map shown. */
+export interface MarkerKindRow {
+  kind: MarkerKind
+  total: number
+}
+
+/** A marker group on the rail: its key, its points on the map, and the kind whose icon it shows. */
+export interface MarkerRailGroup {
+  id: string
+  total: number
+  icon: MarkerKind | null
+  /** The kind ids of this group (every map). */
+  kinds: readonly number[]
+}
+
+/**
+ * The rail's marker groups for one map: every group the index lists with
+ * points on it, in kinds.json's group order. Each shows the icon of its
+ * most numerous kind with an icon: counted on this map when the group's
+ * file is in (`counts`), else over all maps (kinds.json `n`).
+ */
+export function markerRailGroups(
+  index: MarkerIndex,
+  kinds: MarkerKinds,
+  mapId: string,
+  counts: ReadonlyMap<string, ReadonlyMap<number, number>> = new Map(),
+): MarkerRailGroup[] {
+  const listed = index.maps[mapId]?.groups ?? {}
+  const out: MarkerRailGroup[] = []
+  for (const id of kinds.groups) {
+    const total = listed[id]?.n ?? 0
+    if (total <= 0) continue
+    const own = kinds.kinds.filter((k) => k.group === id)
+    const here = counts.get(id)
+    const count = (k: MarkerKind) => (here ? (here.get(k.id) ?? 0) : k.n)
+    let icon: MarkerKind | null = null
+    for (const k of own) {
+      if (!k.icon || count(k) <= 0) continue
+      if (!icon || count(k) > count(icon)) icon = k
+    }
+    out.push({ id, total, icon, kinds: own.map((k) => k.id) })
+  }
+  return out
+}
+
+/** Points per kind of each loaded group file (one map's), for the rail and the tiles. */
+export function groupCounts(
+  groups: ReadonlyMap<string, MarkerGroup>,
+): Map<string, Map<number, number>> {
+  const out = new Map<string, Map<number, number>>()
+  for (const [id, group] of groups) out.set(id, countByKind(group))
+  return out
+}
+
+/**
+ * A group's tiles on one map: its kinds with a point there, the most
+ * numerous first (then by id).
+ */
+export function markerKindRows(
+  kinds: MarkerKinds,
+  group: string,
+  counts: ReadonlyMap<number, number>,
+): MarkerKindRow[] {
+  return kinds.kinds
+    .filter((k) => k.group === group && (counts.get(k.id) ?? 0) > 0)
+    .map((kind) => ({ kind, total: counts.get(kind.id)! }))
+    .sort((a, b) => b.total - a.total || a.kind.id - b.kind.id)
+}
+
+/** Groups with more kinds than this get the flyout's search box over their tiles. */
+export const TILE_SEARCH_FROM = 24
+
+/** The tiles whose kind name holds the query (case and accents folded); all for an empty one. */
+export function filterKindRows(
+  rows: readonly MarkerKindRow[],
+  names: MarkerNames,
+  query: string,
+): readonly MarkerKindRow[] {
+  const q = foldText(query)
+  if (!q) return rows
+  return rows.filter((row) => foldText(markerKindName(row.kind, names, '')).includes(q))
+}
+
+/** The tier legend of a group's tiles: its tiered kinds, by tier. */
+export function tierRows(rows: readonly MarkerKindRow[]): MarkerKind[] {
+  return rows
+    .map((row) => row.kind)
+    .filter((k) => k.tier !== undefined)
+    .sort((a, b) => a.tier! - b.tier!)
+}
+
+/** How many of a rail group's kinds are on (its badge). */
+export function markerKindsOn(group: MarkerRailGroup, on: ReadonlySet<number>): number {
+  return group.kinds.reduce((n, id) => n + (on.has(id) ? 1 : 0), 0)
+}
+
+// ---- the canvas ---------------------------------------------------------------------------
+
+/**
+ * The groups whose file the canvas needs: those with a kind switched on,
+ * in kinds.json's order, among the groups the map has.
+ */
+export function groupsToLoad(rail: readonly MarkerRailGroup[], on: ReadonlySet<number>): string[] {
+  return rail.filter((g) => g.kinds.some((id) => on.has(id))).map((g) => g.id)
+}
+
+/**
+ * A group under the region filter (R1): the points inside `areas`, those of
+ * no known area (0: never hidden by a filter) and the marker numbered
+ * `keepN` wherever it is (the selected one stays, as points do). The group
+ * itself when there is no filter or nothing is left out.
+ */
+export function markersInAreas(
+  group: MarkerGroup,
+  areas: ReadonlySet<number> | null,
+  keepN: number | null,
+): MarkerGroup {
+  if (!areas) return group
+  const keep = (i: number) =>
+    group.area[i] === 0 || areas.has(group.area[i]!) || group.n[i] === keepN
+  let kept = 0
+  for (let i = 0; i < group.length; i++) if (keep(i)) kept++
+  if (kept === group.length) return group
+  const out = markerGroup(kept)
+  let at = 0
+  for (let i = 0; i < group.length; i++) {
+    if (!keep(i)) continue
+    out.n[at] = group.n[i]!
+    out.kind[at] = group.kind[i]!
+    out.x[at] = group.x[i]!
+    out.z[at] = group.z[i]!
+    out.floor[at] = group.floor[i]!
+    out.area[at] = group.area[i]!
+    at++
+  }
+  return out
+}
+
+// ---- finding a marker ---------------------------------------------------------------------
+
+/** The index of marker number `n` in a group (points are sorted by number), or -1. */
+export function findMarker(group: MarkerGroup, n: number): number {
+  let lo = 0
+  let hi = group.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    const at = group.n[mid]!
+    if (at === n) return mid
+    if (at < n) lo = mid + 1
+    else hi = mid - 1
+  }
+  return -1
+}
+
+/** One marker as the card and the link read it. */
+export interface FoundMarker {
+  group: string
+  n: number
+  kind: number
+  x: number
+  z: number
+  floor: number
+  area: number
+}
+
+/** The marker at `i` of a group as a plain record. */
+export function markerAt(group: MarkerGroup, id: string, i: number): FoundMarker {
+  return {
+    group: id,
+    n: group.n[i]!,
+    kind: group.kind[i]!,
+    x: group.x[i]!,
+    z: group.z[i]!,
+    floor: group.floor[i]!,
+    area: group.area[i]!,
+  }
+}
+
+/** Marker number `n` among loaded groups, or null. */
+export function findLoadedMarker(
+  groups: ReadonlyMap<string, MarkerGroup>,
+  n: number,
+): FoundMarker | null {
+  for (const [id, group] of groups) {
+    const i = findMarker(group, n)
+    if (i >= 0) return markerAt(group, id, i)
+  }
+  return null
+}
+
+/**
+ * Marker number `n` on a map (`?p=` links): the map's groups loaded one by
+ * one in `order` (kinds.json's, chests first), stopping at the first that
+ * has it. Null when none has it, or a group fails to load.
+ */
+export async function findMarkerOnMap(
+  order: readonly string[],
+  load: (group: string) => Promise<MarkerGroup>,
+  n: number,
+): Promise<FoundMarker | null> {
+  for (const id of order) {
+    let group: MarkerGroup
+    try {
+      group = await load(id)
+    } catch {
+      return null
+    }
+    const i = findMarker(group, n)
+    if (i >= 0) return markerAt(group, id, i)
+  }
+  return null
+}
+
+// ---- the card -----------------------------------------------------------------------------
+
+/**
+ * Where a marker's floor puts it, for the card's place line: on a floor
+ * (its id, named from map text), underground (a layer group's id, or -1:
+ * the floor unknown), or on the surface (null). Told apart by looking the
+ * id up, never by counting digits (contract).
+ */
+export function markerFloor(
+  floor: number,
+  floors: readonly Pick<LayerFloor, 'id'>[],
+  groups: readonly Pick<LayerGroup, 'id'>[],
+): { floor: number } | 'underground' | null {
+  if (floor === 0) return null
+  if (floor > 0 && floors.some((f) => f.id === floor)) return { floor }
+  if (floor === -1 || groups.some((g) => g.id === floor)) return 'underground'
+  return null
+}
+
+/** The floor the map shows when a marker is opened: its own floor's id, else none (the surface). */
+export function markerFloorToShow(
+  floor: number,
+  floors: readonly Pick<LayerFloor, 'id'>[],
+): number | null {
+  return floor > 0 && floors.some((f) => f.id === floor) ? floor : null
+}

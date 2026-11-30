@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "Téléportation"
   },
+  "group": {
+    "chests": "Coffres",
+    "puzzles": "Énigmes",
+    "oculi": "Oculi",
+    "collectibles": "Objets de collection",
+    "enemies": "Ennemis",
+    "animals": "Faune",
+    "specialties": "Spécialités",
+    "ores": "Minerais",
+    "materials": "Matériaux",
+    "wood": "Bois",
+    "fishing": "Pêche",
+    "landmarks": "Repères",
+    "other": "Autre"
+  },
   "totalTitle": "{n} sur cette carte",
   "unlockedTitle": "{have} sur {total} débloqués",
   "hideFound": "Masquer les débloqués",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": ", ",
   "clearFilter": "Retirer le filtre des régions",
+  "underground": "Souterrain",
+  "tierTitle": "Rang {n} sur 4",
+  "tiers": "Rangs des coffres",
+  "markersFailed": "Les marqueurs n’ont pas pu être chargés.",
+  "tryAgain": "Réessayer",
+  "searchKinds": "Chercher dans ce groupe",
   "comments": {
     "title": "Commentaires",
     "sort": "Tri",

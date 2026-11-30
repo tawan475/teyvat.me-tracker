@@ -1,3 +1,4 @@
+import { MAX_MAP_KINDS } from '@gdt/shared/settings'
 import {
   USER_SETTINGS_DEFAULTS,
   deepMerge,
@@ -212,12 +213,20 @@ describe('the map view setting', () => {
       { ...MAP_VIEW, map: '' },
       { ...MAP_VIEW, kinds: ['waypoint', 'waypoint'] },
       { ...MAP_VIEW, kinds: ['not a kind'] },
-      { ...MAP_VIEW, kinds: Array.from({ length: 65 }, (_, i) => `k${i}`) },
+      { ...MAP_VIEW, kinds: Array.from({ length: MAX_MAP_KINDS + 1 }, (_, i) => `m${i + 1}`) },
+      { ...MAP_VIEW, v: 1.5 },
+      { ...MAP_VIEW, v: '2' },
       { ...MAP_VIEW, hideFound: 'yes' },
       { ...MAP_VIEW, extra: 1 },
       { map: 'teyvat' },
     ]
     for (const mapView of bad) expect(userSettingsPatch.safeParse({ mapView }).success).toBe(false)
+  })
+
+  it('takes marker kinds (m<id>) up to MAX_MAP_KINDS and the optional format v', () => {
+    const kinds = Array.from({ length: MAX_MAP_KINDS }, (_, i) => `m${i + 1}`)
+    expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, kinds } }).success).toBe(true)
+    expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, v: 2 } }).success).toBe(true)
   })
 
   it('takes an optional region filter of area ids (R1)', () => {

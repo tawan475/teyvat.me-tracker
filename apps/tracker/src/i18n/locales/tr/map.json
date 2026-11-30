@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "Işınlanma"
   },
+  "group": {
+    "chests": "Sandıklar",
+    "puzzles": "Bulmacalar",
+    "oculi": "Oculus",
+    "collectibles": "Koleksiyonlar",
+    "enemies": "Düşmanlar",
+    "animals": "Vahşi Hayvanlar",
+    "specialties": "Yöresel ürünler",
+    "ores": "Cevherler",
+    "materials": "Malzemeler",
+    "wood": "Kütükler",
+    "fishing": "Balık Tutma",
+    "landmarks": "Simge Yapılar",
+    "other": "Diğer"
+  },
   "totalTitle": "Bu haritada {n}",
   "unlockedTitle": "{have}/{total} açıldı",
   "hideFound": "Açılanları gizle",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": ", ",
   "clearFilter": "Bölge filtresini temizle",
+  "underground": "Yer Altı",
+  "tierTitle": "Seviye {n} / 4",
+  "tiers": "Sandık seviyeleri",
+  "markersFailed": "İşaretler yüklenemedi.",
+  "tryAgain": "Tekrar dene",
+  "searchKinds": "Bu grupta ara",
   "comments": {
     "title": "Yorumlar",
     "sort": "Sıralama",

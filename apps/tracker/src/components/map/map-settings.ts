@@ -17,6 +17,8 @@ const LOCAL_KEY = 'map:view'
 export function useMapSettings(): {
   settings: ComputedRef<MapViewSettings>
   save: (next: MapViewSettings) => void
+  /** True once it is known whose view this is (the session answered): a one-time upgrade waits for it. */
+  ready: ComputedRef<boolean>
 } {
   const session = useSession()
   const feedback = useFeedback()
@@ -40,5 +42,7 @@ export function useMapSettings(): {
     })
   }
 
-  return { settings, save }
+  const ready = computed(() => session.status !== 'unknown')
+
+  return { settings, save, ready }
 }

@@ -8,6 +8,21 @@
   "groups": {
     "teleports": "Teletrasporto"
   },
+  "group": {
+    "chests": "Bauli",
+    "puzzles": "Rompicapi",
+    "oculi": "Oculi",
+    "collectibles": "Collezionabili",
+    "enemies": "Nemici",
+    "animals": "Fauna",
+    "specialties": "Specialità",
+    "ores": "Minerali",
+    "materials": "Materiali",
+    "wood": "Legno",
+    "fishing": "Pesca",
+    "landmarks": "Punti di riferimento",
+    "other": "Altro"
+  },
   "totalTitle": "{n} su questa mappa",
   "unlockedTitle": "{have} su {total} sbloccati",
   "hideFound": "Nascondi sbloccati",
@@ -60,6 +75,12 @@
   "onlyInMore": "+{n}",
   "listSeparator": ", ",
   "clearFilter": "Rimuovi il filtro delle regioni",
+  "underground": "Sottosuolo",
+  "tierTitle": "Livello {n} di 4",
+  "tiers": "Livelli dei bauli",
+  "markersFailed": "Impossibile caricare gli indicatori.",
+  "tryAgain": "Riprova",
+  "searchKinds": "Cerca in questo gruppo",
   "comments": {
     "title": "Commenti",
     "sort": "Ordine",

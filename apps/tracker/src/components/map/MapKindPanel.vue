@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Funnel, Search, X } from 'lucide-vue-next'
 import FilterChip from '@/components/ui/FilterChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
+import UiSpinner from '@/components/ui/UiSpinner.vue'
 import { mapMarkUrl } from '@/data/map-host'
-import { MAP_MARKS } from '@/data/map-model'
+import { foldText, MAP_MARKS } from '@/data/map-model'
 import { groupFound, type HideFoundBlock, type MenuGroup } from '@/data/map-page'
+import { pipRows } from '@/data/map-pins'
 import type { PointKind } from '@/data/map-types'
 import { formatNumber } from '@/lib/format'
 import { t } from '@/i18n'
@@ -19,6 +21,12 @@ import { t } from '@/i18n'
  * Counts are the page's, taken over the points it passes (the region
  * filter narrows them there). While a filter is on, `only` names it on an
  * "Only in …" line with × (`clear`), design R1.
+ *
+ * A marker group (map-p2, `markerGroup`) shows its kinds the same way, as
+ * pin-coloured discs (G2's `.g-ico`), the most numerous first, with the
+ * search box over the tiles of a big group, and the chests' tier legend
+ * under them. While markers can't load, a quiet line offers Try again.
+ * Search lists kinds (`kindResults`) before places; picking one emits `kind-pick`.
  */
 export interface SearchResult {
   id: number
@@ -26,6 +34,32 @@ export interface SearchResult {
   name: string
   /** Where it is ("Starfell Valley · Mondstadt", or another map's name). */
   place: string
+}
+
+/** A marker kind as a tile, a legend row or a search result: its look and name. */
+export interface MarkerTile {
+  id: number
+  name: string
+  /** The icon's URL; '' for the plain dot. */
+  icon: string
+  /** The pin head's colour (map-pins.ts `pinFill`). */
+  fill: string
+  round: boolean
+  tier?: number
+}
+
+/** A marker group's flyout: its key, its tiles (null while its file loads), whether it gets the search box. */
+export interface MarkerFlyout {
+  id: string
+  rows: readonly (MarkerTile & { total: number; on: boolean })[] | null
+  search: boolean
+  /** Its tiered kinds, by tier: the legend line. */
+  tiers: readonly MarkerTile[]
+}
+
+/** A kind the search found: its look, name and group's word. */
+export interface KindResult extends MarkerTile {
+  group: string
 }
 
 const props = defineProps<{
@@ -42,6 +76,12 @@ const props = defineProps<{
   closable?: boolean
   /** The region filter's names (the first few) and how many more; null without a filter. */
   only?: { names: readonly string[]; more: number } | null
+  /** A marker group to show in place of `group`. */
+  markerGroup?: MarkerFlyout | null
+  /** Marker kinds the search found (listed before the places). */
+  kindResults?: readonly KindResult[]
+  /** Markers could not load: the quiet Try again line. */
+  failed?: boolean
 }>()
 const query = defineModel<string>('query', { default: '' })
 const emit = defineEmits<{
@@ -51,11 +91,31 @@ const emit = defineEmits<{
   pick: [id: number]
   close: []
   clear: []
+  marker: [id: number]
+  'marker-all': [ids: number[]]
+  'kind-pick': [id: number]
+  retry: []
 }>()
 
 const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
 const found = computed(() => (props.group ? groupFound(props.group) : null))
-const allOn = computed(() => !!props.group?.kinds.every((row) => props.kinds.includes(row.kind)))
+const allOn = computed(() =>
+  props.markerGroup
+    ? !!props.markerGroup.rows?.every((row) => row.on)
+    : !!props.group?.kinds.every((row) => props.kinds.includes(row.kind)),
+)
+/** The search box over a big marker group's tiles: its own text, cleared with the group. */
+const tileQuery = ref('')
+watch(
+  () => props.markerGroup?.id,
+  () => (tileQuery.value = ''),
+)
+const tiles = computed(() => {
+  const rows = props.markerGroup?.rows ?? []
+  const q = foldText(tileQuery.value)
+  return q ? rows.filter((row) => foldText(row.name).includes(q)) : rows
+})
+const listed = computed(() => (props.kindResults?.length ?? 0) + props.results.length)
 const field = useTemplateRef<HTMLInputElement>('field')
 const onlyText = computed(() => {
   if (!props.only) return ''
@@ -65,6 +125,13 @@ const onlyText = computed(() => {
 })
 
 function all() {
+  if (props.markerGroup?.rows) {
+    emit(
+      'marker-all',
+      props.markerGroup.rows.map((row) => row.id),
+    )
+    return
+  }
   if (props.group)
     emit(
       'all',
@@ -74,22 +141,28 @@ function all() {
 
 /** Search takes the focus when it opens (the rail's Search button). */
 async function focusField() {
-  if (props.group) return
+  if (props.group || props.markerGroup) return
   await nextTick()
   field.value?.focus()
 }
 onMounted(focusField)
-watch(() => props.group === null, focusField)
+watch(() => !props.group && !props.markerGroup, focusField)
 </script>
 
 <template>
   <div class="flex min-h-0 flex-col gap-2.5">
-    <div v-if="group || closable" class="flex items-center gap-2">
+    <div v-if="group || markerGroup || closable" class="flex items-center gap-2">
       <h2 class="min-w-0 flex-1 truncate text-base font-semibold">
-        {{ group ? $t(`map.groups.${group.id}`) : $t('map.search') }}
+        {{
+          markerGroup
+            ? $t(`map.group.${markerGroup.id}`)
+            : group
+              ? $t(`map.groups.${group.id}`)
+              : $t('map.search')
+        }}
       </h2>
       <UiButton
-        v-if="group"
+        v-if="group || markerGroup?.rows"
         variant="ghost"
         size="sm"
         :disabled="allOn"
@@ -111,7 +184,7 @@ watch(() => props.group === null, focusField)
       </UiIconButton>
     </p>
 
-    <template v-if="!group">
+    <template v-if="!group && !markerGroup">
       <label class="relative block">
         <span class="sr-only">{{ $t('map.search') }}</span>
         <Search
@@ -128,12 +201,34 @@ watch(() => props.group === null, focusField)
         />
       </label>
       <template v-if="query.trim()">
-        <p v-if="!results.length" class="px-1 text-sm text-text-muted">{{ $t('map.noResults') }}</p>
+        <p v-if="!listed" class="px-1 text-sm text-text-muted">{{ $t('map.noResults') }}</p>
         <ul
           v-else
           class="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto"
           :aria-label="$t('map.results')"
         >
+          <li v-for="r in kindResults ?? []" :key="`k${r.id}`">
+            <button
+              type="button"
+              class="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-surface-overlay"
+              @click="$emit('kind-pick', r.id)"
+            >
+              <span class="disc" :style="{ background: r.fill }">
+                <img
+                  v-if="r.icon"
+                  :src="r.icon"
+                  alt=""
+                  :class="r.round ? 'portrait' : 'art'"
+                  data-skeleton="off"
+                />
+                <span v-else class="dot" />
+              </span>
+              <span class="flex min-w-0 flex-col">
+                <span class="truncate text-sm font-medium text-text-primary">{{ r.name }}</span>
+                <span class="truncate text-xs text-text-muted">{{ r.group }}</span>
+              </span>
+            </button>
+          </li>
           <li v-for="r in results" :key="r.id">
             <button
               type="button"
@@ -159,7 +254,81 @@ watch(() => props.group === null, focusField)
       </template>
     </template>
 
-    <template v-else>
+    <template v-else-if="markerGroup">
+      <div v-if="!markerGroup.rows" class="flex min-h-11 items-center justify-center">
+        <UiSpinner v-if="!failed" class="size-5 text-text-muted" />
+      </div>
+      <template v-else>
+        <label v-if="markerGroup.search" class="relative block">
+          <span class="sr-only">{{ $t('map.searchKinds') }}</span>
+          <Search
+            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-muted"
+            aria-hidden="true"
+          />
+          <input
+            v-model="tileQuery"
+            type="search"
+            class="min-h-10 w-full rounded-md border border-border-strong bg-surface-raised pr-3 pl-9 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+            :placeholder="$t('map.searchKinds')"
+            enterkeyhint="search"
+          />
+        </label>
+        <p v-if="!tiles.length" class="px-1 text-sm text-text-muted">{{ $t('map.noResults') }}</p>
+        <div v-else class="grid grid-cols-2 gap-1">
+          <button
+            v-for="row in tiles"
+            :key="row.id"
+            type="button"
+            class="tile"
+            :aria-pressed="row.on"
+            :title="`${row.name}: ${$t('map.totalTitle', { n: formatNumber(row.total) })}`"
+            @click="$emit('marker', row.id)"
+          >
+            <!-- The pin's own head (G2 .g-ico): its fill, the icon or the plain dot. -->
+            <span class="disc" :style="{ background: row.fill }">
+              <img
+                v-if="row.icon"
+                :src="row.icon"
+                alt=""
+                class="transition-[opacity,filter]"
+                :class="[row.round ? 'portrait' : 'art', row.on ? '' : 'opacity-50 grayscale']"
+                data-skeleton="off"
+              />
+              <span v-else class="dot" />
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="truncate text-[0.78rem] leading-[1.2]">{{ row.name }}</span>
+              <span class="tabular text-xs text-text-muted">{{ formatNumber(row.total) }}</span>
+            </span>
+          </button>
+        </div>
+        <!-- The chests' tiers (E): the pin's colour and its dots, so tier is never colour alone. -->
+        <div
+          v-if="markerGroup.tiers.length"
+          class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-secondary"
+          role="list"
+          :aria-label="$t('map.tiers')"
+        >
+          <span
+            v-for="tier in markerGroup.tiers"
+            :key="tier.id"
+            role="listitem"
+            class="flex min-w-0 items-center gap-1"
+            :title="$t('map.tierTitle', { n: tier.tier })"
+          >
+            <span class="legend-disc" :style="{ background: tier.fill }" aria-hidden="true" />
+            <span class="truncate">{{ tier.name }}</span>
+            <span class="flex flex-col items-center gap-px" aria-hidden="true">
+              <span v-for="(n, r) in pipRows(tier.tier)" :key="r" class="flex gap-px">
+                <span v-for="j in n" :key="j" class="size-[3px] rounded-full bg-current" />
+              </span>
+            </span>
+          </span>
+        </div>
+      </template>
+    </template>
+
+    <template v-else-if="group">
       <div class="grid grid-cols-2 gap-1">
         <button
           v-for="row in group.kinds"
@@ -200,6 +369,17 @@ watch(() => props.group === null, focusField)
         </button>
       </div>
     </template>
+
+    <p v-if="failed" class="text-sm text-text-muted">
+      {{ $t('map.markersFailed') }}
+      <button
+        type="button"
+        class="font-medium text-accent-text underline underline-offset-2"
+        @click="$emit('retry')"
+      >
+        {{ $t('map.tryAgain') }}
+      </button>
+    </p>
 
     <div class="flex items-center gap-2 border-t border-border-subtle pt-2.5">
       <FilterChip
@@ -251,6 +431,44 @@ watch(() => props.group === null, focusField)
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+}
+/* A marker kind's pin head (G2 .g-ico): its fill, a light ring, the icon inside. */
+.disc {
+  display: flex;
+  width: 1.875rem;
+  height: 1.875rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1.5px #f8fafc;
+}
+.disc .art {
+  width: 1.375rem;
+  height: 1.375rem;
+  object-fit: contain;
+}
+.disc .portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.disc .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #f8fafc;
+}
+.legend-disc {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1.5px #f8fafc,
+    0 0 0 2.5px var(--color-border-strong);
 }
 /* A kind's name is the game's: long in some languages, so it wraps to two lines. */
 .name {

@@ -633,22 +633,43 @@ export const MAP_IDS: readonly string[] = [
 export interface MapViewSettings {
   map: string
   kinds: PointKind[]
+  /** Marker kind ids switched on (saved as `m<id>` in `kinds`), in the order switched on; ids this build's kinds lack stay. */
+  markers: number[]
   hideFound: boolean
   /** The region filter's level-1 area ids, in the order picked; empty = no filter. */
   areas: number[]
+  /** The saved view's format: MAP_VIEW_FORMAT once the default marker kinds were added, else 0. */
+  v: number
+}
+
+/** The saved view's format once the default marker kinds were added to it (map-p2). */
+export const MAP_VIEW_FORMAT = 2
+
+/** A marker kind's saved key, `m<id>` (map-markers.ts `markerKindKey`), read back. */
+const MARKER_KEY = /^m([1-9]\d{0,4})$/
+
+/** The marker kind id a saved key names, or null. */
+function markerOfKey(key: unknown): number | null {
+  if (typeof key !== 'string') return null
+  const m = MARKER_KEY.exec(key)
+  const id = m ? Number(m[1]) : 0
+  return id >= 1 && id <= 0xffff ? id : null
 }
 
 /** Frozen all the way down: copy `kinds` before changing it. */
 export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<
-  Omit<MapViewSettings, 'kinds' | 'areas'> & {
+  Omit<MapViewSettings, 'kinds' | 'markers' | 'areas'> & {
     kinds: readonly PointKind[]
+    markers: readonly number[]
     areas: readonly number[]
   }
 > = Object.freeze({
   map: 'teyvat',
   kinds: Object.freeze([...POINT_KINDS]),
+  markers: Object.freeze([] as number[]),
   hideFound: false,
   areas: Object.freeze([] as number[]),
+  v: 0,
 })
 
 /**
@@ -670,8 +691,10 @@ export function mapAreaIds(raw: unknown): number[] {
 /**
  * Reads saved filters of any age: unknown maps fall back to the default,
  * unknown kinds are dropped (kinds keep the menu's order, no repeats; an
- * empty list stays empty: the visitor turned every kind off); the region
- * filter's areas through `mapAreaIds` (none when absent).
+ * empty list stays empty: the visitor turned every kind off); marker kinds
+ * (`m<id>`) go to `markers` in their order, each once, known to this
+ * build's kinds or not; the region filter's areas through `mapAreaIds`
+ * (none when absent); `v` a positive whole number, else 0.
  */
 export function normalizeMapViewSettings(
   raw: unknown,
@@ -685,34 +708,62 @@ export function normalizeMapViewSettings(
   const kinds = Array.isArray(value.kinds)
     ? POINT_KINDS.filter((kind) => (value.kinds as unknown[]).includes(kind))
     : [...DEFAULT_MAP_VIEW_SETTINGS.kinds]
+  const markers: number[] = []
+  if (Array.isArray(value.kinds)) {
+    for (const key of value.kinds) {
+      const id = markerOfKey(key)
+      if (id !== null && !markers.includes(id)) markers.push(id)
+    }
+  }
   const hideFound =
     typeof value.hideFound === 'boolean' ? value.hideFound : DEFAULT_MAP_VIEW_SETTINGS.hideFound
-  return { map, kinds, hideFound, areas: mapAreaIds(value.areas) }
+  const v = Number.isSafeInteger(value.v) && (value.v as number) > 0 ? (value.v as number) : 0
+  return { map, kinds, markers, hideFound, areas: mapAreaIds(value.areas), v }
+}
+
+/**
+ * The view with the default marker kinds added, once (`v` below
+ * MAP_VIEW_FORMAT): `defaults` (kind ids, map-marker-view.ts
+ * `defaultMarkerKinds`) go after the kinds already on, and the view is
+ * marked MAP_VIEW_FORMAT. Null for a view upgraded already (nothing to save).
+ */
+export function upgradeMapView(
+  view: MapViewSettings,
+  defaults: readonly number[],
+): MapViewSettings | null {
+  if (view.v >= MAP_VIEW_FORMAT) return null
+  const markers = [...view.markers]
+  for (const id of defaults) if (!markers.includes(id)) markers.push(id)
+  return { ...view, markers, v: MAP_VIEW_FORMAT }
 }
 
 /** A kind name the `mapView` setting takes (the server's own check, @gdt/shared api.ts). */
 const SAVED_KIND = /^[a-z][a-zA-Z0-9]{0,31}$/
 
 /**
- * The value to save for `next` over what was stored (`raw`): kinds this
- * build doesn't know stay saved after the known ones (a newer build turned
- * them on; D27, L2), while `normalizeMapViewSettings` still leaves them out
- * of use. Only names the server takes, each once, at most MAX_MAP_KINDS.
+ * The value to save for `next` over what was stored (`raw`): the game's
+ * kinds, the marker kinds as `m<id>`, then kinds this build doesn't know (a
+ * newer build turned them on; D27, L2), while `normalizeMapViewSettings`
+ * still leaves them out of use. Only names the server takes, each once, at
+ * most MAX_MAP_KINDS; `v` once the view has one.
  */
-export function mapViewToSave(
-  next: MapViewSettings,
-  raw: unknown,
-): { map: string; kinds: string[]; hideFound: boolean; areas: number[] } {
+export function mapViewToSave(next: MapViewSettings, raw: unknown): SavedMapView {
   const known = new Set<string>(POINT_KINDS)
   const kinds: string[] = [...next.kinds]
+  for (const id of next.markers) {
+    const key = `m${id}`
+    if (markerOfKey(key) !== null && !kinds.includes(key)) kinds.push(key)
+  }
   const stored = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).kinds : null
   if (Array.isArray(stored)) {
     for (const kind of stored) {
-      if (typeof kind !== 'string' || known.has(kind) || !SAVED_KIND.test(kind)) continue
-      if (!kinds.includes(kind)) kinds.push(kind)
+      // Marker kinds are `next.markers`' own: one left out there was switched off.
+      if (typeof kind !== 'string' || known.has(kind) || markerOfKey(kind) !== null) continue
+      if (!SAVED_KIND.test(kind) || kinds.includes(kind)) continue
+      kinds.push(kind)
     }
   }
-  return {
+  const out: SavedMapView = {
     map: next.map,
     kinds: kinds.slice(0, MAX_MAP_KINDS),
     hideFound: next.hideFound,
@@ -720,6 +771,18 @@ export function mapViewToSave(
     // out would keep the filter stored before.
     areas: mapAreaIds(next.areas),
   }
+  // Left out while 0: a view not upgraded yet keeps whatever format is stored.
+  if (next.v > 0) out.v = next.v
+  return out
+}
+
+/** The `mapView` setting as saved. */
+export interface SavedMapView {
+  map: string
+  kinds: string[]
+  hideFound: boolean
+  areas: number[]
+  v?: number
 }
 
 // ---- the canvas renderer's pure parts (components/map/MapCanvas.vue) ------------------------

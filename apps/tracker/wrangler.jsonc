@@ -59,7 +59,7 @@
     {
       "binding": "MAP_DB",
       "database_name": "gdt-map",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "aeb05158-0d97-4009-afca-e3181f625958",
       "migrations_dir": "migrations-map",
     },
   ],

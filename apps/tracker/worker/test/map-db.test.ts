@@ -333,3 +333,194 @@ describe('round trips per map route after the split', () => {
     })
   })
 })
+
+/** gdt-map bound but failing: its tables missing (deployed before migrations-map) or down. */
+const brokenMap = {
+  prepare: () => {
+    throw new Error('gdt-map: no such table')
+  },
+  batch: () => Promise.reject(new Error('gdt-map: no such table')),
+} as unknown as D1Database
+
+/** gdt whose batches and statement runs fail (the gdt step of a cross-database write). */
+const failingMain = new Proxy(env.DB, {
+  get(target, prop) {
+    if (prop === 'batch') return () => Promise.reject(new Error('gdt down'))
+    if (prop === 'prepare') {
+      return (sql: string) => {
+        const statement = target.prepare(sql)
+        return new Proxy(statement, {
+          get(s, p) {
+            if (p === 'bind') {
+              return (...args: unknown[]) => {
+                const bound = s.bind(...args)
+                return new Proxy(bound, {
+                  get(b, q) {
+                    if (q === 'all' || q === 'first' || q === 'run' || q === 'raw') {
+                      return () => Promise.reject(new Error('gdt down'))
+                    }
+                    const v = Reflect.get(b, q)
+                    return typeof v === 'function' ? v.bind(b) : v
+                  },
+                })
+              }
+            }
+            const v = Reflect.get(s, p)
+            return typeof v === 'function' ? v.bind(s) : v
+          },
+        })
+      }
+    }
+    const v = Reflect.get(target, prop)
+    return typeof v === 'function' ? v.bind(target) : v
+  },
+})
+
+async function dataVersion(accountId: number): Promise<number> {
+  const row = await env.DB.prepare('SELECT data_version AS v FROM genshin_accounts WHERE id = ?1')
+    .bind(accountId)
+    .first<{ v: number }>()
+  return row!.v
+}
+
+describe('a gdt-map that fails', () => {
+  const broken = () => withEnv({ MAP_DB: brokenMap })
+
+  it('answers 503 map_unavailable on every map route; parts and uploads answer as ever', async () => {
+    const { client } = await signUp(broken())
+    const { account, importKey } = await createAccount(client)
+    const id = account.id
+    const calls: [string, RequestInit & { json?: unknown }][] = [
+      [`/api/accounts/${id}/map-marks`, {}],
+      [`/api/accounts/${id}/map-marks`, { method: 'PATCH', json: { scene: 3, add: [1] } }],
+      [
+        `/api/accounts/${id}/map-marks/import`,
+        { method: 'POST', json: { source: 'h', points: [[2, 1]] } },
+      ],
+      [`/api/accounts/${id}/map-chests`, {}],
+      [
+        `/api/accounts/${id}/map-chests`,
+        { method: 'PATCH', json: { scene: 3, group: G, config: 1, opened: true } },
+      ],
+    ]
+    for (const [path, init] of calls) {
+      const response = await client.fetch(path, init)
+      expect(response.status, path).toBe(503)
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+        'map_unavailable',
+      )
+    }
+    // The parts list answers, with no chests.
+    const parts = await client.fetch(`/api/accounts/${id}/parts`)
+    expect(parts.status).toBe(200)
+    const chests = ((await parts.json()) as PartsResponse).parts.find((p) => p.part === 'chests')
+    expect(chests).toMatchObject({ snapshots: 0, liveChanges: 0 })
+    expect(chests).not.toHaveProperty('records')
+    // An upload with chests is stored as ever.
+    const upload = await broken()(`${ORIGIN}/api/genshin-accounts-public/import-by-key`, {
+      method: 'POST',
+      headers: { 'x-import-key': importKey },
+      body: irminsulForm({ ...sampleGood(), gi_off: [], gi_chests: { seen: [seen(G, 1)] } }, T),
+    })
+    expect(upload.status).toBe(201)
+    expect(((await upload.json()) as { status: string }).status).toBe('created')
+  })
+
+  it('answers 503 on the two map reads of staff Inspect', async () => {
+    const staff = await signUp(broken())
+    await grantOwner(staff.me.id)
+    const target = await signUp()
+    const account = (await createAccount(target.client)).account
+    for (const path of ['map-marks', 'map-chests']) {
+      const response = await staff.client.fetch(`/api/staff/accounts/${account.id}/${path}`)
+      expect(response.status, path).toBe(503)
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+        'map_unavailable',
+      )
+    }
+  })
+
+  it('keeps the errors the map services answer on purpose', async () => {
+    const { client } = await signUp()
+    const { account } = await createAccount(client)
+    // A chest the store does not have: 404, not 503.
+    const response = await client.fetch(`/api/accounts/${account.id}/map-chests`, {
+      method: 'PATCH',
+      json: { scene: 3, group: G, config: 1, opened: true },
+    })
+    expect(response.status).toBe(404)
+  })
+})
+
+describe('a map write that is stored while gdt fails', () => {
+  it('marks: the change answers, without listeners', async () => {
+    const { client } = await signUp()
+    const { account } = await createAccount(client)
+    const change = await changeMapMarks(env.MAP_DB, failingMain, account.id, {
+      scene: 3,
+      add: [1],
+      remove: [],
+    })
+    expect(change).toMatchObject({ changed: true, listeners: undefined, added: 1 })
+    expect(await mapRows(account.id)).toBe(1)
+  })
+
+  it('marks import: the import answers, without listeners', async () => {
+    const { client } = await signUp()
+    const { account } = await createAccount(client)
+    await env.MAP_DB.prepare(
+      "INSERT OR REPLACE INTO map_import_ids (source, map, point, n, scene) VALUES ('h', 2, 1, 12, 3)",
+    ).run()
+    const { answer, listeners } = await importMapMarks(env.MAP_DB, failingMain, account.id, 'h', [
+      [2, 1],
+    ])
+    expect(answer.matched).toBe(1)
+    expect(listeners).toBeUndefined()
+    expect(await mapRows(account.id)).toBe(1)
+  })
+
+  it('chests: a hand opening answers, and the part removal answers with the store gone', async () => {
+    const { client } = await signUp()
+    const { account } = await createAccount(client)
+    const chests = normalizeChests({ seen: [seen(G, 1)] })!
+    await mergeChestsAlone(env.MAP_DB, env.DB, account.id, chests, T)
+    const opened = await changeMapChest(env.MAP_DB, failingMain, account.id, {
+      scene: 3,
+      group: G,
+      config: 1,
+      opened: true,
+    })
+    expect(opened.answer.opened).toBe(1)
+    expect(opened.listeners).toBeUndefined()
+    const { guard } = await countAccountParts(env.DB, null, env.MAP_DB, account.id)
+    const removed = await removeAccountPart(
+      failingMain,
+      null,
+      env.MAP_DB,
+      { id: account.id },
+      'chests',
+      guard,
+    )
+    expect(removed.response.freed).toBeGreaterThan(0)
+    expect([removed.recomputed, removed.listening]).toEqual([undefined, undefined])
+    expect(await mapRows(account.id)).toBe(0)
+  })
+
+  it('chests merge: stored, the missed bump made up by the next merge of an equal upload', async () => {
+    const { client } = await signUp()
+    const { account } = await createAccount(client)
+    const before = await dataVersion(account.id)
+    const chests = normalizeChests({ seen: [seen(G, 1)] })!
+    const merged = await mergeChestsAlone(env.MAP_DB, failingMain, account.id, chests, T)
+    expect(merged.dataVersion).toBeNull()
+    expect(await mapRows(account.id)).toBe(1)
+    expect(await dataVersion(account.id)).toBe(before)
+    // The same upload again: nothing to write, but the missed bump goes now.
+    const again = await mergeChestsAlone(env.MAP_DB, env.DB, account.id, chests, T)
+    expect(again.dataVersion).toBe(before + 1)
+    expect(again.listener?.length).toBe(1)
+    // And only once.
+    const third = await mergeChestsAlone(env.MAP_DB, env.DB, account.id, chests, T)
+    expect(third.dataVersion).toBeNull()
+  })
+})

@@ -97,7 +97,7 @@ import {
 } from '../services/live'
 import { collectAccountBlobs } from '../services/maintenance'
 import { readMapChests } from '../services/map-chests'
-import { deleteMapData, mapDb, requireMapDb } from '../services/map-db'
+import { deleteMapData, mapDb, onMapDb, requireMapDb } from '../services/map-db'
 import { readMapMarks } from '../services/map-marks'
 import {
   assertOutranks,
@@ -965,12 +965,14 @@ export const staff = new Hono<AppEnv>()
 
   .get('/accounts/:id/map-marks', need('data.inspect'), async (c) => {
     const { account } = await inspectGate(c, 'map')
-    return c.json(await readMapMarks(requireMapDb(c.env), account.id))
+    const map = requireMapDb(c.env)
+    return c.json(await onMapDb(() => readMapMarks(map, account.id)))
   })
 
   .get('/accounts/:id/map-chests', need('data.inspect'), async (c) => {
     const { account } = await inspectGate(c, 'map')
-    return c.json(await readMapChests(requireMapDb(c.env), account.id))
+    const map = requireMapDb(c.env)
+    return c.json(await onMapDb(() => readMapChests(map, account.id)))
   })
 
   .get('/accounts/:id/planner-targets', need('data.inspect'), async (c) => {

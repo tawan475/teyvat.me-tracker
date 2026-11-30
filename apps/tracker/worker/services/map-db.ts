@@ -12,17 +12,56 @@
  */
 
 import { ApiError } from '../lib/http'
+import { listenerStatement } from './live'
 
 /** The `gdt-map` database, or null where it is not bound. */
 export function mapDb(env: Env): D1Database | null {
   return (env as { MAP_DB?: D1Database }).MAP_DB ?? null
 }
 
+const mapUnavailable = () =>
+  new ApiError(503, 'map_unavailable', 'The map is not available on this site')
+
 /** The `gdt-map` database, or 503 `map_unavailable` where it is not bound. */
 export function requireMapDb(env: Env): D1Database {
   const map = mapDb(env)
-  if (!map) throw new ApiError(503, 'map_unavailable', 'The map is not available on this site')
+  if (!map) throw mapUnavailable()
   return map
+}
+
+/**
+ * Runs a map route's work: a failure of the database (`gdt-map` bound but
+ * failing: its tables missing because the Worker went out before
+ * `migrations-map`, or the database down) answers 503 `map_unavailable`
+ * like a site without it. The ApiErrors the services throw on purpose (409,
+ * 422, 404 …) pass as they are. The services catch their own `gdt` steps
+ * (mapListeners), so what reaches here is the map's.
+ */
+export async function onMapDb<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    console.warn('map_db_failed', String(error))
+    throw mapUnavailable()
+  }
+}
+
+/**
+ * The listener read on `gdt` that goes beside a map write: its failure is
+ * logged and read as no listeners (no live event), never as the write's
+ * failure, since the map write is stored whatever happens here.
+ */
+export async function mapListeners(
+  main: D1Database,
+  accountId: number,
+): Promise<D1Result | undefined> {
+  try {
+    return await listenerStatement(main, accountId).all()
+  } catch (error) {
+    console.warn('map_listeners_failed', JSON.stringify({ accountId }), String(error))
+    return undefined
+  }
 }
 
 /** Everything `gdt-map` keeps for these accounts (accounts or their users deleted). */

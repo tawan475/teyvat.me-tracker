@@ -38,7 +38,7 @@ import type { AppEnv } from '../env'
 import { ApiError } from '../lib/http'
 import { dataVersionOf } from './accounts'
 import { listenerOf, listenerStatement, notifyAccount, type Listener } from './live'
-import { mapDb } from './map-db'
+import { mapDb, mapListeners } from './map-db'
 import { blobBytes } from './map-marks'
 
 /** The account's rows (?1 the account). */
@@ -231,13 +231,55 @@ export interface ChestsMerged {
 }
 
 /**
+ * Accounts whose merge wrote to gdt-map but whose data version bump on gdt
+ * then failed, in this isolate: their next merge bumps even when it writes
+ * nothing (an equal re-upload), so the missed bump is made up. Another
+ * isolate does not know of it; the map's ETag also names the store's
+ * newest change, so a page that reads again still gets the new chests.
+ */
+const missedBumps = new Set<number>()
+
+/** Past this many, the oldest missed bump is forgotten (a gdt outage). */
+const MISSED_BUMPS_KEPT = 1_000
+
+/**
+ * The data version's bump and the listener read on `main` (gdt), after a
+ * merge's writes are stored: a failure is logged and remembered (missedBumps),
+ * never the merge's failure.
+ */
+async function bumpAfterMerge(main: D1Database, accountId: number): Promise<ChestsMerged> {
+  try {
+    const [bumped, listening] = await main.batch([
+      main
+        .prepare(
+          `UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1
+           RETURNING data_version`,
+        )
+        .bind(accountId),
+      listenerStatement(main, accountId),
+    ])
+    missedBumps.delete(accountId)
+    return { dataVersion: dataVersionOf(bumped) ?? null, listener: listenerOf(listening) }
+  } catch (error) {
+    console.warn('chests_bump_failed', JSON.stringify({ accountId }), String(error))
+    missedBumps.delete(accountId)
+    missedBumps.add(accountId)
+    if (missedBumps.size > MISSED_BUMPS_KEPT) {
+      missedBumps.delete(missedBumps.values().next().value!)
+    }
+    return { dataVersion: null }
+  }
+}
+
+/**
  * The merge on its own, never inside an import's batches: one read of `d1`
  * (gdt-map), one batch there with the writes (compare-and-swap on each row's
  * bytes), then, once every write went through, one batch on `main` (gdt)
  * with the data version's bump and the listener read (the map re-reads on
  * the live `data` event): three round trips (two while both tables were in
  * gdt), all after the upload's answer. Read and planned again when another
- * write came first.
+ * write came first. The writes are the outcome: a failed bump is logged
+ * and made up by the account's next merge in this isolate (missedBumps).
  */
 export async function mergeChestsAlone(
   d1: D1Database,
@@ -253,24 +295,12 @@ export async function mergeChestsAlone(
       console.warn('chests_unreadable', JSON.stringify({ accountId }))
       return { dataVersion: null }
     }
-    if (plan.writes.length === 0) return { dataVersion: null }
+    if (plan.writes.length === 0) {
+      return missedBumps.has(accountId) ? bumpAfterMerge(main, accountId) : { dataVersion: null }
+    }
     const statements = chestStatements(d1, accountId, plan, Date.now())
     const written = await d1.batch(statements)
-    if (chestsWritten(written, statements.length)) {
-      const [bumped, listening] = await main.batch([
-        main
-          .prepare(
-            `UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1
-             RETURNING data_version`,
-          )
-          .bind(accountId),
-        listenerStatement(main, accountId),
-      ])
-      return {
-        dataVersion: dataVersionOf(bumped) ?? null,
-        listener: listenerOf(listening),
-      }
-    }
+    if (chestsWritten(written, statements.length)) return bumpAfterMerge(main, accountId)
   }
   console.warn('chests_busy', JSON.stringify({ accountId }))
   return { dataVersion: null }
@@ -383,17 +413,17 @@ export async function changeMapChest(
     const next = records.map((r, i) => (i === at ? changed : r))
     const data = encodeChestStore(next)
     const opened = openedCount(next)
-    const [[written], listeners] = await Promise.all([
-      d1.batch([
-        d1
-          .prepare(
-            `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6
-             WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
-          )
-          .bind(accountId, body.scene, data, next.length, opened, now, before),
-      ]),
-      listenerStatement(main, accountId).all(),
+    // The write is the outcome: a failed listener read only costs the live event.
+    const listening = mapListeners(main, accountId)
+    const [written] = await d1.batch([
+      d1
+        .prepare(
+          `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6
+           WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
+        )
+        .bind(accountId, body.scene, data, next.length, opened, now, before),
     ])
+    const listeners = await listening
     if ((written?.meta.changes ?? 0) > 0) {
       return {
         answer: { scene: body.scene, count: next.length, opened, updatedAt: now },

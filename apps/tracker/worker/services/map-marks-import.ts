@@ -18,7 +18,8 @@ import {
   type MapMarksImportResponse,
 } from '@gdt/shared'
 import { ApiError } from '../lib/http'
-import { listenerOf, listenerStatement, type Listener } from './live'
+import { listenerOf, type Listener } from './live'
+import { mapListeners } from './map-db'
 import { blobBytes, changeMapMarks, sameBytes } from './map-marks'
 
 /** Pairs one lookup statement carries (one JSON parameter). */
@@ -157,10 +158,10 @@ export async function importMapMarks(
   const lost = new Set<number>()
   let listeners: Listener[] | undefined
   if (writes.length) {
-    const [results, listening] = await Promise.all([
-      d1.batch(writes.map((w) => w.statement)),
-      listenerStatement(main, accountId).all(),
-    ])
+    // The writes are the outcome: a failed listener read only costs the live event.
+    const reading = mapListeners(main, accountId)
+    const results = await d1.batch(writes.map((w) => w.statement))
+    const listening = await reading
     writes.forEach((w, i) => {
       if ((results[i]?.meta.changes ?? 0) === 0) lost.add(w.scene)
     })

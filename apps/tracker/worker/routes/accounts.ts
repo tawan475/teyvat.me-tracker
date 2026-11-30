@@ -64,9 +64,13 @@ import { collectAccountBlobs } from '../services/maintenance'
 import { mergeChestsAfter } from '../services/map-chests'
 import { countAccountParts, removeAccountPart } from '../services/remove-part'
 
-/** Work that must not hold the response (or fail it): logged when it fails. */
-function afterResponse(c: Context<AppEnv>, work: Promise<unknown>): void {
-  const logged = work.catch((error: unknown) => console.warn('live_cleanup_failed', String(error)))
+/** Work that must not hold the response (or fail it): logged under `label` when it fails. */
+function afterResponse(
+  c: Context<AppEnv>,
+  work: Promise<unknown>,
+  label = 'live_cleanup_failed',
+): void {
+  const logged = work.catch((error: unknown) => console.warn(label, String(error)))
   try {
     c.executionCtx.waitUntil(logged)
   } catch {
@@ -164,7 +168,7 @@ export const accounts = new Hono<AppEnv>()
     if (result.length === 0) throw notFound('Account')
     afterResponse(c, deleteLiveData(liveDb(c.env), [id]))
     // gdt-map has no foreign keys either (the nightly sweep retries a failure).
-    afterResponse(c, deleteMapData(mapDb(c.env), [id]))
+    afterResponse(c, deleteMapData(mapDb(c.env), [id]), 'map_cleanup_failed')
     notifyAccount(c, listeners, { type: 'accounts' }, c.get('userId'))
     return c.body(null, 204)
   })
@@ -389,14 +393,17 @@ export const accounts = new Hono<AppEnv>()
       body.guard,
     )
     if (result.later) afterResponse(c, result.later())
-    notifyData(c, id, result.recomputed, result.listening)
-    // The "Removed from history" mark lives in the settings: open pages re-read them.
-    notifyAccount(
-      c,
-      listenerOf(result.listening),
-      { type: 'planner', accountId: id, ...senderTab(c) },
-      c.get('userId'),
-    )
+    // None: the chests' version bump on gdt failed after their delete (logged), so no live event.
+    if (result.listening) {
+      notifyData(c, id, result.recomputed, result.listening)
+      // The "Removed from history" mark lives in the settings: open pages re-read them.
+      notifyAccount(
+        c,
+        listenerOf(result.listening),
+        { type: 'planner', accountId: id, ...senderTab(c) },
+        c.get('userId'),
+      )
+    }
     return c.json<RemovePartResponse>(result.response)
   })
 

@@ -18,7 +18,8 @@ import {
   type MapMarksResponse,
 } from '@gdt/shared'
 import { ApiError } from '../lib/http'
-import { listenerOf, listenerStatement, type Listener } from './live'
+import { listenerOf, type Listener } from './live'
+import { mapListeners } from './map-db'
 
 /** A blob column as D1 answers it (ArrayBuffer, or numbers in older runtimes). */
 export function blobBytes(value: unknown): Uint8Array {
@@ -121,10 +122,10 @@ export async function changeMapMarks(
              VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account_id, scene) DO NOTHING`,
           )
           .bind(accountId, body.scene, data, next.length, now)
-    const [[written], listeners] = await Promise.all([
-      d1.batch([write]),
-      listenerStatement(main, accountId).all(),
-    ])
+    // The write is the outcome: a failed listener read only costs the live event.
+    const listening = mapListeners(main, accountId)
+    const [written] = await d1.batch([write])
+    const listeners = await listening
     if ((written?.meta.changes ?? 0) > 0) {
       return {
         answer: { count: next.length, updatedAt: now },

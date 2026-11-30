@@ -40,6 +40,7 @@ import { ApiError } from '../lib/http'
 import { patchedSettingsSql, recomputeAccount } from './accounts'
 import { listenerStatement } from './live'
 import { collectAccountBlobs } from './maintenance'
+import { onMapDb } from './map-db'
 import { REF_COLUMNS, REFS_SQL, toBytes } from './storage'
 
 /** JSON characters per bound parameter of a write (D1 takes up to 2 MB). */
@@ -172,7 +173,8 @@ const ALL_PART_SLOTS = [...new Set(REMOVABLE_PARTS.flatMap((part) => partSlots(p
 
 /**
  * GET /api/accounts/:id/parts: what each removable part holds. The chest
- * store is in `map` (gdt-map), read beside the rest; none without it.
+ * store is in `map` (gdt-map), read beside the rest; none without it, and
+ * none when gdt-map fails (logged: the list still answers).
  */
 export async function countAccountParts(
   d1: D1Database,
@@ -183,7 +185,12 @@ export async function countAccountParts(
   const [loaded, journal, chests] = await Promise.all([
     loadRows(d1, accountId, ALL_PART_SLOTS),
     live ? readJournalRows(live, accountId) : Promise.resolve(null),
-    map ? countChests(map, accountId) : Promise.resolve({ records: 0, bytes: 0, lastAt: null }),
+    map
+      ? countChests(map, accountId).catch((error: unknown) => {
+          console.warn('chests_count_failed', JSON.stringify({ accountId }), String(error))
+          return NO_CHESTS
+        })
+      : Promise.resolve(NO_CHESTS),
   ])
   const changes = journal
     ? [...journal.rows.flatMap((row) => row.changes), ...(journal.tail?.changes ?? [])]
@@ -206,6 +213,8 @@ export async function countAccountParts(
   }
 }
 
+const NO_CHESTS = { records: 0, bytes: 0, lastAt: null }
+
 /** The account's chest store (gdt-map's map_chests): its chests, bytes and newest change. */
 async function countChests(
   d1: D1Database,
@@ -226,9 +235,11 @@ async function countChests(
  * so no guard on them and no "removed from history" mark: an equal upload
  * after it is still the same capture). Its next upload with `gi_chests`
  * starts the store again: keep the switch off in Capture. The store is in
- * `map` (gdt-map): its delete and the version bump with the listener read on
- * `d1` (gdt) go side by side, one round trip's time as before the split (two
- * calls). Without gdt-map there is nothing to delete (the bump still goes).
+ * `map` (gdt-map): its delete first (503 `map_unavailable` when gdt-map
+ * fails), then the version bump with the listener read on `d1` (gdt), whose
+ * failure is logged and costs only the live event, never the answer: the
+ * delete is done (two round trips, two calls). Without gdt-map there is
+ * nothing to delete (the bump still goes).
  */
 async function removeChests(
   d1: D1Database,
@@ -236,14 +247,19 @@ async function removeChests(
   accountId: number,
   now: number,
 ): Promise<RemovePartResult> {
-  const [gone, [bumped, listening]] = await Promise.all([
-    map
-      ? map
+  const gone = map
+    ? await onMapDb(() =>
+        map
           .prepare('DELETE FROM map_chests WHERE account_id = ?1 RETURNING length(data) AS size')
           .bind(accountId)
-          .all<{ size: number }>()
-      : Promise.resolve(null),
-    d1.batch([
+          .all<{ size: number }>(),
+      )
+    : null
+  // The delete is the outcome: a failed bump only costs the live event.
+  let bumped: D1Result | undefined
+  let listening: D1Result | undefined
+  try {
+    ;[bumped, listening] = await d1.batch([
       // The map's read names the data version: open pages read the store again.
       d1
         .prepare(
@@ -251,8 +267,10 @@ async function removeChests(
         )
         .bind(accountId),
       listenerStatement(d1, accountId),
-    ]),
-  ])
+    ])
+  } catch (error) {
+    console.warn('chests_bump_failed', JSON.stringify({ accountId }), String(error))
+  }
   const freed = (gone?.results ?? []).reduce((sum, row) => sum + row.size, 0)
   return {
     response: { part: 'chests', snapshots: 0, freed, liveChanges: 0, removedAt: now },

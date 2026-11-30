@@ -2,15 +2,22 @@ import { OFF_SWITCHES } from '@gdt/shared/off'
 import { describe, expect, it } from 'vitest'
 import type { PointState } from '../map-model'
 import {
+  areaCentres,
+  areaExploration,
+  areaLabels,
   areaPlaces,
   cachedLoad,
   entranceLines,
   EXPLORATION_SWITCH,
+  filterLine,
+  filterNames,
+  filterSet,
   floorChoices,
   floorTag,
   groupFound,
   hiddenByZoom,
   hideFoundBlock,
+  keepInAreas,
   KIND_GROUP,
   kindsOn,
   MAX_ENTRANCE_LINES,
@@ -19,11 +26,14 @@ import {
   placeParts,
   pointLink,
   pointsInAreas,
+  regionAreaLists,
   regionCards,
   regionCentre,
   regionExploration,
+  regionFiltered,
   shownPoints,
   teyvatGroup,
+  toggleAreas,
 } from '../map-page'
 import type {
   LayerFloor,
@@ -393,5 +403,130 @@ describe('regions', () => {
     // Nowhere known: no figure, not 0.
     expect(got.get(30)).toBeNull()
     expect(regionExploration(regions, points, rows, null).size).toBe(0)
+  })
+})
+
+describe('area names on the map (R1)', () => {
+  const surface = [
+    point({ id: 300101, x: 0, z: 0, area: 4 }),
+    point({ id: 300102, x: 30, z: 60, area: 4 }),
+    point({ id: 300103, x: 90, z: 9, area: 4 }),
+    point({ id: 300104, x: 500, z: 500, area: 4, floor: 801 }),
+    point({ id: 600101, scene: 6, x: 7, z: 7, area: 4 }),
+    point({ id: 300105, x: 1, z: 1 }),
+    point({ id: 300106, x: 200, z: 300, area: 5 }),
+  ]
+
+  it('centres an area on the mean of its surface points on the scene', () => {
+    const got = areaCentres(surface, 3)
+    // The floor point, the other scene's and the point with no area stay out.
+    expect(got.get(4)).toEqual({ x: 40, z: 23 })
+    expect(got.get(5)).toEqual({ x: 200, z: 300 })
+    expect([...got.keys()]).toEqual([4, 5])
+    expect(areaCentres(surface, 6).get(4)).toEqual({ x: 7, z: 7 })
+    expect(areaCentres(surface, 99).size).toBe(0)
+  })
+
+  it("takes each area's % the World page's way, none when unknown", () => {
+    const rows = [
+      { scene: 3, area1: 4, level: 1, city: 1, exploreTotal: 300 },
+      { scene: 3, area1: 5, level: 1, city: 1, exploreTotal: 0 },
+      { scene: 3, area1: 6, level: 1, city: 1, exploreTotal: 50 },
+      { scene: 3, area1: 4, level: 2, city: 1, exploreTotal: 1 },
+    ]
+    const got = areaExploration(rows, { '4': 100, '5': 10 })
+    // 100 / 300 floored to 0.1; area 5 has no total; area 6 is not in the capture.
+    expect([...got]).toEqual([[4, 33.3]])
+    expect(areaExploration(rows, null).size).toBe(0)
+  })
+
+  it('labels named areas with points, the % only when known', () => {
+    const names: Record<number, string> = { 4: 'Starfell Valley' }
+    const got = areaLabels(
+      surface,
+      3,
+      (a) => names[a] ?? '',
+      new Map([[4, 87.5]]),
+      (n) => `${n}%`,
+    )
+    expect(got).toEqual([{ area: 4, x: 40, z: 23, name: 'Starfell Valley', percent: '87.5%' }])
+    const plain = areaLabels(surface, 3, (a) => names[a] ?? '', new Map(), String)
+    expect(plain[0]!.percent).toBeNull()
+  })
+})
+
+describe('the region filter (R1)', () => {
+  const region = (over: Partial<MapRegion> & Pick<MapRegion, 'id'>): MapRegion => ({
+    group: 10,
+    sort: 100,
+    scenes: [3],
+    x: 0,
+    z: 0,
+    point: 0,
+    ...over,
+  })
+  // Mondstadt (waypoint 300003 in area 2, city 2) and Liyue (its spot nearest area 1, city 1).
+  const regions = [region({ id: 4, point: 3 }), region({ id: 5, x: 11, z: 12 })]
+  const rows = [
+    { scene: 3, area1: 1, level: 1, city: 1, exploreTotal: 10 },
+    { scene: 3, area1: 2, level: 1, city: 2, exploreTotal: 10 },
+    { scene: 3, area1: 8, level: 1, city: 2, exploreTotal: 10 },
+    { scene: 6, area1: 9, level: 1, city: 2, exploreTotal: 10 },
+    { scene: 3, area1: 2, level: 2, city: 7, exploreTotal: 10 },
+  ]
+
+  it("gives a region its city's areas on its own scenes", () => {
+    const got = regionAreaLists(regions, points, rows)
+    expect(got.get(4)).toEqual([2, 8])
+    expect(got.get(5)).toEqual([1])
+    // A region on a scene without areas gets none.
+    expect(regionAreaLists([region({ id: 6, scenes: [99] })], points, rows).get(6)).toEqual([])
+  })
+
+  it('toggles a region or an area, mixed, in the order picked', () => {
+    let list = toggleAreas([], [2, 8]) // Mondstadt
+    expect(list).toEqual([2, 8])
+    list = toggleAreas(list, [1]) // an area of Liyue
+    expect(list).toEqual([2, 8, 1])
+    list = toggleAreas(list, [8]) // one of Mondstadt's areas out
+    expect(list).toEqual([2, 1])
+    list = toggleAreas(list, [2, 8]) // Mondstadt again: its missing area goes back in, at the end
+    expect(list).toEqual([2, 1, 8])
+    list = toggleAreas(list, [2, 8]) // and out
+    expect(list).toEqual([1])
+    expect(toggleAreas(list, [])).toEqual([1])
+  })
+
+  it('rings a region only while all its areas are in', () => {
+    expect(regionFiltered([2, 8], new Set([2, 8, 1]))).toBe(true)
+    expect(regionFiltered([2, 8], new Set([2]))).toBe(false)
+    expect(regionFiltered([], new Set([2]))).toBe(false)
+    expect(filterSet([])).toBeNull()
+    expect([...filterSet([2, 8])!]).toEqual([2, 8])
+  })
+
+  it('names regions whole and the rest by area, in the order picked', () => {
+    const named = [
+      { id: 4, name: 'Mondstadt', areas: [2, 8] },
+      { id: 5, name: 'Liyue', areas: [1] },
+    ]
+    const areaName = (a: number) =>
+      ({ 1: 'Bishui Plain', 2: 'Starfell Valley', 8: 'Dragonspine' })[a] ?? ''
+    expect(filterNames([1, 2, 8], named, areaName)).toEqual(['Liyue', 'Mondstadt'])
+    expect(filterNames([8, 1], named, areaName)).toEqual(['Dragonspine', 'Liyue'])
+    // An area without a name is left out.
+    expect(filterNames([77, 2], named, areaName)).toEqual(['Starfell Valley'])
+    expect(filterLine(['A', 'B', 'C', 'D', 'E'])).toEqual({ names: ['A', 'B', 'C'], more: 2 })
+    expect(filterLine(['A', 'B'])).toEqual({ names: ['A', 'B'], more: 0 })
+  })
+
+  it('counts and draws only inside the filter, the selected point always', () => {
+    const held = filterSet([2])
+    const inside = pointsInAreas(points, held)
+    expect(inside.map((p) => p.id)).toEqual([300003, 300004])
+    const groups = menuGroups(teyvat, inside, new Map<number, PointState>([[300003, 'unlocked']]))
+    expect(groups[0]!.kinds).toEqual([{ kind: 'waypoint', total: 2, unlocked: 1 }])
+    expect(keepInAreas(points, held, 300001).map((p) => p.id)).toEqual([300001, 300003, 300004])
+    expect(keepInAreas(points, null, null)).toBe(points)
   })
 })

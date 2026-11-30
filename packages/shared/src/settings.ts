@@ -142,15 +142,20 @@ export interface UserSettings {
   mapView: MapViewPreference | null
 }
 
-/** What /map remembers (UserSettings `mapView`): map id, point kinds shown, Hide found. */
+/** What /map remembers (UserSettings `mapView`): map id, point kinds shown, Hide found, the region filter. */
 export interface MapViewPreference {
   map: string
   kinds: string[]
   hideFound: boolean
+  /** The region filter: WorldArea LEVEL_1 ids (`MapPoint.area`), in the order picked; absent = none. */
+  areas?: number[]
 }
 
 /** Point kinds a saved map view holds at most (phase 1 has 3; later phases add more). */
 export const MAX_MAP_KINDS = 64
+
+/** Area ids the map view's region filter holds at most (Teyvat has about 70 at 7.2). */
+export const MAX_MAP_AREAS = 500
 
 /** Pages the phone tab bar holds besides "More". */
 export const TAB_BAR_MAX = 4

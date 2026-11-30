@@ -14,7 +14,14 @@
  * already applied, or `kinds` to hide a whole kind with the game's fade),
  * the picked floor (clear it when `floor-group` moves away), the selection
  * (`select` answers a click; `select(null)` = a click on no point) and the
- * zoom level (v-model `zoomLevel`, 1 = in .. 6 = out; the +/− buttons set it).
+ * zoom level (v-model `zoomLevel`, 1 = in .. 6 = out as in the game, and on
+ * out until the whole map fits the box, `farthestLevel`; the +/− buttons set
+ * it, the canvas clamps it).
+ *
+ * Area names (design R1) between the waypoints' level and
+ * `AREA_LABELS_UP_TO_LEVEL`, the region names farther out. An area name
+ * answers a left-click (`area-pick`) and a right-click or a long press
+ * (`area-filter`); the browser's own menu is held back only over a name.
  *
  * Accessibility: the canvas is one image with an aria-label. Every point is
  * also reachable without it, through the page's list and search (T3).
@@ -23,7 +30,9 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch
 import { useResizeObserver } from '@vueuse/core'
 import { mapMarkUrl } from '@/data/map-host'
 import {
+  areaLabelsShownAt,
   clampLevel,
+  farthestLevel,
   floorDrawPlan,
   floorGroupInView,
   floorPictureBox,
@@ -31,6 +40,7 @@ import {
   FLOOR_DIM,
   GAME_ZOOM,
   kForLevel,
+  keepOnMap,
   kindShownAt,
   regionLabelsShownAt,
   MAP_MARKS,
@@ -41,6 +51,7 @@ import {
   pxToWorld,
   screenUnit,
   stepFade,
+  stepLevel,
   tileUrls,
   visibleTiles,
   wheelNotches,
@@ -61,7 +72,8 @@ import type {
   MapPoint,
   PointKind,
 } from '@/data/map-types'
-import type { MapLine, RegionLabel } from '@/data/map-page'
+import type { AreaLabel, MapLine, RegionLabel } from '@/data/map-page'
+import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
 const props = defineProps<{
   map: MapInfo
@@ -85,15 +97,19 @@ const props = defineProps<{
    * `percent` is given. Not clickable: the region panel picks regions.
    */
   regionLabels?: readonly RegionLabel[]
+  /** Level-1 area names at mid zoom (R1): T4's style, smaller; left-click centres, right-click filters. */
+  areaLabels?: readonly AreaLabel[]
 }>()
 
 const emit = defineEmits<{
   select: [pointId: number | null]
   'floor-group': [groupId: number | null]
   view: [change: MapViewChange]
+  'area-pick': [label: AreaLabel]
+  'area-filter': [label: AreaLabel]
 }>()
 
-/** Zoom level, 1 (in) .. 6 (out). */
+/** Zoom level, 1 (in) .. 6 (out), and farther while the map doesn't fit yet. */
 const zoomLevel = defineModel<number>('zoomLevel', { default: GAME_ZOOM.openLevel })
 
 const box = useTemplateRef<HTMLDivElement>('box')
@@ -323,8 +339,9 @@ function frame(now: number) {
     if (stepFade(fades[kind], want, now)) fading = true
   }
   if (fading) dirty()
-  cx = Math.min(props.map.width, Math.max(0, cx))
-  cy = Math.min(props.map.height, Math.max(0, cy))
+  const kept = keepOnMap(props.map, { cx, cy, k: kNow(), width: W, height: H, level })
+  cx = kept.cx
+  cy = kept.cy
   const group = floorGroupInView(props.map, props.groups, { cx, cy })?.id ?? null
   if (group !== shownGroup) {
     shownGroup = group
@@ -381,22 +398,73 @@ function draw() {
   if (props.floor != null) drawFloor(g, picked, k, sx, sy)
   if (props.lines?.length) drawLines(g, props.lines, sx, sy)
   drawPoints(g, sx, sy)
-  if (props.regionLabels?.length && regionLabelsShownAt(level)) {
-    drawRegionLabels(g, props.regionLabels, sx, sy)
+  labelN = 0
+  if (props.areaLabels?.length && areaLabelsShownAt(level)) {
+    drawRegionLabels(g, props.areaLabels, sx, sy, AREA_LABEL_SIZES)
+  } else if (props.regionLabels?.length && regionLabelsShownAt(level)) {
+    drawRegionLabels(g, props.regionLabels, sx, sy, REGION_LABEL_SIZES)
   }
   prune()
 }
 
-/** Region names (design G2): bold white with a dark shadow, the % in a dark pill under it. */
+/** Name and % sizes (CSS px) of the region names and the smaller area names, wide and small boxes. */
+interface LabelSizes {
+  name: readonly [wide: number, small: number]
+  pct: readonly [wide: number, small: number]
+}
+const REGION_LABEL_SIZES: LabelSizes = { name: [20, 15], pct: [13, 11.5] }
+const AREA_LABEL_SIZES: LabelSizes = { name: [15, 13], pct: [11.5, 10.5] }
+
+/** The area names drawn last frame, for clicks: centre, half width, half height (CSS px). */
+let labelX = new Float64Array(0)
+let labelY = new Float64Array(0)
+let labelW = new Float64Array(0)
+let labelH = new Float64Array(0)
+let labelOf: AreaLabel[] = []
+let labelN = 0
+function keepLabel(label: AreaLabel, x: number, y: number, w: number, h: number) {
+  if (labelN === labelX.length) {
+    const grow = (a: Float64Array) => {
+      const b = new Float64Array(Math.max(16, a.length * 2))
+      b.set(a)
+      return b
+    }
+    labelX = grow(labelX)
+    labelY = grow(labelY)
+    labelW = grow(labelW)
+    labelH = grow(labelH)
+  }
+  labelX[labelN] = x
+  labelY[labelN] = y
+  labelW[labelN] = w
+  labelH[labelN] = h
+  labelOf[labelN] = label
+  labelN++
+}
+/** The area name under a spot (CSS px), the one drawn last (on top) first. */
+function labelAt(x: number, y: number): AreaLabel | null {
+  for (let i = labelN - 1; i >= 0; i--) {
+    if (Math.abs(x - labelX[i]!) <= labelW[i]! && Math.abs(y - labelY[i]!) <= labelH[i]!) {
+      return labelOf[i] ?? null
+    }
+  }
+  return null
+}
+
+/**
+ * Region and area names (design G2, R1): bold white with a dark shadow, the
+ * % in a dark pill under it. Area names (those with `area`) are kept for clicks.
+ */
 function drawRegionLabels(
   g: CanvasRenderingContext2D,
-  labels: readonly RegionLabel[],
+  labels: readonly (RegionLabel | AreaLabel)[],
   sx: (px: number) => number,
   sy: (py: number) => number,
+  sizes: LabelSizes,
 ) {
   const small = W < 640
-  const nameSize = small ? 15 : 20
-  const pctSize = small ? 11.5 : 13
+  const nameSize = sizes.name[small ? 1 : 0]
+  const pctSize = sizes.pct[small ? 1 : 0]
   fontFamily ||= getComputedStyle(canvasRef.value!).fontFamily || 'sans-serif'
   const family = fontFamily
   g.save()
@@ -414,11 +482,25 @@ function drawRegionLabels(
     g.shadowOffsetY = 1
     g.fillStyle = '#ffffff'
     g.fillText(label.name, x, nameY)
-    if (!label.percent) continue
+    const area = 'area' in label ? label : null
+    if (!label.percent) {
+      if (area) {
+        keepLabel(area, x, y, g.measureText(label.name).width / 2 + 4, nameSize / 2 + 4)
+      }
+      continue
+    }
     g.font = `600 ${pctSize}px ${family}`
     const w = g.measureText(label.percent).width + 16
     const h = pctSize + 6
     const py = nameY + nameSize * 0.6 + 2 + h / 2
+    if (area) {
+      g.font = `700 ${nameSize}px ${family}`
+      const half = Math.max(g.measureText(label.name).width, w) / 2 + 4
+      g.font = `600 ${pctSize}px ${family}`
+      const top = nameY - nameSize / 2 - 4
+      const bottom = py + h / 2 + 2
+      keepLabel(area, x, (top + bottom) / 2, half, (bottom - top) / 2)
+    }
     g.shadowColor = 'transparent'
     g.fillStyle = 'rgba(15, 23, 42, 0.62)'
     g.beginPath()
@@ -644,9 +726,19 @@ function drawLock(g: CanvasRenderingContext2D, x: number, y: number, r: number) 
 
 // ---- view changes -------------------------------------------------------------------------
 
+/** The farthest level for this box and map: the game's 6, or out until the whole map fits. */
+let farthest: number = GAME_ZOOM.maxLevel
+function readFarthest() {
+  farthest = farthestLevel(props.map, W, H, unit)
+}
+
 function setLevel(next: number, ax = W / 2, ay = H / 2) {
-  const to = clampLevel(next)
-  if (to === level) return
+  const to = clampLevel(next, farthest)
+  if (to === level) {
+    // A level asked for past the end (the − button at the farthest) is put back.
+    if (zoomLevel.value !== level) zoomLevel.value = level
+    return
+  }
   const k0 = kNow()
   level = to
   const c = zoomAround(cx, cy, k0, kNow(), ax, ay, W, H)
@@ -691,8 +783,9 @@ function centreOn(x: number, z: number, atLevel?: number, mapId?: string) {
  */
 function openMap() {
   urlOf = tileUrls(props.map)
+  readFarthest()
   const { px, py } = scene.value
-  const v = openView(props.map, px, py, zoomLevel.value, pending)
+  const v = openView(props.map, px, py, zoomLevel.value, pending, farthest)
   pending = null
   cx = v.cx
   cy = v.cy
@@ -741,6 +834,7 @@ watch(
     props.kinds,
     props.lines,
     props.regionLabels,
+    props.areaLabels,
   ],
   () => dirty(),
 )
@@ -771,6 +865,9 @@ function resize() {
   unit = screenUnit(W, H)
   c.width = Math.round(W * dpr)
   c.height = Math.round(H * dpr)
+  readFarthest()
+  // A smaller box can't go out as far: the level follows.
+  if (level > farthest) setLevel(farthest)
   dirty()
 }
 useResizeObserver(box, resize)
@@ -808,6 +905,23 @@ function local(e: { clientX: number; clientY: number }) {
   return { x: e.clientX - b.left, y: e.clientY - b.top }
 }
 
+/** Long press on an area name (touch) = right-click; the browser's menu after it is that press's. */
+const press = new SecondaryPress()
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+function stopPress() {
+  clearTimeout(pressTimer)
+  pressTimer = undefined
+}
+
+function onContextMenu(e: MouseEvent) {
+  const p = local(e)
+  const label = labelAt(p.x, p.y)
+  if (!label) return
+  e.preventDefault()
+  stopPress()
+  if (press.menu()) emit('area-filter', label)
+}
+
 function hitAt(x: number, y: number, touch: boolean): MapPoint | null {
   const i = nearestHit(hitX, hitY, hitR, hitI, hitN, x, y, touch ? MIN_HIT.touch : MIN_HIT.mouse)
   return i >= 0 ? (scene.value.list[i] ?? null) : null
@@ -819,7 +933,7 @@ function onWheel(e: WheelEvent) {
   wheelRest = step.rest
   if (!step.notches) return
   const at = ANCHOR_AT_CURSOR ? local(e) : { x: W / 2, y: H / 2 }
-  setLevel(level + step.notches * GAME_ZOOM.wheelLevelPerNotch, at.x, at.y)
+  setLevel(stepLevel(level, step.notches * GAME_ZOOM.wheelLevelPerNotch), at.x, at.y)
 }
 
 /** This gesture has had two pointers down at once: it never selects. */
@@ -839,6 +953,15 @@ function onPointerDown(e: PointerEvent) {
     const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, level }
   }
+  stopPress()
+  const p = local(e)
+  const label = pointers.size === 1 ? labelAt(p.x, p.y) : null
+  if (label && press.down(p.x, p.y, e.pointerType)) {
+    pressTimer = setTimeout(() => {
+      pressTimer = undefined
+      if (press.timeout()) emit('area-filter', label)
+    }, LONG_PRESS_MS)
+  } else press.up()
   dragging.value = true
 }
 
@@ -846,10 +969,14 @@ function onPointerMove(e: PointerEvent) {
   const p = local(e)
   const last = pointers.get(e.pointerId)
   if (!last) {
-    if (e.pointerType === 'mouse') hot.value = !!hitAt(p.x, p.y, false)
+    if (e.pointerType === 'mouse') hot.value = !!labelAt(p.x, p.y) || !!hitAt(p.x, p.y, false)
     return
   }
   pointers.set(e.pointerId, p)
+  if (press.move(p.x, p.y) || pointers.size > 1) {
+    press.up()
+    stopPress()
+  }
   if (pinch && pointers.size === 2) {
     const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]
     // level = 2 / scale: the fingers' spread scales the map.
@@ -873,8 +1000,14 @@ function onPointerUp(e: PointerEvent) {
   pointers.delete(e.pointerId)
   if (pointers.size < 2) pinch = null
   if (!pointers.size) dragging.value = false
-  if (e.type === 'pointerup' && moved < 4 && !pointers.size && !multi) {
-    emit('select', hitAt(p.x, p.y, e.pointerType !== 'mouse')?.id ?? null)
+  press.up()
+  stopPress()
+  // A long press already filtered: its release is not a click.
+  const clicked = press.click()
+  if (clicked && e.type === 'pointerup' && moved < 4 && !pointers.size && !multi) {
+    const label = labelAt(p.x, p.y)
+    if (label) emit('area-pick', label)
+    else emit('select', hitAt(p.x, p.y, e.pointerType !== 'mouse')?.id ?? null)
   }
   // Let go while moving: glide on at the drag's speed over its last ~60 ms (CSS px per second).
   const now = performance.now()
@@ -911,11 +1044,11 @@ function onKey(e: KeyboardEvent) {
       break
     case '+':
     case '=':
-      setLevel(level - GAME_ZOOM.buttonLevelStep)
+      setLevel(stepLevel(level, -GAME_ZOOM.buttonLevelStep))
       break
     case '-':
     case '_':
-      setLevel(level + GAME_ZOOM.buttonLevelStep)
+      setLevel(stepLevel(level, GAME_ZOOM.buttonLevelStep))
       break
     default:
       return
@@ -946,6 +1079,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
+  stopPress()
   canvasRef.value?.removeEventListener('wheel', onWheel)
   dprQuery?.removeEventListener('change', onDprChange)
   dprQuery = null
@@ -975,6 +1109,7 @@ defineExpose({ centreOn })
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @contextmenu="onContextMenu"
       @keydown="onKey"
     />
   </div>

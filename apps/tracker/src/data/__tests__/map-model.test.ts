@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AREA_LABELS_UP_TO_LEVEL,
+  areaLabelsShownAt,
+  clampLevel,
   clampView,
   DEFAULT_MAP_VIEW_SETTINGS,
+  farthestLevel,
+  levelStop,
   floorGroupInView,
   hoyolabCenter,
   hoyolabLang,
   hoyolabLink,
   HOYOLAB_LANGS,
   indexUrl,
+  keepOnMap,
   kForLevel,
   kindShownAt,
   levelForScale,
@@ -15,9 +21,12 @@ import {
   normalizeMapViewSettings,
   pointStates,
   pxToWorld,
+  regionLabelsShownAt,
   scaleFor,
   searchPoints,
   sliderFor,
+  stepLevel,
+  stopLevel,
   tileIndex,
   tileLevel,
   tileUrl,
@@ -26,7 +35,7 @@ import {
   worldToPx,
   type MapView,
 } from '../map-model'
-import { MAX_MAP_KINDS, SITE_LANGUAGES } from '@gdt/shared/settings'
+import { MAX_MAP_AREAS, MAX_MAP_KINDS, SITE_LANGUAGES } from '@gdt/shared/settings'
 import type { LayerGroup, MapInfo, MapPoint, MapText } from '../map-types'
 import fixture from './fixtures/map-fixture.json'
 
@@ -78,6 +87,73 @@ describe('the game zoom', () => {
     expect(kindShownAt('waypoint', 4.5)).toBe(false)
     expect(kindShownAt('statue', 6)).toBe(true)
     expect(kindShownAt('domain', 6)).toBe(true)
+  })
+
+  it('shows area names past the waypoints, then the region names farther out (R1)', () => {
+    expect(AREA_LABELS_UP_TO_LEVEL).toBe(7)
+    expect(areaLabelsShownAt(4.4)).toBe(false)
+    expect(regionLabelsShownAt(4.4)).toBe(false)
+    expect(areaLabelsShownAt(4.5)).toBe(true)
+    expect(areaLabelsShownAt(6)).toBe(true)
+    expect(areaLabelsShownAt(7)).toBe(true)
+    expect(regionLabelsShownAt(7)).toBe(false)
+    expect(areaLabelsShownAt(7.1)).toBe(false)
+    expect(regionLabelsShownAt(7.1)).toBe(true)
+    expect(regionLabelsShownAt(45)).toBe(true)
+  })
+
+  it('goes out until the whole map fits, never short of the game level 6 (D36)', () => {
+    const unit = uiUnit(1366, 704)
+    const far = farthestLevel(teyvat, 1366, 704, unit)
+    const k = kForLevel(teyvat, far, unit)
+    // At the farthest level the map just fits: as tall as the box (Teyvat is taller than wide here).
+    expect(teyvat.height * k).toBeCloseTo(704, 6)
+    expect(teyvat.width * k).toBeLessThanOrEqual(1366 + 1e-6)
+    expect(far).toBeGreaterThan(6)
+    // A map that already fits at 6 keeps the game range; a box with no size too.
+    expect(farthestLevel({ ...teyvat, width: 100, height: 100 }, 1366, 704, unit)).toBe(6)
+    expect(farthestLevel(teyvat, 0, 0, unit)).toBe(6)
+    expect(clampLevel(30)).toBe(6)
+    expect(clampLevel(30, far)).toBe(30)
+    expect(clampLevel(far + 5, far)).toBe(far)
+    expect(clampLevel(0.2, far)).toBe(1)
+    // A farthest level nearer than 6 never shrinks the game range.
+    expect(clampLevel(5.5, 3)).toBe(5.5)
+  })
+
+  it('keeps a map that fits wholly in view, only past level 6', () => {
+    const box = { width: 1000, height: 600 }
+    // Past 6, the map 400 px wide and 800 px tall in the box: x stays where the whole width shows
+    // (centre between 40000 - 50000 and 50000), y only on the map.
+    const far = { cx: 10, cy: -50, k: 0.01, ...box, level: 20 }
+    expect(keepOnMap({ width: 40000, height: 80000 }, far)).toEqual({ cx: 10, cy: 0 })
+    expect(keepOnMap({ width: 40000, height: 80000 }, { ...far, cx: -20000 }).cx).toBe(-10000)
+    expect(keepOnMap({ width: 40000, height: 80000 }, { ...far, cx: 70000 }).cx).toBe(50000)
+    // Just fitting (the farthest level): centred.
+    expect(keepOnMap({ width: 100000, height: 80000 }, { ...far, cx: 3 }).cx).toBe(50000)
+    // Inside the game's range nothing is centred, the centre just stays on the map.
+    expect(keepOnMap({ width: 40000, height: 80000 }, { ...far, level: 6 })).toEqual({
+      cx: 10,
+      cy: 0,
+    })
+    expect(keepOnMap({ width: 100, height: 100 }, { ...far, cx: 500, cy: 50, level: 3 })).toEqual({
+      cx: 100,
+      cy: 50,
+    })
+  })
+
+  it('steps like the game up to 6, by a factor past it', () => {
+    expect(stepLevel(3.5, 1)).toBe(4.5)
+    expect(stepLevel(5, 1)).toBe(6)
+    expect(stepLevel(1.5, -1)).toBe(1)
+    expect(stepLevel(6, 1)).toBeCloseTo(6 * Math.exp(0.5), 9)
+    expect(stepLevel(stepLevel(6, 1), -1)).toBeCloseTo(6, 9)
+    expect(stepLevel(stepLevel(20, 1 / 12), -1 / 12)).toBeCloseTo(20, 9)
+    for (const level of [1, 3.5, 6, 9, 45])
+      expect(stopLevel(levelStop(level))).toBeCloseTo(level, 9)
+    // Teyvat's far end in a 1366 px window is a few presses past 6.
+    const far = farthestLevel(teyvat, 1366, 704, uiUnit(1366, 704))
+    expect(levelStop(far) - 6).toBeLessThan(5)
   })
 
   it('measures the screen like the game (1.2 px a UI unit at 1080p)', () => {
@@ -354,6 +430,7 @@ describe('saved filters', () => {
       map: 'teyvat',
       kinds: ['waypoint', 'statue', 'domain'],
       hideFound: false,
+      areas: [],
     })
   })
 
@@ -373,11 +450,12 @@ describe('saved filters', () => {
         kinds: ['domain', 'chest', 'waypoint', 'domain'],
         hideFound: true,
       }),
-    ).toEqual({ map: 'teyvat', kinds: ['waypoint', 'domain'], hideFound: true })
+    ).toEqual({ map: 'teyvat', kinds: ['waypoint', 'domain'], hideFound: true, areas: [] })
     expect(normalizeMapViewSettings({ map: 'frost-moon', kinds: [], hideFound: 'yes' })).toEqual({
       map: 'frost-moon',
       kinds: [],
       hideFound: false,
+      areas: [],
     })
   })
 
@@ -390,7 +468,12 @@ describe('saved filters', () => {
     const read = normalizeMapViewSettings(raw)
     expect(read.kinds).toEqual(['waypoint'])
     expect(mapViewToSave({ ...read, kinds: ['waypoint', 'domain'], hideFound: true }, raw)).toEqual(
-      { map: 'teyvat', kinds: ['waypoint', 'domain', 'chest', 'oculus'], hideFound: true },
+      {
+        map: 'teyvat',
+        kinds: ['waypoint', 'domain', 'chest', 'oculus'],
+        hideFound: true,
+        areas: [],
+      },
     )
     // Turning a known kind off still turns it off.
     expect(mapViewToSave({ ...read, kinds: [] }, raw).kinds).toEqual(['chest', 'oculus'])
@@ -399,11 +482,33 @@ describe('saved filters', () => {
       map: 'teyvat',
       kinds: ['waypoint'],
       hideFound: false,
+      areas: [],
     })
     expect(mapViewToSave(read, { kinds: 'x' }).kinds).toEqual(['waypoint'])
     // Never more than the server takes.
     const many = { kinds: Array.from({ length: 80 }, (_, i) => `k${i}`) }
     expect(mapViewToSave(read, many).kinds).toHaveLength(MAX_MAP_KINDS)
+  })
+
+  it('reads and saves the region filter as area ids, in the order picked (R1)', () => {
+    const raw = { map: 'teyvat', kinds: [], hideFound: false, areas: [9, 3, 3, -1, 2.5, '4', 0, 7] }
+    const read = normalizeMapViewSettings(raw)
+    // Whole positive ids, each once; ids this build's data lacks stay (a newer build's areas).
+    expect(read.areas).toEqual([9, 3, 7])
+    expect(mapViewToSave(read, raw)).toEqual({
+      map: 'teyvat',
+      kinds: [],
+      hideFound: false,
+      areas: [9, 3, 7],
+    })
+    // No filter: an empty list, sent so the server's key-by-key merge clears a stored one.
+    expect(mapViewToSave({ ...read, areas: [] }, raw).areas).toEqual([])
+    expect(normalizeMapViewSettings({ map: 'teyvat' }).areas).toEqual([])
+    expect(normalizeMapViewSettings({ areas: 'x' }).areas).toEqual([])
+    // Never more than the server takes.
+    const many = normalizeMapViewSettings({ areas: Array.from({ length: 600 }, (_, i) => i + 1) })
+    expect(many.areas).toHaveLength(MAX_MAP_AREAS)
+    expect(mapViewToSave(many, null).areas).toHaveLength(MAX_MAP_AREAS)
   })
 
   it('checks the map against the maps loaded', () => {

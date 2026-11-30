@@ -9,6 +9,7 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
 import {
   MAX_FAVORITE_CHARACTERS,
+  MAX_MAP_AREAS,
   MAX_MAP_KINDS,
   MAX_PROGRESSION_GRAPHS,
   SITE_LANGUAGES,
@@ -321,6 +322,11 @@ export const userSettingsPatch = z
           .max(MAX_MAP_KINDS)
           .refine((kinds) => new Set(kinds).size === kinds.length, 'Each kind once'),
         hideFound: z.boolean(),
+        areas: z
+          .array(z.number().int().positive())
+          .max(MAX_MAP_AREAS)
+          .refine((areas) => new Set(areas).size === areas.length, 'Each area once')
+          .optional(),
       })
       .strict()
       .nullable(),

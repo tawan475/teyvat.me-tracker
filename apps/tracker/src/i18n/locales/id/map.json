@@ -1,5 +1,4 @@
 {
-  "pickMap": "Peta",
   "menu": "Yang ditampilkan peta",
   "search": "Cari",
   "searchPlaceholder": "Cari tempat",
@@ -55,5 +54,10 @@
   "allTitle": "Nyalakan semua jenis di grup ini",
   "groupFound": "{have}/{total} ditemukan",
   "kindsOn": "{n} aktif",
-  "exploredTitle": "{name} · Kemajuan Eksplorasi {n}"
+  "exploredTitle": "{name} · Kemajuan Eksplorasi {n}",
+  "filterHint": "Klik kanan untuk memfilter",
+  "onlyIn": "Hanya di {names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "Hapus filter wilayah"
 }

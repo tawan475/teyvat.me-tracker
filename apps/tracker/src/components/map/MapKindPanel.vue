@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
-import { Search, X } from 'lucide-vue-next'
+import { Funnel, Search, X } from 'lucide-vue-next'
 import FilterChip from '@/components/ui/FilterChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
@@ -9,14 +9,16 @@ import { MAP_MARKS } from '@/data/map-model'
 import { groupFound, type HideFoundBlock, type MenuGroup } from '@/data/map-page'
 import type { PointKind } from '@/data/map-types'
 import { formatNumber } from '@/lib/format'
+import { t } from '@/i18n'
 
 /**
  * The rail's flyout (design G2), also the phone sheet's body (H-phone):
  * one kind group's tiles in two columns (the game's mark, name, count),
  * "All", Hide found and the group's found count; or, for Search, the search
  * field and its results. `closable` adds the × (the desktop flyout).
- * Counts are the page's, taken over the points it passes (a region filter
- * later narrows them there).
+ * Counts are the page's, taken over the points it passes (the region
+ * filter narrows them there). While a filter is on, `only` names it on an
+ * "Only in …" line with × (`clear`), design R1.
  */
 export interface SearchResult {
   id: number
@@ -38,6 +40,8 @@ const props = defineProps<{
   /** Results beyond those listed. */
   more: number
   closable?: boolean
+  /** The region filter's names (the first few) and how many more; null without a filter. */
+  only?: { names: readonly string[]; more: number } | null
 }>()
 const query = defineModel<string>('query', { default: '' })
 const emit = defineEmits<{
@@ -46,12 +50,19 @@ const emit = defineEmits<{
   hide: []
   pick: [id: number]
   close: []
+  clear: []
 }>()
 
 const markOf = (kind: PointKind) => mapMarkUrl(MAP_MARKS[kind].sprite)
 const found = computed(() => (props.group ? groupFound(props.group) : null))
 const allOn = computed(() => !!props.group?.kinds.every((row) => props.kinds.includes(row.kind)))
 const field = useTemplateRef<HTMLInputElement>('field')
+const onlyText = computed(() => {
+  if (!props.only) return ''
+  const names = props.only.names.join(t('map.listSeparator'))
+  const line = t('map.onlyIn', { names })
+  return props.only.more ? `${line} ${t('map.onlyInMore', { n: props.only.more })}` : line
+})
 
 function all() {
   if (props.group)
@@ -91,6 +102,14 @@ watch(() => props.group === null, focusField)
         <X class="size-4" aria-hidden="true" />
       </UiIconButton>
     </div>
+
+    <p v-if="only" class="flex min-w-0 items-center gap-2 text-sm">
+      <Funnel class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+      <span class="min-w-0 flex-1 truncate" :title="onlyText">{{ onlyText }}</span>
+      <UiIconButton :label="$t('map.clearFilter')" @click="$emit('clear')">
+        <X class="size-4" aria-hidden="true" />
+      </UiIconButton>
+    </p>
 
     <template v-if="!group">
       <label class="relative block">

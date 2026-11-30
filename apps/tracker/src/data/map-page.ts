@@ -219,6 +219,52 @@ export interface ExploreAreaRow {
   exploreTotal: unknown
 }
 
+/** The level-1 rows by `area1` (the first row of each), with their scene, city and total. */
+function topAreaRows(
+  areaRows: readonly ExploreAreaRow[],
+): Map<number, { scene: number; city: number; total: number }> {
+  const top = new Map<number, { scene: number; city: number; total: number }>()
+  for (const row of areaRows) {
+    if (Number(row.level) !== 1) continue
+    const area1 = Number(row.area1)
+    if (!area1 || top.has(area1)) continue
+    top.set(area1, {
+      scene: Number(row.scene) || 0,
+      city: Number(row.city) || 0,
+      total: Number(row.exploreTotal) || 0,
+    })
+  }
+  return top
+}
+
+/**
+ * Each region's level-1 areas (the region filter's "a nation = all its
+ * areas in its scenes"), matched the way `regionExploration` matches: the
+ * world city of the area the region's centre lies in, that city's areas on
+ * the region's own scenes, in the game data's order. A region with no city
+ * gets an empty list.
+ */
+export function regionAreaLists(
+  regions: readonly MapRegion[],
+  points: readonly MapPoint[],
+  areaRows: readonly ExploreAreaRow[],
+): Map<number, number[]> {
+  const top = topAreaRows(areaRows)
+  const pointById = new Map(points.map((p) => [p.id, p]))
+  const out = new Map<number, number[]>()
+  for (const region of regions) {
+    const city = top.get(regionArea(region, points, pointById))?.city ?? 0
+    const areas: number[] = []
+    if (city) {
+      for (const [area1, row] of top) {
+        if (row.city === city && region.scenes.includes(row.scene)) areas.push(area1)
+      }
+    }
+    out.set(region.id, areas)
+  }
+  return out
+}
+
 /**
  * Each region's exploration percent, the World page's way (`areaPercent`
  * per area, then the average). MapTagData names no city, so a region is
@@ -235,17 +281,7 @@ export function regionExploration(
 ): Map<number, number | null> {
   const out = new Map<number, number | null>()
   if (!explore) return out
-  const top = new Map<number, { scene: number; city: number; total: number }>()
-  for (const row of areaRows) {
-    if (Number(row.level) !== 1) continue
-    const area1 = Number(row.area1)
-    if (!area1 || top.has(area1)) continue
-    top.set(area1, {
-      scene: Number(row.scene) || 0,
-      city: Number(row.city) || 0,
-      total: Number(row.exploreTotal) || 0,
-    })
-  }
+  const top = topAreaRows(areaRows)
   const pointById = new Map(points.map((p) => [p.id, p]))
   for (const region of regions) {
     const city = top.get(regionArea(region, points, pointById))?.city ?? 0
@@ -316,6 +352,177 @@ export interface RegionLabel {
   name: string
   /** The % text ("87.3%"); null without exploration. */
   percent: string | null
+}
+
+// ---- areas on the map and the region filter (design R1) ---------------------------------------
+
+/** The zoom level a left-clicked area name centres at: closer than a region's (4). */
+export const AREA_ZOOM_LEVEL = 3
+
+/**
+ * Each level-1 area's centre on one scene: the mean position of its surface
+ * points there (floor 0). Areas without such points are absent (not drawn).
+ */
+export function areaCentres(
+  points: readonly MapPoint[],
+  scene: number,
+): Map<number, { x: number; z: number }> {
+  const sums = new Map<number, { x: number; z: number; n: number }>()
+  for (const p of points) {
+    if (p.scene !== scene || p.floor || !p.area) continue
+    const sum = sums.get(p.area)
+    if (sum) {
+      sum.x += p.x
+      sum.z += p.z
+      sum.n++
+    } else sums.set(p.area, { x: p.x, z: p.z, n: 1 })
+  }
+  const out = new Map<number, { x: number; z: number }>()
+  for (const [area, sum] of sums) out.set(area, { x: sum.x / sum.n, z: sum.z / sum.n })
+  return out
+}
+
+/**
+ * Each level-1 area's exploration percent, as the World page shows it per
+ * area (`areaPercent` of the captured figure over the area's total); an
+ * area the capture doesn't name, or one without a total, is absent (no %).
+ */
+export function areaExploration(
+  areaRows: readonly ExploreAreaRow[],
+  explore: Readonly<Record<string, number>> | null | undefined,
+): Map<number, number> {
+  const out = new Map<number, number>()
+  if (!explore) return out
+  for (const [area1, row] of topAreaRows(areaRows)) {
+    const have = explore[String(area1)]
+    if (typeof have !== 'number') continue
+    const percent = areaPercent(have, row.total)
+    if (percent !== null) out.set(area1, percent)
+  }
+  return out
+}
+
+/** An area name drawn on the map (MapCanvas `areaLabels`): left-click centres, right-click filters. */
+export interface AreaLabel extends RegionLabel {
+  area: number
+}
+
+/**
+ * The area names for one map: every level-1 area with surface points on its
+ * scene and a name, at its centre (`areaCentres`), with its % when known.
+ */
+export function areaLabels(
+  points: readonly MapPoint[],
+  scene: number,
+  name: (area: number) => string,
+  percents: ReadonlyMap<number, number>,
+  pct: (n: number) => string,
+): AreaLabel[] {
+  const out: AreaLabel[] = []
+  for (const [area, at] of areaCentres(points, scene)) {
+    const label = name(area)
+    if (!label) continue
+    const percent = percents.get(area)
+    out.push({
+      area,
+      x: at.x,
+      z: at.z,
+      name: label,
+      percent: percent === undefined ? null : pct(percent),
+    })
+  }
+  return out
+}
+
+/**
+ * Right-click on a region card or an area name (R1): `areas` (a region's,
+ * or one area) go into the filter, or out of it when all of them are in
+ * already. Added ones go to the end, so the list keeps the order picked.
+ * An empty `areas` changes nothing.
+ */
+export function toggleAreas(list: readonly number[], areas: readonly number[]): number[] {
+  if (!areas.length) return [...list]
+  const held = new Set(list)
+  if (areas.every((a) => held.has(a))) {
+    const out = new Set(areas)
+    return list.filter((a) => !out.has(a))
+  }
+  const next = [...list]
+  for (const a of areas) {
+    if (!held.has(a)) {
+      held.add(a)
+      next.push(a)
+    }
+  }
+  return next
+}
+
+/** Whether a region is in the filter (its card's ring): all of its areas are, and it has some. */
+export function regionFiltered(areas: readonly number[], filter: ReadonlySet<number>): boolean {
+  return areas.length > 0 && areas.every((a) => filter.has(a))
+}
+
+/** The filter as the menus use it: null without one (every point). */
+export function filterSet(list: readonly number[]): ReadonlySet<number> | null {
+  return list.length ? new Set(list) : null
+}
+
+/**
+ * The points the canvas gets under a filter: those inside its areas, and
+ * the selected point wherever it is (it stays, like with Hide found).
+ */
+export function keepInAreas(
+  points: readonly MapPoint[],
+  areas: ReadonlySet<number> | null,
+  selected: number | null,
+): readonly MapPoint[] {
+  return areas ? points.filter((p) => p.id === selected || areas.has(p.area)) : points
+}
+
+/** A region the filter's names can use: its id, name and areas. */
+export interface FilterRegion {
+  id: number
+  name: string
+  areas: readonly number[]
+}
+
+/**
+ * The names of what the filter holds, in the order picked: a region whose
+ * areas are all in it by its name (once, where its first area was picked),
+ * any other area by its own name. Unnamed areas are left out.
+ */
+export function filterNames(
+  list: readonly number[],
+  regions: readonly FilterRegion[],
+  areaName: (area: number) => string,
+): string[] {
+  const held = new Set(list)
+  const whole = regions.filter((r) => regionFiltered(r.areas, held))
+  const named = new Set<number>()
+  const out: string[] = []
+  for (const area of list) {
+    const region = whole.find((r) => r.areas.includes(area))
+    if (region) {
+      if (named.has(region.id)) continue
+      named.add(region.id)
+      out.push(region.name)
+      continue
+    }
+    const name = areaName(area)
+    if (name) out.push(name)
+  }
+  return out
+}
+
+/** Names the "Only in" line shows before "+N". */
+export const FILTER_NAMES_SHOWN = 3
+
+/** The "Only in" line's names: the first few, and how many more ("+N"). */
+export function filterLine(
+  names: readonly string[],
+  shown = FILTER_NAMES_SHOWN,
+): { names: string[]; more: number } {
+  return { names: names.slice(0, shown), more: Math.max(0, names.length - shown) }
 }
 
 // ---- floors ---------------------------------------------------------------------------------

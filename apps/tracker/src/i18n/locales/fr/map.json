@@ -1,5 +1,4 @@
 {
-  "pickMap": "Carte",
   "menu": "Ce que montre la carte",
   "search": "Rechercher",
   "searchPlaceholder": "Rechercher un lieu",
@@ -55,5 +54,10 @@
   "allTitle": "Activer tous les types de ce groupe",
   "groupFound": "{have}/{total} trouvés",
   "kindsOn": "{n} activés",
-  "exploredTitle": "{name} · Exploration {n}"
+  "exploredTitle": "{name} · Exploration {n}",
+  "filterHint": "Clic droit pour filtrer",
+  "onlyIn": "Uniquement dans {names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "Retirer le filtre des régions"
 }

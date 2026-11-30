@@ -22,20 +22,27 @@ import {
   loadTileIndex,
 } from '@/data/map-data'
 import {
-  clampLevel,
   GAME_ZOOM,
   hoyolabLink,
   pointName,
   pointStates,
   searchPoints,
+  stepLevel,
   type PointState,
   type TileIndex,
 } from '@/data/map-model'
 import {
+  AREA_ZOOM_LEVEL,
+  areaExploration,
+  areaLabels as makeAreaLabels,
   entranceLines,
+  filterLine,
+  filterNames,
+  filterSet,
   floorChoices,
   hiddenByZoom,
   hideFoundBlock,
+  keepInAreas,
   mapOfPoint,
   menuGroups,
   parsePointId,
@@ -43,10 +50,14 @@ import {
   pointLink,
   pointsInAreas,
   REGION_ZOOM_LEVEL,
+  regionAreaLists,
   regionCards,
   regionExploration,
+  regionFiltered,
   shownPoints,
   TEYVAT_MAP_ID,
+  toggleAreas,
+  type AreaLabel,
   type RegionCard,
   type RegionLabel,
 } from '@/data/map-page'
@@ -70,8 +81,10 @@ import { useMapSettings } from './map-settings'
  * then G2 for the menus): the icon rail with one flyout (search, a kind
  * group's tiles with counts, Hide found), the foldable region panel
  * (Teyvat's regions and the other maps; picking one centres the map there,
- * as in the game), region names with exploration % once zoomed out, the
- * canvas, zoom buttons, the floor picker and the selected point's card. On
+ * as in the game), area names with exploration % at mid zoom and region
+ * names farther out, the region filter (R1: right-click a region card or an
+ * area name; the flyout counts and the markers follow, "Only in …" names
+ * it), the canvas, zoom buttons, the floor picker and the selected point's card. On
  * phones the rail and the region panel are bottom sheets (H-phone).
  * `account`: whose progress it shows (an account context is provided
  * around it then: views/MapAppPage.vue, the guest
@@ -109,9 +122,10 @@ const explorationRes = useResource(
   async (account) =>
     account?.latest ? ((await loadCapturedCollections(account)).exploration?.value ?? null) : null,
 )
+/** The world areas' rows: regions' exploration and their areas (the region filter, R1). */
 const areaRowsRes = useResource(
-  () => !!explorationRes.data.value?.explore,
-  (need) => (need ? loadExploreAreas().catch(() => []) : Promise.resolve([])),
+  () => 0,
+  () => loadExploreAreas().catch(() => []),
 )
 const states = computed<ReadonlyMap<number, PointState>>(() =>
   pointStates(data.value?.points ?? [], props.account ? explorationRes.data.value : null),
@@ -250,10 +264,11 @@ const lines = computed(() => {
 // ---- the menu -----------------------------------------------------------------------------
 
 /**
- * The level-1 areas the menu counts in; null = the whole map. The region
- * filter (G2b, not built yet) sets it; counts and the flyout follow.
+ * The region filter (R1): the level-1 areas picked, in the order picked,
+ * saved with the view; null = none (the whole map). The flyout's counts
+ * and the markers follow it.
  */
-const areaFilter = ref<ReadonlySet<number> | null>(null)
+const areaFilter = computed(() => filterSet(settings.value.areas))
 const groups = computed(() =>
   map.value && data.value
     ? menuGroups(map.value, pointsInAreas(data.value.points, areaFilter.value), states.value)
@@ -286,7 +301,12 @@ function toggleHide() {
   save({ ...settings.value, hideFound: !settings.value.hideFound })
 }
 const points = computed(() =>
-  shownPoints(data.value?.points ?? [], states.value, settings.value.hideFound, selected.value),
+  shownPoints(
+    keepInAreas(data.value?.points ?? [], areaFilter.value, selected.value),
+    states.value,
+    settings.value.hideFound,
+    selected.value,
+  ),
 )
 const showHint = computed(() => hiddenByZoom(settings.value.kinds, zoomLevel.value))
 
@@ -336,6 +356,12 @@ const percents = computed(() =>
 const regionLists = computed(() =>
   data.value ? regionCards(data.value, text.value, percents.value) : { teyvat: [], other: [] },
 )
+/** Each region's level-1 areas: what right-clicking its card puts in the filter. */
+const regionAreas = computed(() =>
+  data.value
+    ? regionAreaLists(data.value.regions, data.value.points, areaRowsRes.data.value ?? [])
+    : new Map<number, number[]>(),
+)
 /** The region picked last ("current", as in the game); null until one is, or on another map. */
 const currentRegion = ref<number | null>(null)
 const regionTab = ref<'teyvat' | 'other'>('teyvat')
@@ -378,6 +404,62 @@ function pickRegion(card: RegionCard) {
 }
 
 const pct = (n: number) => `${formatNumber(n)}%`
+
+// ---- the region filter (R1) ---------------------------------------------------------------
+
+function saveAreas(areas: number[]) {
+  save({ ...settings.value, areas })
+}
+/** Right-click a region card: all of its areas in or out. */
+function filterRegion(card: RegionCard) {
+  const areas = regionAreas.value.get(card.id) ?? []
+  if (areas.length) saveAreas(toggleAreas(settings.value.areas, areas))
+}
+/** Right-click an area name on the map: that area in or out. */
+function filterArea(label: AreaLabel) {
+  saveAreas(toggleAreas(settings.value.areas, [label.area]))
+}
+/** Left-click an area name: the map centres on it, closer in. */
+function pickArea(label: AreaLabel) {
+  canvas.value?.centreOn(label.x, label.z, AREA_ZOOM_LEVEL)
+}
+const filteredCards = computed(() => {
+  const held = areaFilter.value
+  const out = new Set<number>()
+  if (!held) return out
+  for (const card of [...regionLists.value.teyvat, ...regionLists.value.other]) {
+    if (regionFiltered(regionAreas.value.get(card.id) ?? [], held)) out.add(card.id)
+  }
+  return out
+})
+const areaName = (area: number) => places.value?.get(area)?.area ?? ''
+/** The flyout's "Only in …" line: regions and areas by name, in the order picked. */
+const onlyIn = computed(() => {
+  if (!areaFilter.value) return null
+  const regions = [...regionLists.value.teyvat, ...regionLists.value.other].map((c) => ({
+    id: c.id,
+    name: c.name,
+    areas: regionAreas.value.get(c.id) ?? [],
+  }))
+  return filterLine(filterNames(settings.value.areas, regions, areaName))
+})
+
+/** The current map's area names for the canvas (mid zoom), each with its % when known. */
+const areaLabels = computed<AreaLabel[]>(() =>
+  data.value && map.value
+    ? makeAreaLabels(
+        data.value.points,
+        map.value.scene,
+        areaName,
+        areaExploration(
+          areaRowsRes.data.value ?? [],
+          props.account ? explorationRes.data.value?.explore : null,
+        ),
+        pct,
+      )
+    : [],
+)
+
 /** The current map's region names for the canvas, shown when zoomed out. */
 const regionLabels = computed<RegionLabel[]>(() =>
   [...regionLists.value.teyvat, ...regionLists.value.other]
@@ -422,7 +504,8 @@ async function copyLink(event: MouseEvent) {
 
 const progressName = computed(() => (props.account ? accounts.displayName(props.account) : ''))
 const canvasLabel = computed(() => t('map.canvas', { map: map.value ? mapName(map.value.id) : '' }))
-const zoomBy = (step: number) => (zoomLevel.value = clampLevel(zoomLevel.value + step))
+/** The canvas clamps the far end (it knows the box): out until the whole map fits. */
+const zoomBy = (step: number) => (zoomLevel.value = stepLevel(zoomLevel.value, step))
 const railGroup = computed(() => groupOf(flyout.value))
 const sheetGroup = computed(() => groupOf(sheetPick.value))
 const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
@@ -440,6 +523,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
     <h1 class="sr-only">{{ $t('shell.page.map') }}</h1>
     <!-- The bar: the public page's own (solid, no blur, like the app's), or a row under the app's. -->
     <header
+      v-if="frame === 'public' || !wide"
       class="flex shrink-0 items-center gap-2 border-b border-border-default sm:gap-3"
       :class="
         frame === 'public'
@@ -460,7 +544,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         <span class="truncate">{{ placeLabel }}</span>
         <ChevronDown class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
       </button>
-      <div class="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+      <div v-if="frame === 'public'" class="ml-auto flex min-w-0 shrink-0 items-center gap-2">
         <span
           v-if="account"
           class="flex min-w-0 items-center gap-1.5 text-sm"
@@ -514,8 +598,11 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             :lines="lines"
             :label="canvasLabel"
             :region-labels="regionLabels"
+            :area-labels="areaLabels"
             @select="onSelect"
             @floor-group="onFloorGroup"
+            @area-pick="pickArea"
+            @area-filter="filterArea"
           />
 
           <UiError
@@ -552,12 +639,14 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :block="hideBlock"
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
+                :only="onlyIn"
                 closable
                 @kind="toggleKind"
                 @all="setKinds"
                 @hide="toggleHide"
                 @pick="pickResult"
                 @close="flyout = null"
+                @clear="saveAreas([])"
               />
             </UiPanel>
           </div>
@@ -599,7 +688,9 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                   :other="regionLists.other"
                   :teyvat-name="teyvatName"
                   :current="currentRegion"
+                  :filtered="filteredCards"
                   @pick="pickRegion"
+                  @filter="filterRegion"
                 >
                   <template #end>
                     <UiIconButton
@@ -683,10 +774,12 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :block="hideBlock"
         :results="results"
         :more="Math.max(0, found.length - results.length)"
+        :only="onlyIn"
         @kind="toggleKind"
         @all="setKinds"
         @hide="toggleHide"
         @pick="pickResult"
+        @clear="saveAreas([])"
       />
       <template v-if="!account">
         <p class="mt-4 text-sm text-text-secondary">{{ $t('map.savedHereTitle') }}</p>
@@ -709,7 +802,9 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :other="regionLists.other"
         :teyvat-name="teyvatName"
         :current="currentRegion"
+        :filtered="filteredCards"
         @pick="pickRegion"
+        @filter="filterRegion"
       />
     </UiModal>
   </div>

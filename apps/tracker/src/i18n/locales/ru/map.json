@@ -1,5 +1,4 @@
 {
-  "pickMap": "Карта",
   "menu": "Что показывает карта",
   "search": "Поиск",
   "searchPlaceholder": "Поиск мест",
@@ -55,5 +54,10 @@
   "allTitle": "Включить все виды этой группы",
   "groupFound": "Найдено: {have}/{total}",
   "kindsOn": "Включено: {n}",
-  "exploredTitle": "{name} · Прогресс исследования {n}"
+  "exploredTitle": "{name} · Прогресс исследования {n}",
+  "filterHint": "Правый клик — фильтр",
+  "onlyIn": "Только: {names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "Сбросить фильтр регионов"
 }

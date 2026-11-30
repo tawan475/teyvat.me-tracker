@@ -1,5 +1,4 @@
 {
-  "pickMap": "Harita",
   "menu": "Haritada gösterilenler",
   "search": "Ara",
   "searchPlaceholder": "Yer ara",
@@ -55,5 +54,10 @@
   "allTitle": "Bu gruptaki her türü aç",
   "groupFound": "{have}/{total} bulundu",
   "kindsOn": "{n} açık",
-  "exploredTitle": "{name} · Keşif İlerlemesi {n}"
+  "exploredTitle": "{name} · Keşif İlerlemesi {n}",
+  "filterHint": "Filtrelemek için sağ tıklayın",
+  "onlyIn": "Yalnızca {names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "Bölge filtresini temizle"
 }

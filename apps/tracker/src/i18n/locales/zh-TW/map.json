@@ -1,5 +1,4 @@
 {
-  "pickMap": "地圖",
   "menu": "地圖顯示內容",
   "search": "搜尋",
   "searchPlaceholder": "搜尋地點",
@@ -55,5 +54,10 @@
   "allTitle": "開啟此組的所有種類",
   "groupFound": "已發現 {have}/{total}",
   "kindsOn": "已開啟 {n} 項",
-  "exploredTitle": "{name} · 探索度 {n}"
+  "exploredTitle": "{name} · 探索度 {n}",
+  "filterHint": "按右鍵以篩選",
+  "onlyIn": "僅限{names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": "、",
+  "clearFilter": "清除地區篩選"
 }

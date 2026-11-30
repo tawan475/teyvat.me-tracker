@@ -10,7 +10,7 @@
  * of the game.
  */
 import type { GiExploration } from '@gdt/shared'
-import { MAX_MAP_KINDS, type SiteLanguage } from '@gdt/shared/settings'
+import { MAX_MAP_AREAS, MAX_MAP_KINDS, type SiteLanguage } from '@gdt/shared/settings'
 import { FLOOR_REV, MAP_HOST } from './map-host'
 import type {
   FloorPicture,
@@ -76,9 +76,23 @@ export function kindShownAt(kind: PointKind, level: number): boolean {
   return level <= SHOW_POINTS_UP_TO_LEVEL[kind] + 1e-6
 }
 
-/** Region names show on the map once zoomed out past the waypoints' level (T4, design G2). */
+/**
+ * The farthest level the area names show at (design R1): from the
+ * waypoints' level out to this one, each level-1 area's name; farther out,
+ * the region (nation) names. Measured on Teyvat's 65 named areas: at 7 no
+ * two names meet at 1366 or 1920 px wide; at 8 three pairs do at 1366 (at
+ * 390 px three pairs meet from 6 on).
+ */
+export const AREA_LABELS_UP_TO_LEVEL = 7
+
+/** Area names show on the map past the waypoints' level, up to `AREA_LABELS_UP_TO_LEVEL`. */
+export function areaLabelsShownAt(level: number): boolean {
+  return !kindShownAt('waypoint', level) && level <= AREA_LABELS_UP_TO_LEVEL + 1e-6
+}
+
+/** Region names show on the map farther out than the area names (T4, design G2; R1). */
 export function regionLabelsShownAt(level: number): boolean {
-  return !kindShownAt('waypoint', level)
+  return !kindShownAt('waypoint', level) && !areaLabelsShownAt(level)
 }
 
 /** The slider (0 = far, 1 = near) moves 1 / scale linearly between the map's limits. */
@@ -95,8 +109,30 @@ export function sliderFor(scale: number): number {
 export const levelForScale = (scale: number): number => 2 / scale
 export const scaleForLevel = (level: number): number => 2 / level
 
-export function clampLevel(level: number): number {
-  return Math.min(GAME_ZOOM.maxLevel, Math.max(GAME_ZOOM.minLevel, level))
+/**
+ * The view centre (maxZoom px) kept on the map. Past the game's level 6
+ * (zoomed out to see the whole map, D36), on an axis where the whole map
+ * fits in the box the map is kept wholly inside the box instead (at the
+ * farthest level that leaves it centred, all of it in view). Inside 1..6
+ * the centre only stays on the map, as before.
+ */
+export function keepOnMap(
+  map: Pick<MapInfo, 'width' | 'height'>,
+  view: { cx: number; cy: number; k: number; width: number; height: number; level: number },
+): { cx: number; cy: number } {
+  const far = view.level > GAME_ZOOM.maxLevel && view.k > 0
+  const axis = (c: number, size: number, box: number) => {
+    if (!far || size * view.k > box + 1e-6) return Math.min(size, Math.max(0, c))
+    const half = box / 2 / view.k
+    // Rounding at the exact fit can leave the range empty: the middle then.
+    return size - half > half ? size / 2 : Math.min(half, Math.max(size - half, c))
+  }
+  return { cx: axis(view.cx, map.width, view.width), cy: axis(view.cy, map.height, view.height) }
+}
+
+/** A level inside 1 .. `max` (the game's 6 unless the view's own farthest level is given). */
+export function clampLevel(level: number, max: number = GAME_ZOOM.maxLevel): number {
+  return Math.min(Math.max(GAME_ZOOM.maxLevel, max), Math.max(GAME_ZOOM.minLevel, level))
 }
 
 /**
@@ -116,6 +152,43 @@ export function kFor(map: MapInfo, scale: number, unit: number): number {
 /** `kFor` at a zoom level (1 in .. 6 out). */
 export function kForLevel(map: MapInfo, level: number, unit: number): number {
   return kFor(map, scaleForLevel(level), unit)
+}
+
+/**
+ * Past the game's level 6 (D36) a zoom step multiplies the level instead of
+ * adding to it, so the far end (about 45 on Teyvat in a 1366 px window) is
+ * a few button presses away, not forty: one step there is e^(1/2) ≈ 1.65×.
+ * Inside 1..6 a step is the game's own.
+ */
+export const FAR_STEPS_PER_E = 2
+
+/** A level as a position on the zoom's steps (the same number up to 6). */
+export function levelStop(level: number): number {
+  const far = GAME_ZOOM.maxLevel
+  return level <= far ? level : far + FAR_STEPS_PER_E * Math.log(level / far)
+}
+
+/** `levelStop` back to a level. */
+export function stopLevel(stop: number): number {
+  const far = GAME_ZOOM.maxLevel
+  return stop <= far ? stop : far * Math.exp((stop - far) / FAR_STEPS_PER_E)
+}
+
+/** A level moved by `delta` zoom steps (wheel notches, buttons, keys); never nearer than level 1. */
+export function stepLevel(level: number, delta: number): number {
+  return Math.max(GAME_ZOOM.minLevel, stopLevel(levelStop(level) + delta))
+}
+
+/**
+ * The farthest level for a box of `width` × `height` CSS px: the level at
+ * which the whole map fits in it (D36), or the game's 6 when the map
+ * already fits there. The game's levels 1-6 stay as they are inside it.
+ */
+export function farthestLevel(map: MapInfo, width: number, height: number, unit: number): number {
+  if (!(width > 0) || !(height > 0)) return GAME_ZOOM.maxLevel
+  // k is inversely proportional to the level: the map is width · k(1) / level px wide.
+  const k1 = kForLevel(map, 1, unit)
+  return Math.max(GAME_ZOOM.maxLevel, (map.width * k1) / width, (map.height * k1) / height)
 }
 
 // ---- tiles ----------------------------------------------------------------------------------
@@ -552,21 +625,44 @@ export interface MapViewSettings {
   map: string
   kinds: PointKind[]
   hideFound: boolean
+  /** The region filter's level-1 area ids, in the order picked; empty = no filter. */
+  areas: number[]
 }
 
 /** Frozen all the way down: copy `kinds` before changing it. */
 export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<
-  Omit<MapViewSettings, 'kinds'> & { kinds: readonly PointKind[] }
+  Omit<MapViewSettings, 'kinds' | 'areas'> & {
+    kinds: readonly PointKind[]
+    areas: readonly number[]
+  }
 > = Object.freeze({
   map: 'teyvat',
   kinds: Object.freeze([...POINT_KINDS]),
   hideFound: false,
+  areas: Object.freeze([] as number[]),
 })
+
+/**
+ * The saved region filter's area ids: positive whole numbers, each once,
+ * in their order, at most `MAX_MAP_AREAS` (the server's own check). Ids
+ * this build's data doesn't have stay (a newer build's areas, L2).
+ */
+export function mapAreaIds(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return []
+  const out: number[] = []
+  for (const id of raw) {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0 || out.includes(id)) continue
+    out.push(id)
+    if (out.length >= MAX_MAP_AREAS) break
+  }
+  return out
+}
 
 /**
  * Reads saved filters of any age: unknown maps fall back to the default,
  * unknown kinds are dropped (kinds keep the menu's order, no repeats; an
- * empty list stays empty: the visitor turned every kind off).
+ * empty list stays empty: the visitor turned every kind off); the region
+ * filter's areas through `mapAreaIds` (none when absent).
  */
 export function normalizeMapViewSettings(
   raw: unknown,
@@ -582,7 +678,7 @@ export function normalizeMapViewSettings(
     : [...DEFAULT_MAP_VIEW_SETTINGS.kinds]
   const hideFound =
     typeof value.hideFound === 'boolean' ? value.hideFound : DEFAULT_MAP_VIEW_SETTINGS.hideFound
-  return { map, kinds, hideFound }
+  return { map, kinds, hideFound, areas: mapAreaIds(value.areas) }
 }
 
 /** A kind name the `mapView` setting takes (the server's own check, @gdt/shared api.ts). */
@@ -597,7 +693,7 @@ const SAVED_KIND = /^[a-z][a-zA-Z0-9]{0,31}$/
 export function mapViewToSave(
   next: MapViewSettings,
   raw: unknown,
-): { map: string; kinds: string[]; hideFound: boolean } {
+): { map: string; kinds: string[]; hideFound: boolean; areas: number[] } {
   const known = new Set<string>(POINT_KINDS)
   const kinds: string[] = [...next.kinds]
   const stored = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).kinds : null
@@ -607,7 +703,14 @@ export function mapViewToSave(
       if (!kinds.includes(kind)) kinds.push(kind)
     }
   }
-  return { map: next.map, kinds: kinds.slice(0, MAX_MAP_KINDS), hideFound: next.hideFound }
+  return {
+    map: next.map,
+    kinds: kinds.slice(0, MAX_MAP_KINDS),
+    hideFound: next.hideFound,
+    // Always sent, [] for none: the server merges settings objects key by key, so a key left
+    // out would keep the filter stored before.
+    areas: mapAreaIds(next.areas),
+  }
 }
 
 // ---- the canvas renderer's pure parts (components/map/MapCanvas.vue) ------------------------
@@ -809,7 +912,8 @@ export interface PendingCentre {
  * The view a newly opened map starts at. A pending centre for this map wins,
  * at its level if it gave one; else the middle of the map's points (px, py
  * in maxZoom px), or the map's middle when it has none. The level otherwise
- * is `startLevel` (the parent's v-model), clamped.
+ * is `startLevel` (the parent's v-model), clamped to 1 .. `maxLevel` (the
+ * box's farthest level, `farthestLevel`; the game's 6 by default).
  */
 export function openView(
   map: MapInfo,
@@ -817,12 +921,13 @@ export function openView(
   py: ArrayLike<number>,
   startLevel: number,
   pending?: PendingCentre | null,
+  maxLevel: number = GAME_ZOOM.maxLevel,
 ): OpenView {
   if (pending && pending.mapId === map.id) {
     const at = worldToPx(map, pending.x, pending.z)
-    return { cx: at.px, cy: at.py, level: clampLevel(pending.level ?? startLevel) }
+    return { cx: at.px, cy: at.py, level: clampLevel(pending.level ?? startLevel, maxLevel) }
   }
-  const level = clampLevel(startLevel)
+  const level = clampLevel(startLevel, maxLevel)
   if (!px.length) return { cx: map.width / 2, cy: map.height / 2, level }
   let x0 = Infinity
   let x1 = -Infinity

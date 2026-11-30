@@ -219,4 +219,15 @@ describe('the map view setting', () => {
     ]
     for (const mapView of bad) expect(userSettingsPatch.safeParse({ mapView }).success).toBe(false)
   })
+
+  it('takes an optional region filter of area ids (R1)', () => {
+    const ok = [[], [3], [9, 3, 7], Array.from({ length: 500 }, (_, i) => i + 1)]
+    for (const areas of ok) {
+      expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, areas } }).success).toBe(true)
+    }
+    const bad = [[3, 3], [0], [-1], [1.5], ['3'], 'x', Array.from({ length: 501 }, (_, i) => i + 1)]
+    for (const areas of bad) {
+      expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, areas } }).success).toBe(false)
+    }
+  })
 })

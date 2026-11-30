@@ -1,5 +1,4 @@
 {
-  "pickMap": "マップ",
   "menu": "マップの表示内容",
   "search": "検索",
   "searchPlaceholder": "場所を検索",
@@ -55,5 +54,10 @@
   "allTitle": "このグループの種類をすべて表示",
   "groupFound": "{have}/{total} 発見",
   "kindsOn": "{n} 件表示中",
-  "exploredTitle": "{name}・探索度 {n}"
+  "exploredTitle": "{name}・探索度 {n}",
+  "filterHint": "右クリックで絞り込み",
+  "onlyIn": "{names}のみ",
+  "onlyInMore": "+{n}",
+  "listSeparator": "、",
+  "clearFilter": "地域の絞り込みを解除"
 }

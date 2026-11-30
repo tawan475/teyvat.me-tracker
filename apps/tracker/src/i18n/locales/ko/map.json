@@ -1,5 +1,4 @@
 {
-  "pickMap": "맵",
   "menu": "맵 표시 항목",
   "search": "검색",
   "searchPlaceholder": "장소 검색",
@@ -55,5 +54,10 @@
   "allTitle": "이 그룹의 모든 종류 켜기",
   "groupFound": "{have}/{total} 발견",
   "kindsOn": "{n}개 켜짐",
-  "exploredTitle": "{name} · 탐사도 {n}"
+  "exploredTitle": "{name} · 탐사도 {n}",
+  "filterHint": "우클릭으로 필터",
+  "onlyIn": "{names}만",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "지역 필터 해제"
 }

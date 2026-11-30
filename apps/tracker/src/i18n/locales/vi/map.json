@@ -1,5 +1,4 @@
 {
-  "pickMap": "Bản Đồ",
   "menu": "Bản đồ hiển thị gì",
   "search": "Tìm Kiếm",
   "searchPlaceholder": "Tìm địa điểm",
@@ -55,5 +54,10 @@
   "allTitle": "Bật mọi loại trong nhóm này",
   "groupFound": "Đã tìm {have}/{total}",
   "kindsOn": "Đang bật {n}",
-  "exploredTitle": "{name} · Độ thám hiểm {n}"
+  "exploredTitle": "{name} · Độ thám hiểm {n}",
+  "filterHint": "Nhấp chuột phải để lọc",
+  "onlyIn": "Chỉ ở {names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "Xóa bộ lọc khu vực"
 }

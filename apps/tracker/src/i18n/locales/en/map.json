@@ -1,5 +1,4 @@
 {
-  "pickMap": "Map",
   "menu": "What the map shows",
   "search": "Search",
   "searchPlaceholder": "Search places",
@@ -55,5 +54,10 @@
   "allTitle": "Turn on every kind in this group",
   "groupFound": "{have}/{total} found",
   "kindsOn": "{n} on",
-  "exploredTitle": "{name} · Exploration Progress {n}"
+  "exploredTitle": "{name} · Exploration Progress {n}",
+  "filterHint": "Right-click to filter",
+  "onlyIn": "Only in {names}",
+  "onlyInMore": "+{n}",
+  "listSeparator": ", ",
+  "clearFilter": "Clear the region filter"
 }

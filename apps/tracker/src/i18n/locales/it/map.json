@@ -96,7 +96,8 @@
   "chestNotSaved": "Non è stato possibile salvare lo scrigno",
   "chest": {
     "seen": "Il tuo Capture l’ha visto",
-    "got": "Ottenuto"
+    "got": "Ottenuto",
+    "unknownItem": "Oggetto sconosciuto ({id})"
   },
   "bulk": {
     "button": "Segna tutto ciò che è mostrato…",

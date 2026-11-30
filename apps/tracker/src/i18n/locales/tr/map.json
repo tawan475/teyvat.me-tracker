@@ -96,7 +96,8 @@
   "chestNotSaved": "Sandık kaydedilemedi",
   "chest": {
     "seen": "Capture’ın gördü",
-    "got": "Elde Edildi"
+    "got": "Elde Edildi",
+    "unknownItem": "Bilinmeyen eşya ({id})"
   },
   "bulk": {
     "button": "Gösterilenlerin hepsini işaretle…",

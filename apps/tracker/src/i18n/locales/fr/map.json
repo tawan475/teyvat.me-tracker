@@ -96,7 +96,8 @@
   "chestNotSaved": "Le coffre n’a pas pu être enregistré",
   "chest": {
     "seen": "Votre Capture l’a vu",
-    "got": "Obtenu"
+    "got": "Obtenu",
+    "unknownItem": "Objet inconnu ({id})"
   },
   "bulk": {
     "button": "Marquer tout ce qui est affiché…",

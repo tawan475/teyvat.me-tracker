@@ -22,11 +22,15 @@ import {
 } from '../src'
 import { deflate, inflateLimited } from '../src/codec/deflate'
 import fixture from './fixtures/gi-chests-fixture.json'
+import realIds from './fixtures/gi-chests-real-ids.json'
 
 // gi_chests, contract v1 + addition 1 (E:/gdt-playground/refs/map-p2/contract):
 // the reader's rules, the store's bytes and the merge. Made-up chests only.
 
 const T = 1_796_000_000
+
+/** Real-sized (9-digit) group ids for generated chests, made up. */
+const REAL_GROUPS = [133_004_001, 511_002_004, 999_999_999] as const
 
 /** A valid seen tuple of group `g`, config `c`. */
 const seen = (g: number, c: number, more: unknown[] = []): unknown[] => [
@@ -499,7 +503,7 @@ describe('merging uploads into the store', () => {
         for (let c = 1; c <= 8; c++) {
           const pick = rand(4)
           const scene = rand(3) === 0 ? 0 : 3
-          const place = [scene, 1 + (c % 3), c, 1 + rand(5), rand(9) / 4, rand(9), -rand(9)]
+          const place = [scene, REAL_GROUPS[c % 3]!, c, 1 + rand(5), rand(9) / 4, rand(9), -rand(9)]
           if (pick === 1) tuples.seen.push([...place, rand(3) === 0 ? 101 : 0, rand(3)])
           if (pick === 2) {
             const drops = rand(2) === 0 ? [[200 + rand(3), 1 + rand(3)]] : []
@@ -585,12 +589,87 @@ describe('merging uploads into the store', () => {
   })
 })
 
+describe('real-sized chest ids', () => {
+  const keys = (records: readonly ChestRecord[]) => records.map((r) => `${r.group}:${r.config}`)
+  const want = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => `133004001:${c}`),
+    '999999999:1',
+    '999999999:65',
+  ]
+
+  it('keeps every chest of a group apart: normalise, merge, encode, decode, fit', () => {
+    const upload = normalizeChests(realIds.gi_chests)!
+    expect(upload.seen).toHaveLength(8)
+    expect(upload.opened).toHaveLength(3)
+    const store = mergeChests(new Map(), upload, T)
+    const merged = store.get(3)!
+    expect(keys(merged)).toEqual(want)
+    const back = decodeChestStore(encodeChestStore(merged))!
+    expect(back).toEqual(merged)
+    const fitted = fitChestScene(back)!
+    expect(fitted.trimmed).toBe(0)
+    expect(keys(fitted.records)).toEqual(want)
+    expect(decodeChestStore(fitted.bytes)).toEqual(merged)
+    // Merged again (and once more through the stored records): still 11.
+    const again = mergeChests(new Map([[3, back]]), upload, T + 60)
+    expect(keys(again.get(3)!)).toEqual(want)
+    expect(again.get(3)!.filter((r) => r.status === 'opened')).toHaveLength(3)
+  })
+
+  it('keeps configs 1 and 65 of one group apart, through a merge from scene 0', () => {
+    const waiting = normalizeChests({
+      seen: [
+        [0, 999_999_999, 1, 1, 1, 1, 1, 0],
+        [0, 999_999_999, 65, 1, 2, 2, 2, 0],
+      ],
+    })!
+    let store = mergeChests(new Map(), waiting, T)
+    expect(keys(store.get(0)!)).toEqual(['999999999:1', '999999999:65'])
+    store = mergeChests(
+      store,
+      normalizeChests({ opened: [[3, 999_999_999, 65, 1, 2, 2, 2, T]] })!,
+      T + 1,
+    )
+    expect(store.get(0) ?? []).toEqual([])
+    expect(store.get(3)!.map((r) => [r.config, r.status])).toEqual([
+      [1, 'seen'],
+      [65, 'opened'],
+    ])
+  })
+
+  it('trims by chest, not by group, when a real-sized scene is over the limit', () => {
+    const records = Array.from(
+      { length: CHEST_LIMITS.perScene + 3 },
+      (_, i): ChestRecord => ({
+        group: REAL_GROUPS[1],
+        config: 1 + i,
+        tier: 1,
+        x: 0,
+        y: 0,
+        z: 0,
+        status: 'seen',
+        at: T + i,
+        seenAt: T + i,
+        state: 0,
+        openedAt: 0,
+        gadget: 0,
+        drops: [],
+        dropsAt: 0,
+      }),
+    )
+    const fitted = fitChestScene(records)!
+    expect(fitted.trimmed).toBe(3)
+    expect(fitted.records).toHaveLength(CHEST_LIMITS.perScene)
+    expect(fitted.records[0]!.config).toBe(4)
+  })
+})
+
 describe('the limits of a store', () => {
   const records = (n: number, over: (i: number) => Partial<ChestRecord> = () => ({})) =>
     Array.from(
       { length: n },
       (_, i): ChestRecord => ({
-        group: 1 + Math.floor(i / 16),
+        group: REAL_GROUPS[0] + Math.floor(i / 16),
         config: 1 + (i % 16),
         tier: 1,
         x: 0,
@@ -612,7 +691,7 @@ describe('the limits of a store', () => {
     const all = [
       ...records(CHEST_LIMITS.perScene),
       ...records(2, (i) => ({
-        group: 99_999,
+        group: REAL_GROUPS[2],
         status: 'opened',
         at: T - 50 + i,
         seenAt: 0,
@@ -623,8 +702,8 @@ describe('the limits of a store', () => {
     expect(fitted.records).toHaveLength(12_000)
     expect(fitted.trimmed).toBe(2)
     // The two oldest seen-only went; the older openings stayed.
-    expect(fitted.records.some((r) => r.group === 1 && r.config <= 2)).toBe(false)
-    expect(fitted.records.filter((r) => r.group === 99_999)).toHaveLength(2)
+    expect(fitted.records.some((r) => r.group === REAL_GROUPS[0] && r.config <= 2)).toBe(false)
+    expect(fitted.records.filter((r) => r.group === REAL_GROUPS[2])).toHaveLength(2)
     expect(decodeChestStore(fitted.bytes)).toEqual(fitted.records)
   })
 
@@ -640,7 +719,7 @@ describe('the limits of a store', () => {
       drops: Array.from({ length: 64 }, (_, k) => (k % 2 === 0 ? 1 + rand() : 1 + (rand() % 1e9))),
       dropsAt: T + i,
     }))
-    const withSeen = [...heavy, ...records(10, (i) => ({ group: 50_000 + i }))]
+    const withSeen = [...heavy, ...records(10, (i) => ({ group: 900_000_000 + i }))]
     expect(encodeChestStore(withSeen).length).toBeGreaterThan(4_500_000)
     const fitted = fitChestScene(withSeen)!
     expect(fitted.bytes.length).toBeLessThanOrEqual(CHEST_LIMITS.sceneBytes)

@@ -285,8 +285,11 @@ export function closedByCapture(
 /** What a stored chest's card says. */
 export interface ChestFacts {
   opened: boolean
-  /** When the capture that last mentioned it was taken (ms): "Your Capture saw it". */
-  seenAt: number
+  /**
+   * When the capture that last saw it closed was taken (ms): "Your Capture saw
+   * it"; null when no capture ever did (only reported opened, or opened by hand).
+   */
+  seenAt: number | null
   /** The opening's own time (ms) while opened, else null. */
   openedAt: number | null
   /** Item / count pairs of the opening; empty = unknown (never "it was empty"). */
@@ -297,7 +300,7 @@ export function chestFacts(record: ChestRecord): ChestFacts {
   const opened = record.status === 'opened'
   return {
     opened,
-    seenAt: record.at * 1000,
+    seenAt: record.seenAt > 0 ? record.seenAt * 1000 : null,
     openedAt: opened && record.openedAt > 0 ? record.openedAt * 1000 : null,
     drops: opened ? record.drops : [],
   }

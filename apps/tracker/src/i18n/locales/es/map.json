@@ -96,7 +96,8 @@
   "chestNotSaved": "No se pudo guardar el cofre",
   "chest": {
     "seen": "Tu Capture lo vio",
-    "got": "Obtenido"
+    "got": "Obtenido",
+    "unknownItem": "Objeto desconocido ({id})"
   },
   "bulk": {
     "button": "Marcar todo lo mostrado…",

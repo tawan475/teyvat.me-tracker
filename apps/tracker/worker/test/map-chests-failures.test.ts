@@ -71,7 +71,7 @@ async function sideBySide() {
   for (const [i, [over, at]] of steps.entries()) {
     answers.push([
       await send(a.importKey, plain(over), at),
-      await send(b.importKey, chesty({ seen: [seen(10, i + 1)] }, over), at),
+      await send(b.importKey, chesty({ seen: [seen(133_004_001, i + 1)] }, over), at),
     ])
   }
   return { a, b, answers }

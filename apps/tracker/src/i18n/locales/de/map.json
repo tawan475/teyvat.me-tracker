@@ -96,7 +96,8 @@
   "chestNotSaved": "Die Truhe konnte nicht gespeichert werden",
   "chest": {
     "seen": "Dein Capture hat sie gesehen",
-    "got": "Erhalten"
+    "got": "Erhalten",
+    "unknownItem": "Unbekannter Gegenstand ({id})"
   },
   "bulk": {
     "button": "Alle gezeigten markieren…",

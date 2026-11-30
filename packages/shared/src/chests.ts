@@ -315,7 +315,12 @@ export const CHEST_STORE_FORMAT = 1
 /** A scene's records, sorted by (group, config): what one blob holds. */
 export type ChestScene = ChestRecord[]
 
-const chestKey = (r: { group: number; config: number }) => r.group * 2 ** 31 + r.config
+/**
+ * A chest's key in the merge's and the fit's in-memory maps: exact for any
+ * group and config up to MAX_ID (a number key `group * 2^31 + config` passed
+ * 2^53 for real 9-digit group ids and lost the config). Never stored.
+ */
+const chestKey = (r: { group: number; config: number }) => `${r.group}:${r.config}`
 
 function writeVarint(out: number[], value: number): void {
   let v = value
@@ -641,7 +646,7 @@ export function keepChestScenes(
  */
 export function mergeChests(store: ChestStore, upload: NormalizedChests, T: number): ChestStore {
   const resolved = resolveChestScenes(upload, knownGroupScenes(store))
-  const scenes = new Map<number, Map<number, ChestRecord>>()
+  const scenes = new Map<number, Map<string, ChestRecord>>()
   const sceneOf = (scene: number) => {
     let held = scenes.get(scene)
     if (!held) {
@@ -731,8 +736,8 @@ export function fitChestScene(records: readonly ChestRecord[]): FittedChestScene
   ]
   let raw = kept.reduce((n, r) => n + recordSize(r), 0)
   let applied = 0
-  const gone = new Set<number>()
-  const stripped = new Set<number>()
+  const gone = new Set<string>()
+  const stripped = new Set<string>()
   for (let round = 0; round < 8 && applied < steps.length; round++) {
     // Compressed bytes per raw byte, as the last blob had them.
     const target = (CHEST_LIMITS.sceneBytes * raw) / bytes.length

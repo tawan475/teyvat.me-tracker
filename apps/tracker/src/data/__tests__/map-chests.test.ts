@@ -266,20 +266,36 @@ describe('what the map shows', () => {
 })
 
 describe('the card', () => {
-  it('says when Capture saw it, and the opening with its drops', () => {
+  it('says when Capture last saw it closed (seenAt, not at), and the opening with its drops', () => {
     const r = record(0, 0, {
       status: 'opened',
       at: 1_796_000_900,
+      seenAt: 1_795_999_000,
       openedAt: 1_796_000_000,
       drops: [201, 2, 202, 1234],
       dropsAt: 1_796_000_900,
     })
     expect(chestFacts(r)).toEqual({
       opened: true,
-      seenAt: 1_796_000_900_000,
+      seenAt: 1_795_999_000_000,
       openedAt: 1_796_000_000_000,
       drops: [201, 2, 202, 1234],
     })
+  })
+
+  it('has no "Capture saw it" time for a chest no capture saw closed', () => {
+    const r = record(0, 0, {
+      status: 'opened',
+      at: 1_796_000_900,
+      seenAt: 0,
+      openedAt: 1_796_000_900,
+    })
+    const facts = chestFacts(r)
+    expect(facts.seenAt).toBeNull()
+    expect(facts.openedAt).toBe(1_796_000_900_000)
+    // Through the store too.
+    const back = decodeChestScene(toBase64(encodeChestStore([r])))!
+    expect(chestFacts(back[0]!).seenAt).toBeNull()
   })
 
   it('has no opening and no drops for a chest seen closed', () => {
@@ -294,6 +310,7 @@ describe('the card', () => {
     const back = decodeChestScene(toBase64(encodeChestStore([opened])))!
     const facts = chestFacts(back[0]!)
     expect(facts.opened).toBe(true)
+    expect(facts.seenAt).toBe(1_796_000_000_000)
     expect(facts.openedAt).toBe(1_796_001_000_000)
     expect(facts.drops).toEqual([])
   })

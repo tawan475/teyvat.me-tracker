@@ -96,7 +96,8 @@
   "chestNotSaved": "보물상자를 저장하지 못했습니다",
   "chest": {
     "seen": "Capture가 확인함",
-    "got": "획득"
+    "got": "획득",
+    "unknownItem": "알 수 없는 아이템 ({id})"
   },
   "bulk": {
     "button": "표시된 것 모두 표시…",

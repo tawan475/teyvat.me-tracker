@@ -96,7 +96,8 @@
   "chestNotSaved": "Không lưu được rương",
   "chest": {
     "seen": "Capture của bạn đã thấy",
-    "got": "Nhận Được"
+    "got": "Nhận Được",
+    "unknownItem": "Vật phẩm không rõ ({id})"
   },
   "bulk": {
     "button": "Đánh dấu tất cả đang hiện…",

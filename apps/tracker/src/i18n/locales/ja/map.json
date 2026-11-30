@@ -96,7 +96,8 @@
   "chestNotSaved": "宝箱を保存できませんでした",
   "chest": {
     "seen": "Captureの確認",
-    "got": "獲得"
+    "got": "獲得",
+    "unknownItem": "不明なアイテム ({id})"
   },
   "bulk": {
     "button": "表示中をすべてマーク…",

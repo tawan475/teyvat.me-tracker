@@ -96,7 +96,8 @@
   "chestNotSaved": "The chest could not be saved",
   "chest": {
     "seen": "Your Capture saw it",
-    "got": "You got"
+    "got": "You got",
+    "unknownItem": "Unknown item ({id})"
   },
   "bulk": {
     "button": "Mark all shown…",

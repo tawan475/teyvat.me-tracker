@@ -96,7 +96,8 @@
   "chestNotSaved": "Não foi possível salvar o baú",
   "chest": {
     "seen": "Seu Capture viu",
-    "got": "Obtido"
+    "got": "Obtido",
+    "unknownItem": "Item desconhecido ({id})"
   },
   "bulk": {
     "button": "Marcar tudo o que aparece…",

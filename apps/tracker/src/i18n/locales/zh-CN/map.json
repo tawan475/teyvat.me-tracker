@@ -96,7 +96,8 @@
   "chestNotSaved": "宝箱未能保存",
   "chest": {
     "seen": "你的 Capture 看到它",
-    "got": "获得"
+    "got": "获得",
+    "unknownItem": "未知道具（{id}）"
   },
   "bulk": {
     "button": "标记全部显示的…",

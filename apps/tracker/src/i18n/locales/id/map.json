@@ -96,7 +96,8 @@
   "chestNotSaved": "Peti tidak dapat disimpan",
   "chest": {
     "seen": "Capture-mu melihatnya",
-    "got": "Mendapatkan"
+    "got": "Mendapatkan",
+    "unknownItem": "Item tidak dikenal ({id})"
   },
   "bulk": {
     "button": "Tandai semua yang tampil…",

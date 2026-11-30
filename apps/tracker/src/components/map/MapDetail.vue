@@ -30,8 +30,8 @@ export interface ChestDrop {
 
 /** What the account's Capture said of a chest (T6): the card's rows. */
 export interface ChestCapture {
-  /** The capture that last mentioned it (ms). */
-  seenAt: number
+  /** The capture that last saw it closed (ms); null: none did (the row is not shown). */
+  seenAt: number | null
   /** The opening's own time (ms), while opened. */
   openedAt: number | null
   /** Empty: the drops are unknown (nothing is shown). */
@@ -161,7 +161,7 @@ const stateIcon = computed(() =>
       </UiBadge>
     </div>
     <dl v-if="capture" class="grid gap-1.5 text-sm">
-      <div class="flex justify-between gap-2">
+      <div v-if="capture.seenAt !== null" class="flex justify-between gap-2">
         <dt class="text-text-secondary">{{ $t('map.chest.seen') }}</dt>
         <dd class="tabular text-right font-semibold">{{ formatDateTime(capture.seenAt) }}</dd>
       </div>
@@ -176,9 +176,23 @@ const stateIcon = computed(() =>
             v-for="drop in capture.drops"
             :key="drop.id"
             class="inline-flex items-center gap-1"
-            :title="drop.name ? `${drop.name} ×${formatNumber(drop.count)}` : undefined"
+            :title="
+              drop.name
+                ? `${drop.name} ×${formatNumber(drop.count)}`
+                : $t('map.chest.unknownItem', { id: drop.id })
+            "
           >
-            <GameIcon :src="drop.icon" :name="drop.name" :rarity="drop.rarity" size="xs" />
+            <GameIcon
+              :src="drop.icon"
+              :name="drop.name"
+              :rarity="drop.rarity"
+              size="xs"
+              :class="
+                drop.name
+                  ? undefined
+                  : 'bg-linear-to-br from-surface-overlay to-surface-sunken ring-1 ring-border-strong'
+              "
+            />
             <span class="tabular font-semibold">{{ formatNumber(drop.count) }}</span>
           </span>
         </dd>

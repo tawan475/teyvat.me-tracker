@@ -82,6 +82,9 @@ export const PART_PLACES: Readonly<Record<RemovablePart, PartPlace>> = {
   },
   events: { own: [], shared: { slot: 'progress', keys: ['e'] } },
   miliastra: { own: [], shared: { slot: 'extras', keys: ['m'] } },
+  // Not in any snapshot: the account's chest store (map_chests), deleted by
+  // the Worker's removal (services/remove-part.ts).
+  chests: { own: [] },
 }
 
 /** The parts stored in the same section as `part` (they stay when it goes). */
@@ -493,6 +496,7 @@ const LIVE_ROOTS: Readonly<Record<RemovablePart, readonly string[]>> = {
   teapot: ['gi_teapot'],
   events: ['gi_events'],
   miliastra: ['gi_miliastra'],
+  chests: ['gi_chests'],
 }
 
 /**

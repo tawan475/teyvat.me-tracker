@@ -18,6 +18,7 @@ import {
   deepMerge,
   type AccountResponse,
   type AccountSettingsResponse,
+  type MapChestsResponse,
   type QuestMarksResponse,
 } from '@gdt/shared'
 import { Hono, type Context } from 'hono'
@@ -202,6 +203,11 @@ export const demo = new Hono<AppEnv>()
 
   .get('/map-marks', (c) =>
     cachedAnswer(c, 'map-marks', async (a) => json(await readMapMarks(c.env.DB, a.id))),
+  )
+
+  // The demo has no Capture uploads: no chests on its map.
+  .get('/map-chests', (c) =>
+    cachedAnswer(c, 'map-chests', async () => json({ scenes: {} } satisfies MapChestsResponse)),
   )
 
   .get('/quest-marks', (c) =>

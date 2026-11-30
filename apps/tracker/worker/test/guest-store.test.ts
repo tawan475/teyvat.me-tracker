@@ -430,7 +430,7 @@ describe('guest store', () => {
     // The characters' extras (friendship, EXP) are no part of their own:
     // not counted, and refused like on the server.
     const counted = await localJson<PartsResponse>('/parts')
-    expect(counted.parts).toHaveLength(11)
+    expect(counted.parts).toHaveLength(12)
     const extras = { part: 'characterExtras', confirm: 'REMOVE', guard: counted.guard }
     const [refusedHere, refusedThere] = [
       await local('/parts/remove', { method: 'POST', json: extras }),

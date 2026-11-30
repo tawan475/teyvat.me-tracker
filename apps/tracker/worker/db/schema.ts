@@ -410,6 +410,31 @@ export const mapMarks = sqliteTable(
 )
 
 /**
+ * The chests Capture saw on the map (migration 0046; `gi_chests`,
+ * `@gdt/shared` chests.ts): ONE row per account and scene, every upload
+ * that carries `gi_chests` merged in (latest wins per chest), never a row per
+ * chest and never per snapshot. Scene 0 holds chests whose scene is still
+ * unknown. `count` / `opened` are the blob's records and how many of them are
+ * opened; `last_key` the fingerprint and capture time of the last upload
+ * merged into this row (a re-upload of it is skipped unread).
+ */
+export const mapChests = sqliteTable(
+  'map_chests',
+  {
+    accountId: integer('account_id')
+      .notNull()
+      .references(() => genshinAccounts.id, { onDelete: 'cascade' }),
+    scene: integer('scene').notNull(),
+    data: bytes('data').notNull(),
+    count: integer('count').notNull().default(0),
+    opened: integer('opened').notNull().default(0),
+    lastKey: text('last_key').notNull().default(''),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.scene] })],
+)
+
+/**
  * An account's wish history (migration 0023): the clock its pull times are
  * on (hours from UTC, set by the first import) and a version that moves
  * with every change (the history's ETag, and what concurrent imports check

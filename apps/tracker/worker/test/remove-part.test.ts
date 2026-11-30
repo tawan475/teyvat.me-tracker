@@ -190,8 +190,8 @@ describe('removing a part from history', () => {
     const counts = await client.json<PartsResponse>(`/api/accounts/${account.id}/parts`)
     expect(counts.total).toBe(3)
     expect(counts.parts.map((p) => p.part)).toEqual([...REMOVABLE_PARTS])
-    // Eleven: the characters' extras (friendship, EXP) are not one of them.
-    expect(counts.parts).toHaveLength(11)
+    // Twelve: the characters' extras (friendship, EXP) are not one of them.
+    expect(counts.parts).toHaveLength(12)
     expect(counts.parts.map((p) => p.part as string)).not.toContain('characterExtras')
     const of = (part: string) => counts.parts.find((p) => p.part === part)!
     expect(of('achievements')).toMatchObject({ snapshots: 2, lastAt: 2_000 })

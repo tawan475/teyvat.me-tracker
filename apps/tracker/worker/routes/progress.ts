@@ -21,6 +21,7 @@
 import {
   achievementMarksPatch,
   anecdoteMarksPatch,
+  mapChestsPatch,
   mapMarksPatch,
   plannerStatePatch,
   plannerTargetsPatch,
@@ -29,6 +30,8 @@ import {
   type AchievementMarksResponse,
   type AnecdoteMarksResponse,
   type CurrentOverride,
+  type MapChestsPatchResponse,
+  type MapChestsResponse,
   type MapMarksPatchResponse,
   type MapMarksResponse,
   type InventoryAdjustment,
@@ -42,11 +45,12 @@ import {
 import { Hono } from 'hono'
 import { getDb } from '../db/client'
 import type { AppEnv } from '../env'
-import { bodyEtag, checkEtag } from '../lib/etag'
+import { accountEtag, bodyEtag, checkEtag } from '../lib/etag'
 import { D1Meter } from '../lib/meter'
 import { ApiError, idParam, parseJson } from '../lib/http'
 import { requireUser } from '../lib/session'
-import { assertAccount } from '../services/accounts'
+import { assertAccount, loadAccount } from '../services/accounts'
+import { changeMapChest, chestsUpdatedAt, readMapChests } from '../services/map-chests'
 import { changeMapMarks, readMapMarks } from '../services/map-marks'
 import {
   AT_SQL,
@@ -420,6 +424,47 @@ export const progress = new Hono<AppEnv>()
       c.get('userId'),
     )
     return c.json<MapMarksPatchResponse>(answer)
+  })
+
+  /**
+   * The chests Capture saw on the map, one blob per scene
+   * (services/map-chests.ts). No `?at=`: the map has no time travel. The
+   * ETag names the data version (a merge rides on an upload) and the store's
+   * newest change (a hand change moves only that).
+   */
+  .get('/:id/map-chests', async (c) => {
+    const id = idParam(c, 'id')
+    const meter = new D1Meter()
+    const d1 = meter.wrap(c.env.DB)
+    const account = await loadAccount(getDb(c.env.DB), c.get('userId'), id, 'view')
+    const answer = await readMapChests(d1, id)
+    meter.report(c)
+    const cached = checkEtag(c, accountEtag(account, `map-chests.${chestsUpdatedAt(answer)}`))
+    if (cached) return cached
+    return c.json<MapChestsResponse>(answer)
+  })
+
+  /**
+   * A hand opening of one chest Capture has seen, or back to seen (the map
+   * card's button). 404 `chest_unknown` for a chest the store does not have.
+   */
+  .patch('/:id/map-chests', async (c) => {
+    const id = idParam(c, 'id')
+    const body = await parseJson(c, mapChestsPatch)
+    const meter = new D1Meter()
+    const d1 = meter.wrap(c.env.DB)
+    await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
+    const { answer, listeners } = await changeMapChest(d1, id, body)
+    meter.report(c)
+    if (listeners) {
+      notifyAccount(
+        c,
+        listeners,
+        { type: 'planner', accountId: id, ...senderTab(c) },
+        c.get('userId'),
+      )
+    }
+    return c.json<MapChestsPatchResponse>(answer)
   })
 
   .get('/:id/quest-marks', async (c) => {

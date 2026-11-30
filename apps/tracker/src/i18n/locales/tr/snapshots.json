@@ -145,6 +145,7 @@
       "teapot": "Dinginçay Çaydanlığı",
       "events": "Etkinlikler",
       "miliastra": "Bin Yıldız Diyarı",
+      "chests": "Haritadaki sandıklar",
       "characters": "Karakterler",
       "weapons": "Silahlar",
       "artifacts": "Yadigarlar",
@@ -162,7 +163,8 @@
       "exploration": "Bölge ilerlemesi",
       "teapot": "Dinginçay Çaydanlığı",
       "events": "Etkinlik ilerlemesi",
-      "miliastra": "Bin Yıldız Diyarı"
+      "miliastra": "Bin Yıldız Diyarı",
+      "chests": "Görülen ve açılanlar, içinden çıkanlarla"
     },
     "notShared": "Capture paylaşmıyor",
     "notSharedShort": "Paylaşılmıyor",
@@ -192,6 +194,7 @@
       "line": "{part} verisini {total} anlık görüntünün {n} tanesinden kaldırır, {size} boşaltır.",
       "lineLive": "{part} verisini {total} anlık görüntünün {n} tanesinden ve {live} canlı senkronizasyon satırından kaldırır, {size} boşaltır.",
       "lineGuest": "{part} verisini bu tarayıcıdaki {total} anlık görüntünün {n} tanesinden kaldırır, {size} boşaltır.",
+      "lineChests": "{part} silinir: {n} sandık, {size} boşalır.",
       "nothing": "Hiçbir anlık görüntüde {part} yok.",
       "stay": "Her anlık görüntünün geri kalanı kalır.",
       "stayMarks": "Elle işaretlerin ve her anlık görüntünün geri kalanı kalır.",

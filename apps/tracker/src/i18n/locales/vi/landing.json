@@ -216,7 +216,8 @@
       "keys": "Khóa nhập, token API: lưu dưới dạng hash",
       "alerts": "Địa chỉ đẩy và khóa của trình duyệt này",
       "local": "Chế độ khách, ảnh thẻ bạn thêm, trang đã lưu đệm, tùy chọn",
-      "comments": "Bình luận, bình chọn và báo cáo của bạn trên các điểm bản đồ, hiển thị cùng tên người dùng của bạn"
+      "comments": "Bình luận, bình chọn và báo cáo của bạn trên các điểm bản đồ, hiển thị cùng tên người dùng của bạn",
+      "chests": "Nơi Capture thấy rương và lúc bạn mở chúng, kèm vật phẩm nhận được. Chỉ gửi khi công tắc đang bật trong Capture"
     },
     "kept": {
       "forever": "Đến khi bạn xóa",

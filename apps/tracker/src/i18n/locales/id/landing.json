@@ -216,7 +216,8 @@
       "keys": "Kunci impor, token API: disimpan sebagai hash",
       "alerts": "Alamat push dan kunci browser ini",
       "local": "Mode tamu, gambar kartu yang kamu tambahkan, halaman tersimpan, preferensi",
-      "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu"
+      "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu",
+      "chests": "Di mana Capture melihat peti dan kapan kamu membukanya, beserta isinya. Hanya dikirim selama tombolnya aktif di Capture"
     },
     "kept": {
       "forever": "Sampai kamu hapus",

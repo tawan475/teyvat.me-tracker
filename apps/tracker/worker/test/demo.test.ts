@@ -95,6 +95,7 @@ describe('the public demo (/api/demo)', () => {
       'anecdote-marks',
       'quest-marks',
       'map-marks',
+      'map-chests',
       'planner-state',
       'planner-tasks',
       'wishes',

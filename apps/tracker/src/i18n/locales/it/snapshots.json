@@ -145,6 +145,7 @@
       "teapot": "Serenteiera",
       "events": "Eventi",
       "miliastra": "Miliastra Mirabilia",
+      "chests": "Bauli sulla mappa",
       "characters": "Personaggi",
       "weapons": "Armi",
       "artifacts": "Manufatti",
@@ -162,7 +163,8 @@
       "exploration": "Progressi per regione",
       "teapot": "Serenteiera",
       "events": "Progressi degli eventi",
-      "miliastra": "Miliastra Mirabilia"
+      "miliastra": "Miliastra Mirabilia",
+      "chests": "Visti e aperti, con il loro bottino"
     },
     "notShared": "Non condiviso da Capture",
     "notSharedShort": "Non condiviso",
@@ -192,6 +194,7 @@
       "line": "Rimuove {part} da {n} di {total} snapshot e libera {size}.",
       "lineLive": "Rimuove {part} da {n} di {total} snapshot e da {live} righe di sincronizzazione live, e libera {size}.",
       "lineGuest": "Rimuove {part} da {n} di {total} snapshot in questo browser e libera {size}.",
+      "lineChests": "Rimuove {part}: {n} bauli, libera {size}.",
       "nothing": "Nessuno snapshot contiene {part}.",
       "stay": "Il resto di ogni snapshot resta.",
       "stayMarks": "I tuoi segni a mano e il resto di ogni snapshot restano.",

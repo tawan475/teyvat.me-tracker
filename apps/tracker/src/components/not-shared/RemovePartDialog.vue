@@ -81,6 +81,10 @@ watch(
   { immediate: true },
 )
 
+/** What a part holds: snapshots and live rows, or the chest store's chests (in no snapshot). */
+const held = (count: { snapshots: number; liveChanges: number; records?: number }) =>
+  count.snapshots + count.liveChanges + (count.records ?? 0)
+
 const rows = computed(() => {
   const off = new Set(props.notShared)
   return [...REMOVABLE_PARTS]
@@ -95,15 +99,13 @@ const rows = computed(() => {
       (row) =>
         !(DROPPED_PARTS as readonly string[]).includes(row.part) ||
         !row.count ||
-        row.count.snapshots + row.count.liveChanges > 0,
+        held(row.count) > 0,
     )
 })
 const pickedCount = computed(() => counts.value?.parts.find((c) => c.part === picked.value) ?? null)
 const busy = computed(() => state.value === 'removing')
 const matches = computed(() => typed.value.trim() === REMOVE_PART_WORD)
-const hasSomething = computed(
-  () => !!pickedCount.value && pickedCount.value.snapshots + pickedCount.value.liveChanges > 0,
-)
+const hasSomething = computed(() => !!pickedCount.value && held(pickedCount.value) > 0)
 const canRemove = computed(() => !busy.value && hasSomething.value && matches.value)
 
 /**
@@ -138,8 +140,15 @@ const line = computed(() => {
   const part = picked.value
   if (!count || !part || !counts.value) return ''
   const name = partLabel(part)
-  if (count.snapshots + count.liveChanges === 0)
-    return t('snapshots.parts.dialog.nothing', { part: name })
+  if (held(count) === 0) return t('snapshots.parts.dialog.nothing', { part: name })
+  // The chests are in no snapshot: the store goes whole, nothing else changes.
+  if (part === 'chests') {
+    return t('snapshots.parts.dialog.lineChests', {
+      part: name,
+      n: formatNumber(count.records ?? 0),
+      size: formatBytes(count.bytes),
+    })
+  }
   const values = {
     part: name,
     n: formatNumber(count.snapshots),
@@ -275,7 +284,11 @@ function close() {
           </span>
           <span class="tabular text-right whitespace-nowrap text-text-secondary">
             <template v-if="row.count">
-              {{ formatNumber(row.count.snapshots) }} · {{ formatBytes(row.count.bytes) }}
+              <!-- The chests: how many the store holds (no snapshot holds them). -->
+              {{
+                formatNumber(row.part === 'chests' ? (row.count.records ?? 0) : row.count.snapshots)
+              }}
+              · {{ formatBytes(row.count.bytes) }}
             </template>
             <UiSkeleton v-else-if="!countError" class="inline-block h-3 w-20 align-middle" />
           </span>

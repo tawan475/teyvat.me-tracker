@@ -145,6 +145,7 @@
       "teapot": "塵歌壺",
       "events": "イベント",
       "miliastra": "星々の幻境",
+      "chests": "マップ上の宝箱",
       "characters": "キャラクター",
       "weapons": "武器",
       "artifacts": "聖遺物",
@@ -162,7 +163,8 @@
       "exploration": "地域の探索度",
       "teapot": "塵歌壺",
       "events": "イベントの進捗",
-      "miliastra": "星々の幻境"
+      "miliastra": "星々の幻境",
+      "chests": "発見済み・開封済み、中身も含む"
     },
     "notShared": "Capture で共有していません",
     "notSharedShort": "共有していません",
@@ -192,6 +194,7 @@
       "line": "{total} 件中 {n} 件のスナップショットから{part}を削除し、{size} を空けます。",
       "lineLive": "{total} 件中 {n} 件のスナップショットと {live} 件のライブ同期記録から{part}を削除し、{size} を空けます。",
       "lineGuest": "このブラウザの {total} 件中 {n} 件のスナップショットから{part}を削除し、{size} を空けます。",
+      "lineChests": "{part}を削除します：宝箱{n}個、{size}を解放。",
       "nothing": "{part}を含むスナップショットはありません。",
       "stay": "各スナップショットの残りはそのままです。",
       "stayMarks": "手動のマークと各スナップショットの残りはそのままです。",

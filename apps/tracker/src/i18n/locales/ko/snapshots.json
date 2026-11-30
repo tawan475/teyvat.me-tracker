@@ -145,6 +145,7 @@
       "teapot": "속세의 주전자",
       "events": "이벤트",
       "miliastra": "별바다 세계",
+      "chests": "지도의 보물상자",
       "characters": "캐릭터",
       "weapons": "무기",
       "artifacts": "성유물",
@@ -162,7 +163,8 @@
       "exploration": "지역 탐사도",
       "teapot": "속세의 주전자",
       "events": "이벤트 진행도",
-      "miliastra": "별바다 세계"
+      "miliastra": "별바다 세계",
+      "chests": "발견하고 연 상자와 그 보상"
     },
     "notShared": "Capture에서 공유하지 않음",
     "notSharedShort": "공유하지 않음",
@@ -192,6 +194,7 @@
       "line": "스냅샷 {total}개 중 {n}개에서 {part}을(를) 제거하고 {size}를 비웁니다.",
       "lineLive": "스냅샷 {total}개 중 {n}개와 실시간 동기화 기록 {live}개에서 {part}을(를) 제거하고 {size}를 비웁니다.",
       "lineGuest": "이 브라우저의 스냅샷 {total}개 중 {n}개에서 {part}을(를) 제거하고 {size}를 비웁니다.",
+      "lineChests": "{part}을(를) 삭제합니다: 보물상자 {n}개, {size} 확보.",
       "nothing": "{part}이(가) 들어 있는 스냅샷이 없습니다.",
       "stay": "각 스냅샷의 나머지는 그대로 남습니다.",
       "stayMarks": "직접 표시한 항목과 각 스냅샷의 나머지는 그대로 남습니다.",

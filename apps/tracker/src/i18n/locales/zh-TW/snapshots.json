@@ -145,6 +145,7 @@
       "teapot": "塵歌壺",
       "events": "活動",
       "miliastra": "千星奇域",
+      "chests": "地圖上的寶箱",
       "characters": "角色",
       "weapons": "武器",
       "artifacts": "聖遺物",
@@ -162,7 +163,8 @@
       "exploration": "地區探索進度",
       "teapot": "塵歌壺",
       "events": "活動進度",
-      "miliastra": "千星奇域"
+      "miliastra": "千星奇域",
+      "chests": "已發現和已開啟的，以及開出的物品"
     },
     "notShared": "Capture 未分享",
     "notSharedShort": "未分享",
@@ -192,6 +194,7 @@
       "line": "將從 {total} 個快照中的 {n} 個移除{part}，釋放 {size}。",
       "lineLive": "將從 {total} 個快照中的 {n} 個及 {live} 筆即時同步紀錄中移除{part}，釋放 {size}。",
       "lineGuest": "將從此瀏覽器中 {total} 個快照中的 {n} 個移除{part}，釋放 {size}。",
+      "lineChests": "刪除{part}：{n} 個寶箱，釋放 {size}。",
       "nothing": "沒有快照包含{part}。",
       "stay": "每個快照的其餘內容都會保留。",
       "stayMarks": "你的手動標記和每個快照的其餘內容都會保留。",

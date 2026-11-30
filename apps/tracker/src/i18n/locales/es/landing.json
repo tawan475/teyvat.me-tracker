@@ -216,7 +216,8 @@
       "keys": "Clave de importación, tokens de API: guardados como hashes",
       "alerts": "La dirección push y las claves de este navegador",
       "local": "Modo invitado, el arte de tarjeta que añades, páginas en caché, preferencias",
-      "comments": "Tus comentarios, votos y denuncias en puntos del mapa, mostrados con tu nombre de usuario"
+      "comments": "Tus comentarios, votos y denuncias en puntos del mapa, mostrados con tu nombre de usuario",
+      "chests": "Dónde vio Capture los cofres y cuándo los abriste, con lo que soltaron. Solo se envía mientras su interruptor esté activado en Capture"
     },
     "kept": {
       "forever": "Hasta que lo borres",

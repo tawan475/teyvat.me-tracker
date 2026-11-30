@@ -216,7 +216,8 @@
       "keys": "Import key, API tokens: stored as hashes",
       "alerts": "This browser's push address and keys",
       "local": "Guest mode, card art you add, cached pages, preferences",
-      "comments": "Your comments, votes and reports on map points, shown with your username"
+      "comments": "Your comments, votes and reports on map points, shown with your username",
+      "chests": "Where Capture saw chests and when you opened them, with what they dropped. Sent only while its switch is on in Capture"
     },
     "kept": {
       "forever": "Until you delete",

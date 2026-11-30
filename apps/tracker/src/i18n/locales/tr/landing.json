@@ -216,7 +216,8 @@
       "keys": "İçe aktarma anahtarı, API token'ları: hash olarak saklanır",
       "alerts": "Bu tarayıcının bildirim adresi ve anahtarları",
       "local": "Misafir modu, eklediğin kart görselleri, önbellekteki sayfalar, tercihler",
-      "comments": "Harita noktalarındaki yorumların, oyların ve bildirimlerin; kullanıcı adınla gösterilir"
+      "comments": "Harita noktalarındaki yorumların, oyların ve bildirimlerin; kullanıcı adınla gösterilir",
+      "chests": "Capture'ın sandıkları gördüğü yerler ve onları ne zaman açtığın, içinden çıkanlarla. Yalnızca anahtarı Capture'da açıkken gönderilir"
     },
     "kept": {
       "forever": "Sen silene kadar",

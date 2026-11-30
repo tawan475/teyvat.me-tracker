@@ -216,7 +216,8 @@
       "keys": "Chiave di importazione, token API: conservati come hash",
       "alerts": "L'indirizzo push e le chiavi di questo browser",
       "local": "Modalità ospite, immagini delle carte che aggiungi, pagine in cache, preferenze",
-      "comments": "I tuoi commenti, voti e segnalazioni sui punti della mappa, mostrati con il tuo nome utente"
+      "comments": "I tuoi commenti, voti e segnalazioni sui punti della mappa, mostrati con il tuo nome utente",
+      "chests": "Dove Capture ha visto i bauli e quando li hai aperti, con il loro bottino. Inviato solo se il suo interruttore è attivo in Capture"
     },
     "kept": {
       "forever": "Finché non elimini",

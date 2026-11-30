@@ -145,6 +145,7 @@
       "teapot": "Bule de Relachá",
       "events": "Eventos",
       "miliastra": "Miliastra Arcanum",
+      "chests": "Baús no mapa",
       "characters": "Personagens",
       "weapons": "Armas",
       "artifacts": "Artefatos",
@@ -162,7 +163,8 @@
       "exploration": "Progresso por região",
       "teapot": "Bule de Relachá",
       "events": "Progresso dos eventos",
-      "miliastra": "Miliastra Arcanum"
+      "miliastra": "Miliastra Arcanum",
+      "chests": "Vistos e abertos, com o que deram"
     },
     "notShared": "Não compartilhado pelo Capture",
     "notSharedShort": "Não compartilhado",
@@ -192,6 +194,7 @@
       "line": "Remove {part} de {n} de {total} snapshots e libera {size}.",
       "lineLive": "Remove {part} de {n} de {total} snapshots e de {live} linhas de sincronização ao vivo, e libera {size}.",
       "lineGuest": "Remove {part} de {n} de {total} snapshots neste navegador e libera {size}.",
+      "lineChests": "Remove {part}: {n} baús, libera {size}.",
       "nothing": "Nenhum snapshot tem {part}.",
       "stay": "O resto de cada snapshot fica.",
       "stayMarks": "Suas marcações manuais e o resto de cada snapshot ficam.",

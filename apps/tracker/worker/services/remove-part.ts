@@ -176,22 +176,75 @@ export async function countAccountParts(
   live: D1Database | null,
   accountId: number,
 ): Promise<PartsResponse> {
-  const [loaded, journal] = await Promise.all([
+  const [loaded, journal, chests] = await Promise.all([
     loadRows(d1, accountId, ALL_PART_SLOTS),
     live ? readJournalRows(live, accountId) : Promise.resolve(null),
+    countChests(d1, accountId),
   ])
   const changes = journal
     ? [...journal.rows.flatMap((row) => row.changes), ...(journal.tail?.changes ?? [])]
     : []
-  const parts: PartCountResponse[] = countParts(loaded.rows, loaded.blobs).map((count) => ({
-    ...count,
-    liveChanges: changes.filter((change) => isPartChange(count.part, change)).length,
-  }))
+  const parts: PartCountResponse[] = countParts(loaded.rows, loaded.blobs).map((count) =>
+    // The chests are in no snapshot: the account's chest store is what goes.
+    count.part === 'chests'
+      ? // `records` only when there are some (a guest's answer has none).
+        { ...count, ...(chests.records > 0 ? chests : {}), liveChanges: 0 }
+      : {
+          ...count,
+          liveChanges: changes.filter((change) => isPartChange(count.part, change)).length,
+        },
+  )
   return {
     total: loaded.rows.length,
     guard: loaded.guard,
     live: journal !== null,
     parts,
+  }
+}
+
+/** The account's chest store (map_chests): its chests, bytes and newest change. */
+async function countChests(
+  d1: D1Database,
+  accountId: number,
+): Promise<{ records: number; bytes: number; lastAt: number | null }> {
+  const row = await d1
+    .prepare(
+      `SELECT coalesce(sum(count), 0) AS records, coalesce(sum(length(data)), 0) AS bytes,
+         max(updated_at) AS last_at FROM map_chests WHERE account_id = ?1`,
+    )
+    .bind(accountId)
+    .first<{ records: number; bytes: number; last_at: number | null }>()
+  return { records: row?.records ?? 0, bytes: row?.bytes ?? 0, lastAt: row?.last_at ?? null }
+}
+
+/**
+ * Removing `chests`: the account's chest store goes (no snapshot holds it,
+ * so no guard on them and no "removed from history" mark: an equal upload
+ * after it is still the same capture). Its next upload with `gi_chests`
+ * starts the store again: keep the switch off in Capture.
+ */
+async function removeChests(
+  d1: D1Database,
+  accountId: number,
+  now: number,
+): Promise<RemovePartResult> {
+  const [gone, bumped, listening] = await d1.batch([
+    d1
+      .prepare('DELETE FROM map_chests WHERE account_id = ?1 RETURNING length(data) AS size')
+      .bind(accountId),
+    // The map's read names the data version: open pages read the store again.
+    d1
+      .prepare(
+        'UPDATE genshin_accounts SET data_version = data_version + 1 WHERE id = ?1 RETURNING data_version',
+      )
+      .bind(accountId),
+    listenerStatement(d1, accountId),
+  ])
+  const freed = (gone!.results as { size: number }[]).reduce((sum, row) => sum + row.size, 0)
+  return {
+    response: { part: 'chests', snapshots: 0, freed, liveChanges: 0, removedAt: now },
+    recomputed: bumped,
+    listening,
   }
 }
 
@@ -239,6 +292,7 @@ export async function removeAccountPart(
   now = Date.now(),
 ): Promise<RemovePartResult> {
   const accountId = account.id
+  if (part === 'chests') return removeChests(d1, accountId, now)
   const loaded = await loadRows(d1, accountId, partSlots(part))
   if (loaded.guard !== guard) throw historyChanged()
   const plan = await planPartRemoval(part, loaded.rows, loaded.blobs)

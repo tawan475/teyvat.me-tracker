@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./achievements/uiaf": "./src/achievements/uiaf.ts",
     "./base64": "./src/base64.ts",
+    "./chests": "./src/chests.ts",
     "./codec/bundle": "./src/codec/bundle.ts",
     "./dictionary/materials": "./src/dictionary/materials.ts",
     "./good": "./src/good.ts",

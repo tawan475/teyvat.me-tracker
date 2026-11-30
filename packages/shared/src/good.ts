@@ -592,6 +592,12 @@ export interface Good {
   /** The account's Theater run and Stygian records (Capture 1.17.12). */
   gi_endgame?: GiEndgame
   /**
+   * The chests one login saw closed and opened (Capture, contract v1 +
+   * addition 1: tuples, see chests.ts). Uploads only: merged into the
+   * account's chest store, never kept in a snapshot or written into an export.
+   */
+  gi_chests?: { seen?: unknown[][]; opened?: unknown[][] }
+  /**
    * Teyvat.me Capture's upload switches that are off (parts/off.ts names;
    * [] = everything shared). Only on uploads; the tracker keeps it in the
    * snapshot's meta and never writes it into an export.

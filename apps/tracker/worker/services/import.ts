@@ -19,6 +19,12 @@
  * later capture of the same inventory). An upload that will store something
  * is checked against the upload limits before its first write (2 or 3).
  *
+ * An upload with `gi_chests` reads the account's chest store in 1 and writes
+ * what its merge changed in the batch 3 (or the "seen again" one) sends
+ * anyway; only an upload of a capture time already stored writes them in a
+ * small batch of its own (services/map-chests.ts). Without `gi_chests`
+ * nothing of this runs.
+ *
  * Lookups by hash are driven from json_each with CROSS JOIN, which makes
  * SQLite probe the unique index once per hash instead of scanning: D1 bills,
  * and waits on, every row read.
@@ -61,6 +67,7 @@ import {
   type CatalogChunkParts,
   type DecodedBlob,
   type GiCapture,
+  type ImportChests,
   type ImportResponse,
   type ImportWarning,
   type KnownBlob,
@@ -77,6 +84,16 @@ import type { ImportStages } from '../lib/import-stages'
 import { D1Meter } from '../lib/meter'
 import { dataVersionOf, recomputeAccount } from './accounts'
 import { listenerOf, listenerStatement, type Listener } from './live'
+import {
+  CHEST_ROWS_SQL,
+  chestStatements,
+  chestsWritten,
+  mergeChestsAlone,
+  planChests,
+  type ChestPlan,
+  type ChestRow,
+  type ChestsAlone,
+} from './map-chests'
 import { REFS_SQL, REF_COLUMNS, toBytes, withLegacySchema } from './storage'
 import {
   assertCanStore,
@@ -269,6 +286,8 @@ async function importOnce(
   const now = Date.now()
   const day = utcDay(now)
   const takenAt = resolveImportTimestamp(upload.timestamp, prepared.good.timestamp, now)
+  // Capture's gi_chests (chests.ts): merged into the account's chest store.
+  const chests = parsed.good.chests
   const sections = await encodeStaticSections(prepared, MATERIALS)
   const player = prepared.good.player ? await storedPlayer(prepared.good.player) : null
   const warnings = uidWarnings(account, prepared)
@@ -327,6 +346,7 @@ async function importOnce(
     existingResult,
     usageResult,
     markResult,
+    chestsResult,
   ] = await meter.batch(d1, 'lookup', [
     d1.prepare(latestSql(legacy)).bind(accountId),
     d1.prepare(NEAREST_SQL).bind(accountId, takenAt),
@@ -354,8 +374,40 @@ async function importOnce(
       .bind(accountId, JSON.stringify(staticHashes)),
     usageStatement(d1, accountId, day),
     d1.prepare(HELD_ARTIFACTS_SQL).bind(accountId, deferred?.fingerprint ?? ''),
+    // The chest store, only when the upload has chests (no read otherwise).
+    ...(chests ? [d1.prepare(CHEST_ROWS_SQL).bind(accountId)] : []),
   ])
   stages?.lap('lookup')
+  // The chests' merge (map-chests.ts): planned here, written with the batch
+  // this upload sends anyway. Any error leaves the upload as it would be.
+  let chestPlan: ChestPlan | null = null
+  if (chests) {
+    try {
+      chestPlan = await planChests(
+        (chestsResult?.results ?? []) as unknown as ChestRow[],
+        chests,
+        takenAt,
+      )
+      if (!chestPlan) console.warn('chests_unreadable', JSON.stringify({ accountId }))
+    } catch (error) {
+      console.warn('chests_failed', JSON.stringify({ accountId }), String(error))
+    }
+  }
+  /** The store's counts after the merge, once it is written (the answer's `chests`). */
+  let chestAnswer: ImportChests | undefined =
+    chestPlan && chestPlan.writes.length === 0 ? chestPlan.answer : undefined
+  /** The merge again on its own, when this upload's batch lost a swap or was rolled back. */
+  const chestsAlone = async (): Promise<ChestsAlone | null> => {
+    if (!chests) return null
+    try {
+      const alone = await mergeChestsAlone(d1, accountId, chests, takenAt)
+      chestAnswer = alone.answer ?? undefined
+      return alone
+    } catch (error) {
+      console.warn('chests_failed', JSON.stringify({ accountId }), String(error))
+      return null
+    }
+  }
   const held = deferred ? readHeldArtifacts(markResult!.results[0]) : null
   if (deferred && !held) {
     prepared = await resolveDeferredArtifacts(parsed)
@@ -486,6 +538,7 @@ async function importOnce(
       storedSize,
       ...(warnings.length > 0 ? { warnings } : {}),
       contentKey: key.toString(36),
+      ...(chestAnswer ? { chests: chestAnswer } : {}),
     },
     dataVersion,
     ...(listener ? { listener } : {}),
@@ -526,7 +579,17 @@ async function importOnce(
     const same = await sameCapture(sameTime)
     stages?.lap('encode')
     if (same) {
-      return response('unchanged', sameTime.id, 0, null, undefined, sameTime.id === latest?.id)
+      // A re-upload stores nothing, but its chests are merged (the logout
+      // snapshot is where most of them ride): a small batch of its own.
+      const alone = chestPlan && chestPlan.writes.length > 0 ? await chestsAlone() : null
+      return response(
+        'unchanged',
+        sameTime.id,
+        0,
+        alone?.dataVersion ?? null,
+        alone?.listener,
+        sameTime.id === latest?.id,
+      )
     }
     throw new ApiError(
       409,
@@ -598,12 +661,20 @@ async function importOnce(
         }),
       )
     }
+    const chestsAt = seen.length
+    const chestWrites = chestPlan ? chestStatements(d1, accountId, chestPlan, now) : []
+    seen.push(...chestWrites)
     stages?.lap('plan')
     const results = await meter.batch(d1, 'seen', seen)
     stages?.lap('store')
     logFills(accountId, results, fillsAt, planned.fills)
     const [, bumped, listening] = results
-    return response('unchanged', latest.id, 0, dataVersionOf(bumped) ?? null, listenerOf(listening))
+    let version = dataVersionOf(bumped) ?? null
+    if (chestWrites.length > 0) {
+      if (chestsWritten(results, chestsAt, chestWrites.length)) chestAnswer = chestPlan!.answer
+      else version = (await chestsAlone())?.dataVersion ?? version
+    }
+    return response('unchanged', latest.id, 0, version, listenerOf(listening))
   }
 
   assertCanStore(usage, now)
@@ -672,6 +743,9 @@ async function importOnce(
       }),
     )
   }
+  const chestsAt = statements.length
+  const chestWrites = chestPlan ? chestStatements(d1, accountId, chestPlan, now) : []
+  statements.push(...chestWrites)
   statements.push(
     countUploadStatement(d1, accountId, day, plan.storedSize + chunkBytes.bytes, {
       takenAt,
@@ -696,8 +770,11 @@ async function importOnce(
         .prepare(sameTimeSql(legacy))
         .bind(accountId, takenAt)
         .first<SameTimeRow>()
-      if (row && (await sameCapture(row)))
-        return response('unchanged', row.id, 0, null, undefined, false)
+      if (row && (await sameCapture(row))) {
+        // The batch was rolled back, its chests too.
+        const alone = chestPlan && chestPlan.writes.length > 0 ? await chestsAlone() : null
+        return response('unchanged', row.id, 0, alone?.dataVersion ?? null, alone?.listener, false)
+      }
       throw new ApiError(
         409,
         'duplicate_capture',
@@ -713,11 +790,16 @@ async function importOnce(
   // one was about to store again). The batch stored only sections (the next
   // collection takes them), so try again from the top.
   if (!inserted) throw new Retry()
+  let version = dataVersionOf(results.at(-2)) ?? null
+  if (chestWrites.length > 0) {
+    if (chestsWritten(results, chestsAt, chestWrites.length)) chestAnswer = chestPlan!.answer
+    else version = (await chestsAlone())?.dataVersion ?? version
+  }
   return response(
     'created',
     inserted.id,
     plan.storedSize,
-    dataVersionOf(results.at(-2)) ?? null,
+    version,
     listenerOf(results.at(-1)),
     !latest || takenAt >= latest.taken_at,
   )

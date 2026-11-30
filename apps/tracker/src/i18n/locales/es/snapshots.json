@@ -145,6 +145,7 @@
       "teapot": "Relajatetera",
       "events": "Eventos",
       "miliastra": "Edén Miliastra",
+      "chests": "Cofres en el mapa",
       "characters": "Personajes",
       "weapons": "Armas",
       "artifacts": "Artefactos",
@@ -162,7 +163,8 @@
       "exploration": "Progreso por región",
       "teapot": "Relajatetera",
       "events": "Progreso de eventos",
-      "miliastra": "Edén Miliastra"
+      "miliastra": "Edén Miliastra",
+      "chests": "Vistos y abiertos, con lo que soltaron"
     },
     "notShared": "No compartido por Capture",
     "notSharedShort": "No compartido",
@@ -192,6 +194,7 @@
       "line": "Quita {part} de {n} de {total} instantáneas y libera {size}.",
       "lineLive": "Quita {part} de {n} de {total} instantáneas y de {live} filas de sincronización en vivo, y libera {size}.",
       "lineGuest": "Quita {part} de {n} de {total} instantáneas de este navegador y libera {size}.",
+      "lineChests": "Elimina {part}: {n} cofres, libera {size}.",
       "nothing": "Ninguna instantánea tiene {part}.",
       "stay": "El resto de cada instantánea se queda.",
       "stayMarks": "Tus marcas a mano y el resto de cada instantánea se quedan.",

@@ -128,6 +128,14 @@ export const GOOD_LIMITS = {
   /** Capture 1.17.21's Spiral Abyss record book: periods (24 at 7.2, the last two years) and picks per period (4). */
   abyssPeriods: 200,
   abyssPicked: 32,
+  /**
+   * gi_chests (contract v1, chests.ts): chests seen closed and opened in one
+   * login, the writer's own caps; past one a list is dropped (never the
+   * upload). An opening's drops: at most 32 item / count pairs.
+   */
+  chestsSeen: 5_000,
+  chestsOpened: 2_000,
+  chestDropPairs: 32,
   /** UTF-16 units of a deck or team name the player typed. */
   playerText: 100,
   /** An artifact has at most 4 substats (and unactivated ones). */

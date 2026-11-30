@@ -145,6 +145,7 @@
       "teapot": "Kanne der Vergänglichkeit",
       "events": "Aktionen",
       "miliastra": "Miliastra Wonderland",
+      "chests": "Truhen auf der Karte",
       "characters": "Figuren",
       "weapons": "Waffen",
       "artifacts": "Artefakte",
@@ -162,7 +163,8 @@
       "exploration": "Fortschritt je Region",
       "teapot": "Kanne der Vergänglichkeit",
       "events": "Fortschritt der Aktionen",
-      "miliastra": "Miliastra Wonderland"
+      "miliastra": "Miliastra Wonderland",
+      "chests": "Gesehen und geöffnet, mit ihrer Beute"
     },
     "notShared": "Nicht von Capture geteilt",
     "notSharedShort": "Nicht geteilt",
@@ -192,6 +194,7 @@
       "line": "Entfernt {part} aus {n} von {total} Snapshots und gibt {size} frei.",
       "lineLive": "Entfernt {part} aus {n} von {total} Snapshots und {live} Live-Sync-Zeilen und gibt {size} frei.",
       "lineGuest": "Entfernt {part} aus {n} von {total} Snapshots in diesem Browser und gibt {size} frei.",
+      "lineChests": "Entfernt {part}: {n} Truhen, gibt {size} frei.",
       "nothing": "Kein Snapshot enthält {part}.",
       "stay": "Der Rest jedes Snapshots bleibt.",
       "stayMarks": "Deine Handmarkierungen und der Rest jedes Snapshots bleiben.",

@@ -24,6 +24,7 @@ export type PrivacyRowKey =
   | 'live'
   | 'planner'
   | 'comments'
+  | 'chests'
   | 'account'
   | 'devices'
   | 'keys'
@@ -100,6 +101,18 @@ export const PRIVACY_ROWS: readonly PrivacyRow[] = [
     keep: { kind: 'forever', label: `${P}.kept.forever` },
     who: `${P}.who.everyone`,
     path: ['shell.page.map', 'map.comments.title', 'map.comments.delete'],
+  },
+  {
+    // Capture's gi_chests (switch on in Capture only): one store per account
+    // and map, no history; removed like a part of the history.
+    key: 'chests',
+    group: 'data',
+    name: 'snapshots.parts.names.chests',
+    what: `${P}.what.chests`,
+    keep: { kind: 'forever', label: `${P}.kept.forever` },
+    who: `${P}.who.shared`,
+    path: ['shell.page.snapshots', 'snapshots.parts.storageButton'],
+    or: [`${P}.paths.orDeleteAccount`],
   },
   {
     key: 'account',

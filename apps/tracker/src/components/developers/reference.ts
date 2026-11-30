@@ -434,7 +434,8 @@ GiOffPart =
   | 'gi_wardrobe'
   | 'gi_teapot'           // also gi_tasks.realm and the bag count materials.RealmCurrency
   | 'gi_events'
-  | 'gi_miliastra'`,
+  | 'gi_miliastra'
+  | 'gi_chests'           // uploads only; never in a snapshot or an export`,
     example: ['gi_player.numbers', 'gi_teapot'] satisfies NonNullable<Leyline['gi_off']>,
     note: 'Capture leaves the key of a part named here out of its upload, so an absent key is "not shared", not "empty". A file exported from the tracker carries gi_off only when it names a part, so absent there can also mean everything was shared; the export keeps an empty characters, weapons, artifacts or materials beside it. Never in Capture’s local files or live batches.',
   },

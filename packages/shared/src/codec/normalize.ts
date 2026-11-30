@@ -48,6 +48,7 @@ import {
 import { GOOD_LIMITS } from '../import'
 import { readCapture, type GiCapture } from '../live/capture'
 import { offBagKeys, readOff } from '../off'
+import { normalizeChests, type NormalizedChests } from '../chests'
 import { checkRolls, MAX_ROLLS_TEXT, readRollLists, rollsOrdered, type RollsText } from '../rolls'
 
 export interface ArtifactOccurrence {
@@ -103,6 +104,13 @@ export interface NormalizedGood {
    * file had none (older Capture builds, website imports).
    */
   off?: string[]
+  /**
+   * Teyvat.me Capture's `gi_chests` after the reader's rules (chests.ts):
+   * never stored in a section, never part of a hash, summary or export; the
+   * import merges it into the account's chest store (`map_chests`). Absent
+   * when the file had none that passed, or its `gi_off` names `gi_chests`.
+   */
+  chests?: NormalizedChests
   /**
    * The UID another scanner (GGScanner) writes as a GOOD extension,
    * `metadata.uid`, held to `gi_player.uid`'s range. Routing only: never
@@ -233,6 +241,11 @@ export function normalizeGood(input: unknown, options: NormalizeOptions = {}): N
     // The bag copies of a part that is off are not shared either (off.ts):
     // dropped here, before anything is counted, hashed or stored.
     for (const key of offBagKeys(off)) good.materials.delete(key)
+  }
+  // A switch that is off shares nothing, whatever a file also carries.
+  if (input.gi_chests !== undefined && !off?.includes('gi_chests')) {
+    const chests = normalizeChests(input.gi_chests)
+    if (chests) good.chests = chests
   }
   checkKeys(good, options)
   checkWholeCapture(input, good)

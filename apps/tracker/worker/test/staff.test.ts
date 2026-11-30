@@ -895,6 +895,7 @@ describe('inspect', () => {
       'achievement-marks',
       'anecdote-marks',
       'map-marks',
+      'map-chests',
       'planner-targets',
       'planner-state',
       'planner-tasks',

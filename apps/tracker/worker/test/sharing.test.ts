@@ -185,6 +185,7 @@ describe('account sharing: what each role may do', () => {
     ['GET', '/anecdote-marks'],
     ['GET', '/quest-marks'],
     ['GET', '/map-marks'],
+    ['GET', '/map-chests'],
     ['GET', '/planner-targets'],
     ['GET', '/planner-state'],
     ['GET', '/planner-tasks'],

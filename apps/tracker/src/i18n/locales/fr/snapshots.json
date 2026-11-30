@@ -145,6 +145,7 @@
       "teapot": "Sérénithéière",
       "events": "Événements",
       "miliastra": "Paradisia milliastral",
+      "chests": "Coffres sur la carte",
       "characters": "Personnages",
       "weapons": "Armes",
       "artifacts": "Artéfacts",
@@ -162,7 +163,8 @@
       "exploration": "Progression par région",
       "teapot": "Sérénithéière",
       "events": "Progression des événements",
-      "miliastra": "Paradisia milliastral"
+      "miliastra": "Paradisia milliastral",
+      "chests": "Vus et ouverts, avec leur butin"
     },
     "notShared": "Non partagé par Capture",
     "notSharedShort": "Non partagé",
@@ -192,6 +194,7 @@
       "line": "Retire {part} de {n} instantanés sur {total} et libère {size}.",
       "lineLive": "Retire {part} de {n} instantanés sur {total} et de {live} lignes de synchro en direct, et libère {size}.",
       "lineGuest": "Retire {part} de {n} instantanés sur {total} dans ce navigateur et libère {size}.",
+      "lineChests": "Supprime {part} : {n} coffres, libère {size}.",
       "nothing": "Aucun instantané ne contient {part}.",
       "stay": "Le reste de chaque instantané est conservé.",
       "stayMarks": "Vos marques manuelles et le reste de chaque instantané sont conservés.",

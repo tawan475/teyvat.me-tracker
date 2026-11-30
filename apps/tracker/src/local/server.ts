@@ -13,6 +13,7 @@ import {
   accountSettingsPatch,
   achievementMarksPatch,
   anecdoteMarksPatch,
+  mapChestsPatch,
   mapMarksPatch,
   compactPlan,
   compactRequest,
@@ -34,6 +35,7 @@ import {
 } from '@gdt/shared'
 import type { z } from 'zod'
 import {
+  demoMapChest,
   demoMapMarks,
   demoMarks,
   demoSettings,
@@ -76,6 +78,7 @@ function initial(store: LocalStore, rest: string): unknown {
     case 'quest-marks':
       return { done: [] }
     case 'map-marks':
+    case 'map-chests':
       return { scenes: {} }
     case 'planner-targets':
       return { targets: [] }
@@ -325,6 +328,15 @@ export async function handleLocal(
     if (method === 'GET') return json(await holder.read(rest))
     if (method === 'PATCH') {
       return json(await demoMapMarks(parse(mapMarksPatch, await bodyJson(request)), holder))
+    }
+  }
+
+  // A guest has no Capture uploads: no chests, and none to open by hand.
+  if (rest === 'map-chests') {
+    if (method === 'GET') return json(await holder.read(rest))
+    if (method === 'PATCH') {
+      parse(mapChestsPatch, await bodyJson(request))
+      return json(await demoMapChest())
     }
   }
 

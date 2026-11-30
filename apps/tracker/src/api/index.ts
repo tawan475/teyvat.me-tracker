@@ -33,6 +33,8 @@ import type {
   ImportResponse,
   LiveJournalResponse,
   LivePointsResponse,
+  MapChestsPatchResponse,
+  MapChestsResponse,
   MapMarksPatchResponse,
   MapMarksResponse,
   MeResponse,
@@ -63,6 +65,7 @@ import type {
   WishRecord,
 } from '@gdt/shared'
 import {
+  demoMapChest,
   demoMapMarks,
   demoMarks,
   demoRead,
@@ -457,6 +460,25 @@ export const api = {
           json: body,
         }),
       () => demoMapMarks(body),
+    ),
+  /** The chests Capture saw on the map, one blob per scene (`@gdt/shared` chests.ts). Never `?at=`. */
+  mapChests: (id: number) =>
+    isDemoAccount(id)
+      ? demoRead<MapChestsResponse>('map-chests')
+      : requestJson<MapChestsResponse>(accountRead(id, 'map-chests')),
+  /** Opens one chest of the store by hand, or brings it back to seen (404 `chest_unknown`). */
+  updateMapChest: (
+    id: number,
+    body: { scene: number; group: number; config: number; opened: boolean },
+  ) =>
+    accountWrite(
+      id,
+      () =>
+        requestJson<MapChestsPatchResponse>(`/api/accounts/${id}/map-chests`, {
+          method: 'PATCH',
+          json: body,
+        }),
+      () => demoMapChest(),
     ),
   /** The stored wish history (chunks the page decodes); the browser revalidates it by ETag. */
   wishHistory: (id: number) => requestJson<WishHistoryResponse>(accountRead(id, 'wishes')),

@@ -145,6 +145,7 @@
       "teapot": "Serenitea Pot",
       "events": "Event",
       "miliastra": "Miliastra",
+      "chests": "Peti di peta",
       "characters": "Karakter",
       "weapons": "Senjata",
       "artifacts": "Artefak",
@@ -162,7 +163,8 @@
       "exploration": "Progres per wilayah",
       "teapot": "Serenitea Pot",
       "events": "Progres event",
-      "miliastra": "Miliastra Wonderland"
+      "miliastra": "Miliastra Wonderland",
+      "chests": "Terlihat dan dibuka, dengan isinya"
     },
     "notShared": "Tidak dibagikan oleh Capture",
     "notSharedShort": "Tidak dibagikan",
@@ -192,6 +194,7 @@
       "line": "Menghapus {part} dari {n} dari {total} snapshot, mengosongkan {size}.",
       "lineLive": "Menghapus {part} dari {n} dari {total} snapshot dan {live} baris sinkronisasi live, mengosongkan {size}.",
       "lineGuest": "Menghapus {part} dari {n} dari {total} snapshot di browser ini, mengosongkan {size}.",
+      "lineChests": "Menghapus {part}: {n} peti, membebaskan {size}.",
       "nothing": "Tidak ada snapshot yang memuat {part}.",
       "stay": "Sisa setiap snapshot tetap ada.",
       "stayMarks": "Tanda manualmu dan sisa setiap snapshot tetap ada.",

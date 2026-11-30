@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
 import { MAP_MARK_LIMITS } from './map-marks'
+import type { ImportChests } from './chests'
 import {
   MAX_FAVORITE_CHARACTERS,
   MAX_MAP_AREAS,
@@ -219,6 +220,8 @@ export interface PartCountResponse {
   bytes: number
   /** Changes of it in the open live journal. */
   liveChanges: number
+  /** Chests in the account's chest store (`chests` only: it is in no snapshot). */
+  records?: number
 }
 
 /** The word typed to confirm a removal (English in every language). */
@@ -452,6 +455,21 @@ export const mapMarksPatch = z
   .refine((body) => body.add.length + body.remove.length <= MAP_MARK_LIMITS.perRequest, {
     message: `At most ${MAP_MARK_LIMITS.perRequest} marker numbers a request`,
   })
+
+const chestId = z.number().int().max(2_147_483_647)
+
+/**
+ * A hand change to one chest of the account's chest store (chests.ts): opened
+ * now, or back to seen. The chest must be in the store already.
+ */
+export const mapChestsPatch = z
+  .object({
+    scene: chestId.min(0),
+    group: chestId.min(1),
+    config: chestId.min(1),
+    opened: z.boolean(),
+  })
+  .strict()
 
 const talentLevel = z.number().int().min(1).max(10)
 
@@ -1145,6 +1163,12 @@ export interface ImportResponse {
   live?: ImportLive
   /** What the snapshot routes take (import-by-key and /irminsul/import). */
   upload?: UploadSupport
+  /**
+   * The account's chest store after this upload's `gi_chests` was merged
+   * (chests.ts): chests seen closed, and opened. Only when the upload had a
+   * `gi_chests` that passed and the merge went through.
+   */
+  chests?: ImportChests
 }
 
 export interface ImportLive {

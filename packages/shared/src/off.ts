@@ -30,6 +30,7 @@ export const OFF_POSITIONS = [
   'gi_teapot',
   'gi_events',
   'gi_miliastra',
+  'gi_chests',
 ] as const
 
 /**
@@ -45,7 +46,7 @@ type RetiredSwitch = (typeof RETIRED_SWITCHES)[number]
 export type OffSwitch = Exclude<(typeof OFF_POSITIONS)[number], RetiredSwitch>
 
 /**
- * Capture's upload switches, as `gi_off` names them (16): the export keys,
+ * Capture's upload switches, as `gi_off` names them (17): the export keys,
  * with `gi_player` split into its profile and its numbers. `characters`
  * covers `gi_characters` too: an upload without its characters has no
  * friendship or EXP of them either.
@@ -263,9 +264,10 @@ export function lastRemoval(removed: Readonly<Record<string, number>> | undefine
 }
 
 /**
- * The parts that can be removed from history (eleven), in the remove dialog's
+ * The parts that can be removed from history (twelve), in the remove dialog's
  * order. Never the builds, and never the characters' extras (friendship, EXP):
- * they belong to Characters.
+ * they belong to Characters. `chests` is in no snapshot: removing it deletes
+ * the account's chest store (`map_chests`, chests.ts).
  */
 export const REMOVABLE_PARTS = [
   'achievements',
@@ -279,6 +281,7 @@ export const REMOVABLE_PARTS = [
   'teapot',
   'events',
   'miliastra',
+  'chests',
 ] as const
 export type RemovablePart = (typeof REMOVABLE_PARTS)[number]
 
@@ -298,6 +301,7 @@ export const PART_SWITCH: Readonly<Record<RemovablePart, OffSwitch>> = {
   teapot: 'gi_teapot',
   events: 'gi_events',
   miliastra: 'gi_miliastra',
+  chests: 'gi_chests',
 }
 
 /** The removable part a switch name is, or null (builds, the account numbers, unknown names). */

@@ -216,7 +216,8 @@
       "keys": "Import-Schlüssel, API-Tokens: als Hashes gespeichert",
       "alerts": "Push-Adresse und Schlüssel dieses Browsers",
       "local": "Gastmodus, eigene Kartenbilder, zwischengespeicherte Seiten, Einstellungen",
-      "comments": "Deine Kommentare, Stimmen und Meldungen zu Kartenpunkten, mit deinem Benutzernamen gezeigt"
+      "comments": "Deine Kommentare, Stimmen und Meldungen zu Kartenpunkten, mit deinem Benutzernamen gezeigt",
+      "chests": "Wo Capture Truhen gesehen hat und wann du sie geöffnet hast, mit ihrer Beute. Nur gesendet, solange der Schalter in Capture an ist"
     },
     "kept": {
       "forever": "Bis du löschst",

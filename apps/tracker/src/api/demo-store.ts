@@ -175,6 +175,15 @@ export async function demoMapMarks(
   return answer
 }
 
+/**
+ * A hand change to a chest of the store (worker/services/map-chests.ts): the
+ * demo and a guest have no Capture uploads, so their store is empty and no
+ * chest is known.
+ */
+export async function demoMapChest(): Promise<never> {
+  throw new ApiRequestError(404, 'chest_unknown', 'Capture has not seen this chest')
+}
+
 // ------------------------------------------------------------------- planner
 
 type TargetsPatch = z.input<typeof plannerTargetsPatch>

@@ -145,6 +145,7 @@
       "teapot": "Ấm Trần Ca",
       "events": "Sự Kiện",
       "miliastra": "Thiên Tinh Kỳ Vực",
+      "chests": "Rương trên bản đồ",
       "characters": "Nhân Vật",
       "weapons": "Vũ Khí",
       "artifacts": "Thánh Di Vật",
@@ -162,7 +163,8 @@
       "exploration": "Tiến độ từng khu vực",
       "teapot": "Ấm Trần Ca",
       "events": "Tiến độ sự kiện",
-      "miliastra": "Thiên Tinh Kỳ Vực"
+      "miliastra": "Thiên Tinh Kỳ Vực",
+      "chests": "Đã thấy và đã mở, kèm vật phẩm nhận được"
     },
     "notShared": "Capture không chia sẻ",
     "notSharedShort": "Không chia sẻ",
@@ -192,6 +194,7 @@
       "line": "Xóa {part} khỏi {n} trên {total} ảnh chụp, giải phóng {size}.",
       "lineLive": "Xóa {part} khỏi {n} trên {total} ảnh chụp và {live} dòng đồng bộ trực tiếp, giải phóng {size}.",
       "lineGuest": "Xóa {part} khỏi {n} trên {total} ảnh chụp trong trình duyệt này, giải phóng {size}.",
+      "lineChests": "Xóa {part}: {n} rương, giải phóng {size}.",
       "nothing": "Không ảnh chụp nào có {part}.",
       "stay": "Phần còn lại của mỗi ảnh chụp được giữ nguyên.",
       "stayMarks": "Đánh dấu thủ công và phần còn lại của mỗi ảnh chụp được giữ nguyên.",

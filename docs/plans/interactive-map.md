@@ -163,6 +163,12 @@ What this means for launch:
 
 Line kept: markers appear on the website only after the daily batch, never live. A known risk the user should weigh: publishing positions learned from packets is more exposed than what a hand-placed community map shows.
 
+**Built 2026-11-30 (tracker 1.21.0): the seed markers on /map.**
+- **Data:** 93,029 markers in 564 kinds over the 7 maps (13 groups: chests, puzzles, oculi, collectibles, enemies, animals, specialties, ores, materials, wood, fishing, landmarks, other), built in the private gi-cdn repo (`pnpm run markers`, README "Markers") from the seed and served as static files at `<gi-cdn>/markers/`: a 5-minute pointer `index.json` names the live revision, everything else is immutable per revision (`kinds.json`, `names-<lang>.json` in all 15 languages, `<map>/<group>.json`). The contract is in gi-cdn's README. Marker ids are 1,000,000,000 + n, stable forever, so comments and links work on them. Left out: pure guide labels (World Quests, Interactive Text and two more) and labels under 40 points.
+- **Tracker:** `src/data/map-markers.ts` (reader, grid index), `map-marker-data.ts` (loader; `MARKER_HOST`), `map-pins.ts` + `components/map/map-pin-paint.ts` (design E's pins from one atlas; at most 4,000 a frame; shown up to the waypoints' zoom level), `map-marker-view.ts` (menus, defaults, `?p=` lookup), marker groups in the rail and flyout, the chest tier line, kinds in search, the marker card (comments, Share, Open on HoYoLAB), the region filter on markers, the service worker's `gdt-markers-v1` cache (a new revision is taken only once its `kinds.json` is cached).
+- **Saved view:** marker kinds are saved as `m<id>` in `mapView.kinds` (cap 1024). The default kinds (teleports, chests, oculi) are added once; that is remembered in the user setting `mapMarkersSeen` (signed out: `map:markers-seen`), which old builds never write.
+- **Held back:** the dashed "?" look and "Seen by N players" (until sightings exist); found marks, the account's Capture chests, bulk mark and the HoYoLAB marks import are the next packages.
+
 #### Options considered before the decision
 
 - **A-link (decided, phase 1):** the "Open on HoYoLAB" link above. $0, low risk.

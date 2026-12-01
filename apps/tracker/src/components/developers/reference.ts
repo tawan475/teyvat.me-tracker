@@ -413,6 +413,44 @@ Figure = { value: number; by?: CharacterKey }`,
     note: 'Read, never stored with the snapshot.',
   },
   {
+    key: 'gi_chests',
+    uploadsOnly: true,
+    what: 'The real tiered chests this login showed in the player’s own world: those still closed, and those opened while Capture ran (Capture 1.18.8).',
+    shape: `{
+  seen?: ChestSeen[]       // still closed when the file was made; by scene, group, config
+  opened?: ChestOpened[]   // opened this login while Capture ran; oldest first
+}
+ChestSeen   = [scene, group, config, tier, x, y, z, state, gadget?, ...later]
+ChestOpened = [scene, group, config, tier, x, y, z, time, gadget?, drops?, ...later]
+// scene: 3 Teyvat, 5, 6, 7, 11, 101…; 0 when Capture did not know it
+// group, config: the chest's identity
+// tier: 1–5, the model's level (_Lv1.._Lv5), not always the reward tier
+// x, y, z: game units, 2 decimals (y is height)
+// state: 0 closed, 101 locked, others as sent; never 102
+// time: when it was opened
+// gadget: the chest's gadget id
+// drops: [id1, count1, id2, count2, …], one pair per item id, at most 32`,
+    example: {
+      seen: [[3, 133001005, 5001, 1, 2310.12, 250.5, -760.34, 0, 70210011]],
+      opened: [
+        [
+          3,
+          133001007,
+          7004,
+          1,
+          2401,
+          240.1,
+          -802.6,
+          1796000000,
+          70210011,
+          [201, 2, 202, 1234, 104002, 3],
+        ],
+        [3, 133001009, 9001, 4, 2500.5, 231, -640.25, 1796000900, 70210115],
+      ],
+    } satisfies NonNullable<Leyline['gi_chests']>,
+    note: 'A tuple may grow: read the first 8 numbers and skip what follows that you do not expect; fewer than 8 is invalid. Drops are absent when unknown, never []. The whole key is absent when the switch is off (then gi_off names gi_chests) or nothing was seen this login; the switch is on by default. Each list is left out when empty. The tracker merges it into the account’s chests on the map (the newest sighting or opening of each chest wins) and never stores it with the snapshot or writes it back in an export. Never in Capture’s local files or live batches.',
+  },
+  {
     key: 'gi_off',
     uploadsOnly: true,
     what: 'The parts this capture did not share. On a Capture upload, [] = everything shared and absent = an older Capture.',

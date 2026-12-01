@@ -37,6 +37,7 @@ describe('the developer page', () => {
       'gi_anecdotes',
       'gi_capture',
       'gi_characters',
+      'gi_chests',
       'gi_collections',
       'gi_endgame',
       'gi_events',
@@ -79,6 +80,48 @@ describe('the developer page', () => {
     expect(good.miliastra).toEqual(doc('gi_miliastra'))
     expect(good.endgame).toEqual(doc('gi_endgame'))
     expect(good.capture).toEqual(doc('gi_capture'))
+    // gi_chests is read into the map's chest store: every tuple kept, the
+    // gadget and the drops as sent.
+    expect(good.chests).toEqual({
+      seen: [
+        {
+          scene: 3,
+          group: 133001005,
+          config: 5001,
+          tier: 1,
+          x: 2310.12,
+          y: 250.5,
+          z: -760.34,
+          state: 0,
+          gadget: 70210011,
+        },
+      ],
+      opened: [
+        {
+          scene: 3,
+          group: 133001007,
+          config: 7004,
+          tier: 1,
+          x: 2401,
+          y: 240.1,
+          z: -802.6,
+          time: 1796000000,
+          gadget: 70210011,
+          drops: [201, 2, 202, 1234, 104002, 3],
+        },
+        {
+          scene: 3,
+          group: 133001009,
+          config: 9001,
+          tier: 4,
+          x: 2500.5,
+          y: 231,
+          z: -640.25,
+          time: 1796000900,
+          gadget: 70210115,
+        },
+      ],
+    })
     expect(good.itemGuids).toEqual({ artifacts: [], weapons: ['3488998120056947072'] })
   })
 

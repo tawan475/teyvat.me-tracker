@@ -99,6 +99,14 @@
     "got": "Mendapatkan",
     "unknownItem": "Item tidak dikenal ({id})"
   },
+  "pool": {
+    "title": "Dari pemain",
+    "source": "Unggahan Capture",
+    "saw": "melihatnya di sini",
+    "opened": "membukanya",
+    "got": "Yang didapat {n} pemain",
+    "share": "{n} dari {total}"
+  },
   "bulk": {
     "button": "Tandai semua yang tampil…",
     "titleFound": "Tandai {n} {group} ditemukan?",

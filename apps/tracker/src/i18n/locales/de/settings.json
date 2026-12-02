@@ -344,5 +344,10 @@
     "seeLimits": "Limits ansehen",
     "supporter": "Unterstützer-Limits",
     "supporterTitle": "×3 auf jedes Kontingent: Hilf auf Ko-fi bei den Serverkosten und schreib uns dann auf Discord. Brauchst du mehr? Melde dich auf Discord, dann besprechen wir es."
+  },
+  "mapShare": {
+    "label": "Meine Truhen zu den Kartensummen beitragen",
+    "tooltip": "Welche Truhen dein Capture gesehen und geöffnet hat und was sie gaben, zählt in den Summen der Karte, gezeigt erst ab 3 Spielern und nie mit deinem Namen.",
+    "notSaved": "Die Kartenfreigabe wurde nicht gespeichert."
   }
 }

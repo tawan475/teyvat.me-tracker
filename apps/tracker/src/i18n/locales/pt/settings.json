@@ -344,5 +344,10 @@
     "seeLimits": "Ver limites",
     "supporter": "Limites de apoiador",
     "supporterTitle": "×3 em cada cota: ajude com os custos do servidor no Ko-fi e depois mande uma mensagem no Discord. Precisa de mais? Fale conosco no Discord para conversar."
+  },
+  "mapShare": {
+    "label": "Somar meus baús aos totais do mapa",
+    "tooltip": "Quais baús seu Capture viu e abriu e o que deram contam nos totais do mapa, mostrados só a partir de 3 jogadores e nunca com seu nome.",
+    "notSaved": "O compartilhamento do mapa não foi salvo."
   }
 }

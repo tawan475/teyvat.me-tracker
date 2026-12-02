@@ -344,5 +344,10 @@
     "seeLimits": "See limits",
     "supporter": "Supporter limits",
     "supporterTitle": "×3 on every bucket: help with server costs on Ko-fi, then message us on Discord. Need more? Contact us on Discord to discuss."
+  },
+  "mapShare": {
+    "label": "Add my chests to the map's totals",
+    "tooltip": "Which chests your Capture saw and opened and what they gave count in the map's totals, shown only from 3 players up and never with your name.",
+    "notSaved": "Map sharing was not saved."
   }
 }

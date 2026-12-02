@@ -99,6 +99,14 @@
     "got": "Obtido",
     "unknownItem": "Item desconhecido ({id})"
   },
+  "pool": {
+    "title": "Dos jogadores",
+    "source": "Envios do Capture",
+    "saw": "viram aqui",
+    "opened": "abriram",
+    "got": "O que os {n} ganharam",
+    "share": "{n} de {total}"
+  },
   "bulk": {
     "button": "Marcar tudo o que aparece…",
     "titleFound": "Marcar {n} {group} como encontrados?",

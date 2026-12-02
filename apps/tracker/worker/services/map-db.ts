@@ -13,6 +13,7 @@
 
 import { ApiError } from '../lib/http'
 import { listenerStatement } from './live'
+import { deleteChestRows } from './map-pool'
 
 /** The `gdt-map` database, or null where it is not bound. */
 export function mapDb(env: Env): D1Database | null {
@@ -64,17 +65,17 @@ export async function mapListeners(
   }
 }
 
-/** Everything `gdt-map` keeps for these accounts (accounts or their users deleted). */
+/**
+ * Everything `gdt-map` keeps for these accounts (accounts or their users
+ * deleted): the marks, and the chest rows with their part taken out of the
+ * shared figures (services/map-pool.ts `deleteChestRows`).
+ */
 export async function deleteMapData(map: D1Database | null, accountIds: number[]): Promise<void> {
   if (!map || accountIds.length === 0) return
-  const ids = JSON.stringify(accountIds)
-  await map.batch([
+  await deleteChestRows(map, accountIds, [
     map
       .prepare('DELETE FROM map_marks WHERE account_id IN (SELECT value FROM json_each(?1))')
-      .bind(ids),
-    map
-      .prepare('DELETE FROM map_chests WHERE account_id IN (SELECT value FROM json_each(?1))')
-      .bind(ids),
+      .bind(JSON.stringify(accountIds)),
   ])
 }
 

@@ -58,9 +58,9 @@ describe('the privacy table', () => {
   })
 
   it('has the rows the design shows, in its groups', () => {
-    expect(PRIVACY_ROWS).toHaveLength(11)
-    expect(groupCount('all')).toBe(11)
-    expect(PRIVACY_GROUPS.map((group) => groupCount(group))).toEqual([6, 3, 1, 1])
+    expect(PRIVACY_ROWS).toHaveLength(12)
+    expect(groupCount('all')).toBe(12)
+    expect(PRIVACY_GROUPS.map((group) => groupCount(group))).toEqual([7, 3, 1, 1])
     expect(new Set(PRIVACY_ROWS.map((row) => row.key)).size).toBe(PRIVACY_ROWS.length)
   })
 

@@ -147,6 +147,14 @@ export interface UserSettings {
    * switched off would come back). 0 = not yet.
    */
   mapMarkersSeen: number
+  /**
+   * Whether this user's accounts add to the map's shared chest figures
+   * ("From players" on a chest's card, @gdt/shared map-pool.ts): the chests
+   * their Capture saw and opened and what they gave, shown only as totals
+   * from at least POOL_MIN_PLAYERS players. On by default; a shared account
+   * follows its owner's switch.
+   */
+  mapShare: boolean
 }
 
 /** What /map remembers (UserSettings `mapView`): map id, point kinds shown, Hide found, the region filter. */
@@ -217,6 +225,7 @@ export const USER_SETTINGS_DEFAULTS: UserSettings = {
   progressionGraphs: null,
   mapView: null,
   mapMarkersSeen: 0,
+  mapShare: true,
 }
 
 export const MATERIALS_GRAPH_DEFAULTS: MaterialsGraphSettings = {

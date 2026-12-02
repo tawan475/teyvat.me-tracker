@@ -102,6 +102,7 @@ describe('auth', () => {
       progressionGraphs: null,
       mapView: null,
       mapMarkersSeen: 0,
+      mapShare: true,
     })
     expect((await client.json<{ id: number }>('/api/auth/me')).id).toBe(me.id)
 

@@ -1028,6 +1028,41 @@ Both, and the import id table below, live in the `gdt-map` database
   then the oldest openings), a blob is never inflated past 8 MB. Removable as
   the part `chests`.
 
+**The players' chest figures (the pool, tracker 1.21.3).** A chest's card on
+the map shows "From players": how many players' Capture saw it and opened
+it, and what the openers got (each item with its least–most amount and how
+many openers had it). Two tables in `gdt-map`, both WITHOUT ROWID:
+`map_pool_chests` (scene, chest key `group:config` → place, gadget, `seen`,
+`opened`) and `map_pool_items` (scene, chest, item → `n` openers, total, least,
+most); every weapon counts as one item `-2` and every artifact as `-1`
+(ids 10000–19999 and 20000–99999, `poolItem` in
+`packages/shared/src/map-pool.ts`). An account's part is computed from its
+store (`chestContribution`: a Capture sighting is seen, a Capture opening is
+seen and opened with its drops; hand marks add nothing), and every write of a
+`map_chests` row applies **the difference** between the row's part before
+and after in the same `MAP_DB.batch` (one upsert per table over `json_each`,
+then a delete of rows that reached zero), guarded on the row being the one
+read (a lost race rolls back and is read again). The upload merge, a hand
+change, removing the `chests` part, deleting an account or a user (also by
+staff) and the nightly orphan sweep all go through it, so the figures always
+equal the sum of the stores that count; `map_chests.pooled` says whether a
+row's part is in. An upload that changes no chest adds no statement; one that
+does adds at most 3 (4 when a chest's part leaves entirely).
+**The switch:** user setting `mapShare` (default on; Settings › Map). Turning
+it off takes every row of the user's accounts out, turning it on adds them
+back, row by row in `waitUntil` after the settings answer; a row that fails
+keeps `pooled` true to what was applied (the next upload or toggle finishes
+it). A shared account follows its owner's switch.
+**Reading:** `GET /api/map/pool/:scene` (`{chests: [chest, x, y, z, seen,
+opened][]}`, only chests seen by at least `POOL_MIN_PLAYERS` = 3) and
+`GET /api/map/pool/:scene/:chest` (`{seen, opened, items: [item, n, lo,
+hi][]}`, items only once 3 opened it); public, no names or accounts, one
+query / one batch of two, `Cache-Control: public, max-age=3600` and the
+Worker's `caches.default`, `RL_60` per IP, 503 `map_unavailable` without
+`gdt-map`. The page asks for a scene's list when the first chest card of
+that scene opens and ties its chests to the markers by position like the
+account's own (`chest-match.ts`).
+
 **Importing a player's HoYoLAB marks.** The bulk mark's confirm box links a
 dialog (`components/map/MapMarksImportDialog.vue`): the player, signed in at
 hoyolab.com, opens one link per HoYoLAB map, saves or copies what it shows and

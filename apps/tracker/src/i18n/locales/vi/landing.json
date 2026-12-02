@@ -204,7 +204,8 @@
       "devices": "Thiết bị đã đăng nhập",
       "keys": "Khóa và token",
       "local": "Chỉ trên thiết bị của bạn",
-      "comments": "Bình luận bản đồ"
+      "comments": "Bình luận bản đồ",
+      "mapPool": "Tổng số rương trên bản đồ"
     },
     "what": {
       "snapshots": "Nhân Vật, Vũ Khí, Thánh Di Vật, Nguyên Liệu, Thành Tựu, hồ sơ (tên, UID, AR, ký tên, sinh nhật, danh thiếp, ảnh đại diện), nhiệm vụ, kỷ lục nội dung cuối",
@@ -217,7 +218,8 @@
       "alerts": "Địa chỉ đẩy và khóa của trình duyệt này",
       "local": "Chế độ khách, ảnh thẻ bạn thêm, điểm trên bản đồ bạn đánh dấu đã tìm thấy khi chưa đăng nhập, trang đã lưu đệm, tùy chọn",
       "comments": "Bình luận, bình chọn và báo cáo của bạn trên các điểm bản đồ, hiển thị cùng tên người dùng của bạn",
-      "chests": "Nơi Capture thấy rương và lúc bạn mở chúng, kèm vật phẩm nhận được. Chỉ gửi khi công tắc đang bật trong Capture"
+      "chests": "Nơi Capture thấy rương và lúc bạn mở chúng, kèm vật phẩm nhận được. Chỉ gửi khi công tắc đang bật trong Capture",
+      "mapPool": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được, cộng vào tổng số của bản đồ. Chỉ hiển thị dưới dạng tổng từ ít nhất 3 người chơi, không bao giờ kèm tên. Công tắc nằm ở Thiết Lập › Bản Đồ."
     },
     "kept": {
       "forever": "Đến khi bạn xóa",

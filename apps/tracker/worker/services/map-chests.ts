@@ -16,9 +16,11 @@
  */
 
 import {
+  addPoolDelta,
   chestScenes,
   chestsFingerprint,
   decodeChestStore,
+  emptyPoolDelta,
   encodeChestStore,
   fitChestScene,
   handChest,
@@ -28,6 +30,7 @@ import {
   openedCount,
   resolveChestScenes,
   toBase64,
+  type ChestRecord,
   type ChestStore,
   type MapChestsPatchResponse,
   type MapChestsResponse,
@@ -40,9 +43,16 @@ import { dataVersionOf } from './accounts'
 import { listenerOf, listenerStatement, notifyAccount, type Listener } from './live'
 import { mapDb, mapListeners } from './map-db'
 import { blobBytes } from './map-marks'
+import {
+  isPoolConflict,
+  ownerShares,
+  partOf,
+  poolStatements,
+  type PoolStatements,
+} from './map-pool'
 
 /** The account's rows (?1 the account). */
-export const CHEST_ROWS_SQL = `SELECT scene, data, count, opened, last_key, updated_at
+export const CHEST_ROWS_SQL = `SELECT scene, data, count, opened, last_key, updated_at, pooled
   FROM map_chests WHERE account_id = ?1 ORDER BY scene`
 
 export interface ChestRow {
@@ -52,6 +62,8 @@ export interface ChestRow {
   opened: number
   last_key: string
   updated_at: number
+  /** 1 while its part is counted in the shared figures (services/map-pool.ts). */
+  pooled?: number
 }
 
 /** One row a merge writes: `data` null deletes it (nothing left in it). */
@@ -62,6 +74,11 @@ interface ChestWrite {
   data: Uint8Array | null
   count: number
   opened: number
+  /** The records read (null: there was no row) and written (null: deleted): the pool's difference. */
+  beforeRecords: readonly ChestRecord[] | null
+  records: readonly ChestRecord[] | null
+  /** The row's `pooled` as read (0 when there was no row). */
+  pooled: number
 }
 
 export interface ChestPlan {
@@ -138,8 +155,21 @@ export async function planChests(
   for (const [scene, records] of merged) {
     if (records === store.get(scene)) continue
     const was = before.get(scene) ?? null
+    const pooled = Number(rows.find((row) => row.scene === scene)?.pooled ?? 0)
+    const beforeRecords = was ? (store.get(scene) ?? null) : null
     if (records.length === 0) {
-      if (was) writes.push({ scene, before: was, data: null, count: 0, opened: 0 })
+      if (was) {
+        writes.push({
+          scene,
+          before: was,
+          data: null,
+          count: 0,
+          opened: 0,
+          beforeRecords,
+          records: null,
+          pooled,
+        })
+      }
       continue
     }
     const fitted = fitChestScene(records)
@@ -160,6 +190,9 @@ export async function planChests(
       data: fitted.bytes,
       count: fitted.records.length,
       opened: openedCount(fitted.records),
+      beforeRecords,
+      records: fitted.records,
+      pooled,
     })
   }
   return { key, writes }
@@ -173,15 +206,17 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 
 /**
  * The plan's writes, each only over the row it read (or where there was
- * none); `meta.changes` 0 on any of them means another write came first.
+ * none), each setting `pooled` to `pooled[i]`; `meta.changes` 0 on any of
+ * them means another write came first.
  */
 function chestStatements(
   d1: D1Database,
   accountId: number,
   plan: ChestPlan,
+  pooled: readonly number[],
   now: number,
 ): D1PreparedStatement[] {
-  return plan.writes.map((write) => {
+  return plan.writes.map((write, i) => {
     if (write.data === null) {
       return d1
         .prepare('DELETE FROM map_chests WHERE account_id = ?1 AND scene = ?2 AND data = ?3')
@@ -190,7 +225,8 @@ function chestStatements(
     if (write.before) {
       return d1
         .prepare(
-          `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, last_key = ?6, updated_at = ?7
+          `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, last_key = ?6, updated_at = ?7,
+             pooled = ?9
            WHERE account_id = ?1 AND scene = ?2 AND data = ?8`,
         )
         .bind(
@@ -202,20 +238,59 @@ function chestStatements(
           plan.key,
           now,
           write.before,
+          pooled[i] ?? 0,
         )
     }
     return d1
       .prepare(
-        `INSERT INTO map_chests (account_id, scene, data, count, opened, last_key, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (account_id, scene) DO NOTHING`,
+        `INSERT INTO map_chests (account_id, scene, data, count, opened, last_key, updated_at, pooled)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (account_id, scene) DO NOTHING`,
       )
-      .bind(accountId, write.scene, write.data, write.count, write.opened, plan.key, now)
+      .bind(
+        accountId,
+        write.scene,
+        write.data,
+        write.count,
+        write.opened,
+        plan.key,
+        now,
+        pooled[i] ?? 0,
+      )
   })
 }
 
-/** Whether every write of a batch's results (the first `count`) went through. */
-function chestsWritten(results: readonly D1Result[], count: number): boolean {
-  for (let i = 0; i < count; i++) {
+/**
+ * The plan's pool work (services/map-pool.ts): each written row's `pooled`
+ * after it (1 when the owner shares; kept as read when the switch could not
+ * be read, `share` null) and the statements of `after − before` over every
+ * written row, guarded on the rows as read.
+ */
+export function poolPlan(
+  d1: D1Database,
+  accountId: number,
+  plan: ChestPlan,
+  share: boolean | null,
+): { pooled: number[]; pool: PoolStatements } {
+  let delta = emptyPoolDelta()
+  const pooled: number[] = []
+  for (const write of plan.writes) {
+    const was = write.before ? write.pooled : 0
+    const now = write.data === null ? 0 : share === null ? was : share ? 1 : 0
+    pooled.push(now)
+    delta = addPoolDelta(
+      delta,
+      write.scene,
+      was ? partOf(write.scene, write.beforeRecords) : null,
+      now ? partOf(write.scene, write.records) : null,
+    )
+  }
+  const guards = plan.writes.map((w) => ({ scene: w.scene, before: w.before, pooled: w.pooled }))
+  return { pooled, pool: poolStatements(d1, accountId, guards, delta) }
+}
+
+/** Whether every write of a batch's results (`count` from `from` on) went through. */
+function chestsWritten(results: readonly D1Result[], from: number, count: number): boolean {
+  for (let i = from; i < from + count; i++) {
     if ((results[i]?.meta.changes ?? 0) === 0) return false
   }
   return true
@@ -277,8 +352,11 @@ async function bumpAfterMerge(main: D1Database, accountId: number): Promise<Ches
  * bytes), then, once every write went through, one batch on `main` (gdt)
  * with the data version's bump and the listener read (the map re-reads on
  * the live `data` event): three round trips (two while both tables were in
- * gdt), all after the upload's answer. Read and planned again when another
- * write came first. The writes are the outcome: a failed bump is logged
+ * gdt), four when the store changes (the owner's `mapShare` is read on
+ * `main` before the write batch, which also carries the chests' shared
+ * figures' difference, map-pool.ts), all after the upload's answer. Read
+ * and planned again when another write came first (or the figures' guard
+ * found a row changed). The writes are the outcome: a failed bump is logged
  * and made up by the account's next merge in this isolate (missedBumps).
  */
 export async function mergeChestsAlone(
@@ -298,9 +376,20 @@ export async function mergeChestsAlone(
     if (plan.writes.length === 0) {
       return missedBumps.has(accountId) ? bumpAfterMerge(main, accountId) : { dataVersion: null }
     }
-    const statements = chestStatements(d1, accountId, plan, Date.now())
-    const written = await d1.batch(statements)
-    if (chestsWritten(written, statements.length)) return bumpAfterMerge(main, accountId)
+    // The owner's switch only for a merge that writes: an upload that changes nothing reads none.
+    const { pooled, pool } = poolPlan(d1, accountId, plan, await ownerShares(main, accountId))
+    const statements = chestStatements(d1, accountId, plan, pooled, Date.now())
+    let written: D1Result[]
+    try {
+      written = await d1.batch([...pool.head, ...statements, ...pool.tail])
+    } catch (error) {
+      // A row changed since it was read: nothing was written; read and plan again.
+      if (isPoolConflict(error)) continue
+      throw error
+    }
+    if (chestsWritten(written, pool.head.length, statements.length)) {
+      return bumpAfterMerge(main, accountId)
+    }
   }
   console.warn('chests_busy', JSON.stringify({ accountId }))
   return { dataVersion: null }
@@ -368,10 +457,11 @@ export const chestsUpdatedAt = (answer: MapChestsResponse): number =>
 
 /**
  * A hand opening (`opened`) or its undoing for ONE chest already in the
- * store (PATCH …/map-chests): one read of `d1` (gdt-map), then the
- * compare-and-swap write there and the listener read on `main` (gdt) side by
- * side (two round trips' time, three calls); read again when another write
- * came first. 404 `chest_unknown` when the scene's row has no such
+ * store (PATCH …/map-chests): one read of `d1` (gdt-map) beside the
+ * owner's `mapShare` on `main`, then the compare-and-swap write there (with
+ * the shared figures' difference, map-pool.ts) and the listener read on
+ * `main` (gdt) side by side (two round trips' time, four calls); read again
+ * when another write came first. 404 `chest_unknown` when the scene's row has no such
  * chest, 409 `chests_format` when the row is of a format this Worker cannot
  * read (never overwritten), 409 `chests_busy` after three lost swaps. A
  * change that changes nothing writes nothing.
@@ -383,12 +473,22 @@ export async function changeMapChest(
   body: { scene: number; group: number; config: number; opened: boolean },
 ): Promise<{ answer: MapChestsPatchResponse; listeners: Listener[] | undefined }> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    const row = await d1
-      .prepare(
-        'SELECT data, count, opened, updated_at FROM map_chests WHERE account_id = ?1 AND scene = ?2',
-      )
-      .bind(accountId, body.scene)
-      .first<{ data: unknown; count: number; opened: number; updated_at: number }>()
+    // The owner's switch beside the row: the change's part in the shared figures.
+    const [row, share] = await Promise.all([
+      d1
+        .prepare(
+          'SELECT data, count, opened, updated_at, pooled FROM map_chests WHERE account_id = ?1 AND scene = ?2',
+        )
+        .bind(accountId, body.scene)
+        .first<{
+          data: unknown
+          count: number
+          opened: number
+          updated_at: number
+          pooled: number
+        }>(),
+      ownerShares(main, accountId),
+    ])
     if (!row) throw unknownChest()
     const before = blobBytes(row.data)
     const records = decodeChestStore(before)
@@ -413,16 +513,47 @@ export async function changeMapChest(
     const next = records.map((r, i) => (i === at ? changed : r))
     const data = encodeChestStore(next)
     const opened = openedCount(next)
+    const { pooled, pool } = poolPlan(
+      d1,
+      accountId,
+      {
+        key: '',
+        writes: [
+          {
+            scene: body.scene,
+            before,
+            data,
+            count: next.length,
+            opened,
+            beforeRecords: records,
+            records: next,
+            pooled: Number(row.pooled ?? 0),
+          },
+        ],
+      },
+      share,
+    )
     // The write is the outcome: a failed listener read only costs the live event.
     const listening = mapListeners(main, accountId)
-    const [written] = await d1.batch([
-      d1
-        .prepare(
-          `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6
-           WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
-        )
-        .bind(accountId, body.scene, data, next.length, opened, now, before),
-    ])
+    let results: D1Result[]
+    try {
+      results = await d1.batch([
+        ...pool.head,
+        d1
+          .prepare(
+            `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6, pooled = ?8
+             WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
+          )
+          .bind(accountId, body.scene, data, next.length, opened, now, before, pooled[0] ?? 0),
+        ...pool.tail,
+      ])
+    } catch (error) {
+      await listening
+      // The row changed since it was read: nothing was written; read it again.
+      if (isPoolConflict(error)) continue
+      throw error
+    }
+    const written = results[pool.head.length]
     const listeners = await listening
     if ((written?.meta.changes ?? 0) > 0) {
       return {

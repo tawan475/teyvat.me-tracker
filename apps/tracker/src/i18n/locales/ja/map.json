@@ -99,6 +99,14 @@
     "got": "獲得",
     "unknownItem": "不明なアイテム ({id})"
   },
+  "pool": {
+    "title": "プレイヤーから",
+    "source": "Captureのアップロード",
+    "saw": "人がここで確認",
+    "opened": "人が開封",
+    "got": "開封した{n}人が得たもの",
+    "share": "{total}人中{n}人"
+  },
   "bulk": {
     "button": "表示中をすべてマーク…",
     "titleFound": "{group}{n}件を発見済みにしますか？",

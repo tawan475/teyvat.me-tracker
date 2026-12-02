@@ -99,6 +99,14 @@
     "got": "Nhận Được",
     "unknownItem": "Vật phẩm không rõ ({id})"
   },
+  "pool": {
+    "title": "Từ người chơi",
+    "source": "Dữ liệu tải lên từ Capture",
+    "saw": "đã thấy ở đây",
+    "opened": "đã mở",
+    "got": "{n} người đã nhận được",
+    "share": "{n} / {total}"
+  },
   "bulk": {
     "button": "Đánh dấu tất cả đang hiện…",
     "titleFound": "Đánh dấu {n} {group} là đã tìm thấy?",

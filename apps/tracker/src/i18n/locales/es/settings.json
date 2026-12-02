@@ -344,5 +344,10 @@
     "seeLimits": "Ver límites",
     "supporter": "Límites de colaborador",
     "supporterTitle": "×3 en cada cupo: ayuda con los costes del servidor en Ko-fi y luego escríbenos en Discord. ¿Necesitas más? Contáctanos en Discord para hablarlo."
+  },
+  "mapShare": {
+    "label": "Sumar mis cofres a los totales del mapa",
+    "tooltip": "Qué cofres vio y abrió tu Capture y lo que dieron cuentan en los totales del mapa, que solo se muestran desde 3 jugadores y nunca con tu nombre.",
+    "notSaved": "No se guardó la opción de compartir en el mapa."
   }
 }

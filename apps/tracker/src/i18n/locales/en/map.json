@@ -99,6 +99,14 @@
     "got": "You got",
     "unknownItem": "Unknown item ({id})"
   },
+  "pool": {
+    "title": "From players",
+    "source": "Capture uploads",
+    "saw": "saw it here",
+    "opened": "opened it",
+    "got": "What the {n} got",
+    "share": "{n} of {total}"
+  },
   "bulk": {
     "button": "Mark all shown…",
     "titleFound": "Mark {n} {group} as found?",

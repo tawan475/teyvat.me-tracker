@@ -204,7 +204,8 @@
       "devices": "Signed-in devices",
       "keys": "Keys and tokens",
       "local": "Only on your device",
-      "comments": "Map comments"
+      "comments": "Map comments",
+      "mapPool": "Map chest totals"
     },
     "what": {
       "snapshots": "Characters, weapons, artifacts, materials, achievements, profile (name, UID, AR, signature, birthday, namecard, profile picture), tasks, endgame records",
@@ -217,7 +218,8 @@
       "alerts": "This browser's push address and keys",
       "local": "Guest mode, card art you add, map points you mark found while signed out, cached pages, preferences",
       "comments": "Your comments, votes and reports on map points, shown with your username",
-      "chests": "Where Capture saw chests and when you opened them, with what they dropped. Sent only while its switch is on in Capture"
+      "chests": "Where Capture saw chests and when you opened them, with what they dropped. Sent only while its switch is on in Capture",
+      "mapPool": "Which chests your Capture saw and opened and what they gave, added to the map's totals. Shown only as totals from at least 3 players, never with a name. The switch is in Settings › Map."
     },
     "kept": {
       "forever": "Until you delete",

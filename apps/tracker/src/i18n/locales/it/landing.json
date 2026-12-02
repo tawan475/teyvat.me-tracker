@@ -204,7 +204,8 @@
       "devices": "Dispositivi connessi",
       "keys": "Chiavi e token",
       "local": "Solo sul tuo dispositivo",
-      "comments": "Commenti della mappa"
+      "comments": "Commenti della mappa",
+      "mapPool": "Totali dei bauli della mappa"
     },
     "what": {
       "snapshots": "Personaggi, armi, manufatti, materiali, obiettivi, profilo (nome, UID, GA, firma, compleanno, carta giocatore, immagine del profilo), attività, record dell'endgame",
@@ -217,7 +218,8 @@
       "alerts": "L'indirizzo push e le chiavi di questo browser",
       "local": "Modalità ospite, immagini delle carte che aggiungi, punti della mappa segnati come trovati senza accesso, pagine in cache, preferenze",
       "comments": "I tuoi commenti, voti e segnalazioni sui punti della mappa, mostrati con il tuo nome utente",
-      "chests": "Dove Capture ha visto i bauli e quando li hai aperti, con il loro bottino. Inviato solo se il suo interruttore è attivo in Capture"
+      "chests": "Dove Capture ha visto i bauli e quando li hai aperti, con il loro bottino. Inviato solo se il suo interruttore è attivo in Capture",
+      "mapPool": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato, aggiunti ai totali della mappa. Mostrati solo come totali di almeno 3 giocatori, mai con un nome. L’interruttore è in Impostazioni › Mappa."
     },
     "kept": {
       "forever": "Finché non elimini",

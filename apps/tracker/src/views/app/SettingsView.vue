@@ -5,6 +5,7 @@ import AppearancePanel from '@/components/settings/AppearancePanel.vue'
 import ConnectedAccountsPanel from '@/components/settings/ConnectedAccountsPanel.vue'
 import DeleteUserPanel from '@/components/settings/DeleteUserPanel.vue'
 import DevicesSummary from '@/components/settings/DevicesSummary.vue'
+import MapSharePanel from '@/components/settings/MapSharePanel.vue'
 import PasskeysPanel from '@/components/settings/PasskeysPanel.vue'
 import PasswordPanel from '@/components/settings/PasswordPanel.vue'
 import ProfilePanel from '@/components/settings/ProfilePanel.vue'
@@ -40,6 +41,7 @@ import { AppWindow, ArrowRight, Palette, Shield, TriangleAlert } from 'lucide-vu
       <PasskeysPanel class="col-span-full hidden min-w-0 min-[900px]:block" />
       <DevicesSummary class="min-w-0" />
       <UserImportKeyPanel class="min-w-0" />
+      <MapSharePanel class="min-w-0" />
       <ApiTokensPanel class="col-span-full min-w-0" />
     </SettingsSection>
     <SettingsSection

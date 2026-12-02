@@ -23,6 +23,7 @@ import {
   Sparkles,
   Trash2,
   User,
+  Users,
 } from 'lucide-vue-next'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingNav from '@/components/landing/LandingNav.vue'
@@ -82,6 +83,7 @@ const ROW_ICON: Record<PrivacyRowKey, Component> = {
   planner: ClipboardList,
   comments: MessageSquare,
   chests: Package,
+  mapPool: Users,
   account: User,
   devices: Monitor,
   keys: KeyRound,

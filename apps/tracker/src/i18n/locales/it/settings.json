@@ -344,5 +344,10 @@
     "seeLimits": "Vedi limiti",
     "supporter": "Limiti sostenitore",
     "supporterTitle": "×3 su ogni quota: aiuta con i costi dei server su Ko-fi, poi scrivici su Discord. Ti serve di più? Contattaci su Discord per parlarne."
+  },
+  "mapShare": {
+    "label": "Aggiungi i miei bauli ai totali della mappa",
+    "tooltip": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato contano nei totali della mappa, mostrati solo da 3 giocatori in su e mai con il tuo nome.",
+    "notSaved": "La condivisione della mappa non è stata salvata."
   }
 }

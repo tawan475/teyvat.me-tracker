@@ -204,7 +204,8 @@
       "devices": "Angemeldete Geräte",
       "keys": "Schlüssel und Tokens",
       "local": "Nur auf deinem Gerät",
-      "comments": "Kartenkommentare"
+      "comments": "Kartenkommentare",
+      "mapPool": "Truhensummen der Karte"
     },
     "what": {
       "snapshots": "Figuren, Waffen, Artefakte, Materialien, Errungenschaften, Profil (Name, UID, AS, Signatur, Geburtstag, Namenskärtchen, Profilbild), Aufgaben, Endgame-Rekorde",
@@ -217,7 +218,8 @@
       "alerts": "Push-Adresse und Schlüssel dieses Browsers",
       "local": "Gastmodus, eigene Kartenbilder, auf der Karte als gefunden markierte Punkte (abgemeldet), zwischengespeicherte Seiten, Einstellungen",
       "comments": "Deine Kommentare, Stimmen und Meldungen zu Kartenpunkten, mit deinem Benutzernamen gezeigt",
-      "chests": "Wo Capture Truhen gesehen hat und wann du sie geöffnet hast, mit ihrer Beute. Nur gesendet, solange der Schalter in Capture an ist"
+      "chests": "Wo Capture Truhen gesehen hat und wann du sie geöffnet hast, mit ihrer Beute. Nur gesendet, solange der Schalter in Capture an ist",
+      "mapPool": "Welche Truhen dein Capture gesehen und geöffnet hat und was sie gaben, in den Summen der Karte. Nur als Summen ab 3 Spielern gezeigt, nie mit einem Namen. Der Schalter ist unter Einstellungen › Karte."
     },
     "kept": {
       "forever": "Bis du löschst",

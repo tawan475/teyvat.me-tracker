@@ -35,6 +35,8 @@ import type {
   LivePointsResponse,
   MapChestsPatchResponse,
   MapChestsResponse,
+  MapPoolChestResponse,
+  MapPoolResponse,
   MapMarksImportResponse,
   MapMarksPatchResponse,
   MapMarksResponse,
@@ -487,6 +489,11 @@ export const api = {
     isDemoAccount(id)
       ? demoRead<MapChestsResponse>('map-chests')
       : requestJson<MapChestsResponse>(accountRead(id, 'map-chests')),
+  /** The shared chest figures of a map scene ("From players"): public, cached an hour. */
+  mapPool: (scene: number) => requestJson<MapPoolResponse>(`/api/map/pool/${scene}`),
+  /** One chest's shared figures and what its openings gave (`chest` = `group:config`). */
+  mapPoolChest: (scene: number, chest: string) =>
+    requestJson<MapPoolChestResponse>(`/api/map/pool/${scene}/${chest}`),
   /** Opens one chest of the store by hand, or brings it back to seen (404 `chest_unknown`). */
   updateMapChest: (
     id: number,

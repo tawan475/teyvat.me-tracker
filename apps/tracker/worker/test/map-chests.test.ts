@@ -448,6 +448,8 @@ describe('removing the chests', () => {
     expect((await client.fetch(`/api/accounts/${account.id}`, { method: 'DELETE' })).status).toBe(
       204,
     )
+    // The rows go after the answer (a pooled row's part leaves the shared figures first).
+    await vi.waitUntil(async () => (await rows(account.id)).length === 0)
     expect(await rows(account.id)).toEqual([])
   })
 })

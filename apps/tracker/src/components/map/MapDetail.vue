@@ -14,6 +14,7 @@ import GameIcon from '@/components/ui/GameIcon.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
+import UiProgress from '@/components/ui/UiProgress.vue'
 import { mapMarkUrl } from '@/data/map-host'
 import { MAP_MARKS, type PointState } from '@/data/map-model'
 import type { PointKind } from '@/data/map-types'
@@ -38,6 +39,28 @@ export interface ChestCapture {
   drops: readonly ChestDrop[]
 }
 
+/** One item of "What the N got": what it is, how much each got, how many got it. */
+export interface PoolGot {
+  id: number
+  /** '' when game data does not know the id. */
+  name: string
+  icon: string
+  rarity?: number
+  /** The amount one opening gave: the least and the most. */
+  lo: number
+  hi: number
+  /** How many of the openers got it. */
+  n: number
+}
+
+/** The chest's shared figures (T10, design S-B): from POOL_MIN_PLAYERS players up. */
+export interface ChestPool {
+  seen: number
+  opened: number
+  /** Null: not shown (fewer openers than the threshold, or not read yet). */
+  got: readonly PoolGot[] | null
+}
+
 /**
  * C's detail sidebar (design E): the point's mark large, its name, where it
  * is, whether the account unlocked it (a word and an icon, never colour
@@ -58,6 +81,12 @@ export interface ChestCapture {
  * time, and "You got" (the drops as small item icons with counts, names in
  * `title`). `noShare`: a chest of the account's own (no public id) has no
  * Share.
+ *
+ * A chest enough players' Capture saw (T10, `pool`, design S-B) adds the
+ * "From players" box: how many saw it and opened it, then what the openers
+ * got, each item with the amount (one number, or the least–most) and a thin
+ * bar with its "N of M" beside it (the text is the value, the bar only
+ * repeats it).
  */
 const props = defineProps<{
   kind?: PointKind
@@ -71,6 +100,7 @@ const props = defineProps<{
   /** A marker's found mark: whether it is marked, whether it is a chest, whether it can be changed here, signed out. */
   foundMark?: { found: boolean; chest: boolean; canMark: boolean; savedHere: boolean } | null
   capture?: ChestCapture | null
+  pool?: ChestPool | null
   noShare?: boolean
 }>()
 defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean] }>()
@@ -86,6 +116,8 @@ const markWords = computed(() => {
     ? { state: m.found ? 'opened' : 'notOpened', press: 'markOpened' }
     : { state: m.found ? 'found' : 'notFound', press: 'markFound' }
 })
+const amount = (got: PoolGot) =>
+  got.lo === got.hi ? formatNumber(got.lo) : `${formatNumber(got.lo)}–${formatNumber(got.hi)}`
 const stateIcon = computed(() =>
   props.state ? { unlocked: LockOpen, locked: Lock, unknown: CircleHelp }[props.state] : null,
 )
@@ -198,6 +230,66 @@ const stateIcon = computed(() =>
         </dd>
       </div>
     </dl>
+    <section
+      v-if="pool"
+      :aria-label="$t('map.pool.title')"
+      class="grid gap-[9px] rounded-xl bg-surface-overlay p-[11px] text-sm"
+    >
+      <div class="flex items-baseline justify-between gap-2">
+        <h3 class="font-semibold">{{ $t('map.pool.title') }}</h3>
+        <span class="text-xs text-text-secondary">{{ $t('map.pool.source') }}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-[9px]">
+        <div class="grid">
+          <b class="tabular text-xl leading-tight font-semibold">{{ formatNumber(pool.seen) }}</b>
+          <span class="text-xs text-text-secondary">{{ $t('map.pool.saw') }}</span>
+        </div>
+        <div class="grid">
+          <b class="tabular text-xl leading-tight font-semibold">{{ formatNumber(pool.opened) }}</b>
+          <span class="text-xs text-text-secondary">{{ $t('map.pool.opened') }}</span>
+        </div>
+      </div>
+      <template v-if="pool.got?.length">
+        <div class="h-px bg-border-default" aria-hidden="true" />
+        <span class="text-xs text-text-secondary">
+          {{ $t('map.pool.got', { n: formatNumber(pool.opened) }) }}
+        </span>
+        <div
+          v-for="got in pool.got"
+          :key="got.id"
+          class="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-[9px] gap-y-0.5"
+        >
+          <GameIcon
+            :src="got.icon"
+            :name="got.icon ? got.name : ''"
+            :rarity="got.rarity"
+            size="xs"
+            :class="
+              got.icon
+                ? undefined
+                : 'bg-linear-to-br from-surface-overlay to-surface-sunken ring-1 ring-border-strong'
+            "
+          />
+          <span class="truncate" :title="got.name || $t('map.chest.unknownItem', { id: got.id })">
+            {{ got.name || $t('map.chest.unknownItem', { id: got.id }) }}
+          </span>
+          <span class="tabular text-right font-semibold">{{ amount(got) }}</span>
+          <span
+            class="tabular col-span-2 col-start-2 flex items-center gap-2 text-xs text-text-secondary"
+          >
+            <UiProgress
+              :value="got.n"
+              :max="pool.opened"
+              :label="
+                $t('map.pool.share', { n: formatNumber(got.n), total: formatNumber(pool.opened) })
+              "
+              class="h-1! flex-1"
+            />
+            {{ $t('map.pool.share', { n: formatNumber(got.n), total: formatNumber(pool.opened) }) }}
+          </span>
+        </div>
+      </template>
+    </section>
     <div v-if="state && stateIcon" class="flex flex-wrap gap-1.5">
       <UiBadge
         :tone="state === 'unlocked' ? 'success' : 'neutral'"

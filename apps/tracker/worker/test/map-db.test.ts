@@ -291,18 +291,20 @@ describe('round trips per map route after the split', () => {
     const { client } = await signUp()
     const { account } = await createAccount(client)
     const chests = normalizeChests({ seen: [seen(G, 1)] })!
-    // Merge: read + write batch on gdt-map, then the version bump + listener read on gdt.
+    // Merge: read + write batch on gdt-map; on gdt the owner's share switch (read only
+    // when something is written), then the version bump + listener read.
     const m = meters()
     const merged = await mergeChestsAlone(m.mapDb, m.db, account.id, chests, T)
     expect(merged.dataVersion).not.toBeNull()
-    expect([m.map.roundTrips, m.main.roundTrips]).toEqual([2, 1])
+    expect([m.map.roundTrips, m.main.roundTrips]).toEqual([2, 2])
     // The same upload again: only the read.
     const again = meters()
     expect((await mergeChestsAlone(again.mapDb, again.db, account.id, chests, T)).dataVersion).toBe(
       null,
     )
     expect([again.map.roundTrips, again.main.roundTrips]).toEqual([1, 0])
-    // A hand opening: read + write on gdt-map, the listener read on gdt beside the write.
+    // A hand opening: read + write on gdt-map; on gdt the share switch beside the read and
+    // the listener read beside the write.
     const hand = meters()
     const opened = await changeMapChest(hand.mapDb, hand.db, account.id, {
       scene: 3,
@@ -311,8 +313,9 @@ describe('round trips per map route after the split', () => {
       opened: true,
     })
     expect(opened.answer.opened).toBe(1)
-    expect([hand.map.roundTrips, hand.main.roundTrips]).toEqual([2, 1])
-    // Counting and removing the part: the store's read / delete on gdt-map beside gdt's work.
+    expect([hand.map.roundTrips, hand.main.roundTrips]).toEqual([2, 2])
+    // Counting and removing the part: the store's read / delete on gdt-map beside gdt's work
+    // (the pooled row in a batch of its own, its part leaving the shared figures).
     const { guard } = await countAccountParts(env.DB, null, env.MAP_DB, account.id)
     const gone = meters()
     const removed = await removeAccountPart(
@@ -324,7 +327,7 @@ describe('round trips per map route after the split', () => {
       guard,
     )
     expect(removed.response.freed).toBeGreaterThan(0)
-    expect([gone.map.roundTrips, gone.main.roundTrips]).toEqual([1, 1])
+    expect([gone.map.roundTrips, gone.main.roundTrips]).toEqual([2, 1])
     expect(await client.json<MapChestsResponse>(`/api/accounts/${account.id}/map-chests`)).toEqual({
       scenes: {},
     })

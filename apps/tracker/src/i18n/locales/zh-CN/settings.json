@@ -344,5 +344,10 @@
     "seeLimits": "查看限额",
     "supporter": "支持者限额",
     "supporterTitle": "所有配额 ×3：在 Ko-fi 上帮忙分担服务器费用，然后在 Discord 上联系我们。需要更多？请在 Discord 上联系我们商议。"
+  },
+  "mapShare": {
+    "label": "将我的宝箱计入地图统计",
+    "tooltip": "你的 Capture 看到和开启的宝箱及其开出的物品会计入地图统计，至少 3 名玩家时才显示，且从不显示你的名字。",
+    "notSaved": "地图共享设置未保存。"
   }
 }

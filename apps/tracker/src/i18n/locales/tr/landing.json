@@ -204,7 +204,8 @@
       "devices": "Giriş yapılmış cihazlar",
       "keys": "Anahtarlar ve token'lar",
       "local": "Yalnızca cihazında",
-      "comments": "Harita yorumları"
+      "comments": "Harita yorumları",
+      "mapPool": "Harita sandık toplamları"
     },
     "what": {
       "snapshots": "Karakterler, silahlar, yadigarlar, malzemeler, başarımlar, profil (ad, UID, AR, imza, doğum günü, isim kartı, profil resmi), görevler, oyun sonu rekorları",
@@ -217,7 +218,8 @@
       "alerts": "Bu tarayıcının bildirim adresi ve anahtarları",
       "local": "Misafir modu, eklediğin kart görselleri, giriş yapmadan bulundu olarak işaretlediğin harita noktaları, önbellekteki sayfalar, tercihler",
       "comments": "Harita noktalarındaki yorumların, oyların ve bildirimlerin; kullanıcı adınla gösterilir",
-      "chests": "Capture'ın sandıkları gördüğü yerler ve onları ne zaman açtığın, içinden çıkanlarla. Yalnızca anahtarı Capture'da açıkken gönderilir"
+      "chests": "Capture'ın sandıkları gördüğü yerler ve onları ne zaman açtığın, içinden çıkanlarla. Yalnızca anahtarı Capture'da açıkken gönderilir",
+      "mapPool": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri, harita toplamlarına eklenir. Yalnızca en az 3 oyuncunun toplamı olarak, asla bir adla gösterilmez. Anahtar Ayarlar › Harita altında."
     },
     "kept": {
       "forever": "Sen silene kadar",

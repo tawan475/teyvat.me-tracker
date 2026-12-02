@@ -68,8 +68,9 @@ describe('PATCH /api/me/settings', () => {
       patch({ use24Hour: true }),
       patch({ mapView: MAP_VIEW }),
       patch({ mapMarkersSeen: 2 }),
+      patch({ mapShare: false }),
     ])
-    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 200])
+    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 200, 200])
     const expected: UserSettings = {
       theme: 'dark',
       use24Hour: true,
@@ -78,6 +79,7 @@ describe('PATCH /api/me/settings', () => {
       progressionGraphs: [...GRAPHS],
       mapView: MAP_VIEW,
       mapMarkersSeen: 2,
+      mapShare: false,
     }
     expect((await client.json<MeResponse>('/api/auth/me')).settings).toEqual(expected)
     expect(await stored(me.id)).toEqual(expected)
@@ -238,6 +240,14 @@ describe('the map view setting', () => {
       expect(userSettingsPatch.safeParse({ mapMarkersSeen: bad }).success).toBe(false)
     }
     expect(USER_SETTINGS_DEFAULTS.mapMarkersSeen).toBe(0)
+  })
+
+  it('takes the map share switch as a boolean, on by default', () => {
+    expect(userSettingsPatch.safeParse({ mapShare: false }).success).toBe(true)
+    for (const bad of [0, 1, 'false', null]) {
+      expect(userSettingsPatch.safeParse({ mapShare: bad }).success).toBe(false)
+    }
+    expect(USER_SETTINGS_DEFAULTS.mapShare).toBe(true)
   })
 
   it('takes an optional region filter of area ids (R1)', () => {

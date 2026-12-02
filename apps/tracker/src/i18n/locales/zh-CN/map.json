@@ -99,6 +99,14 @@
     "got": "获得",
     "unknownItem": "未知道具（{id}）"
   },
+  "pool": {
+    "title": "来自玩家",
+    "source": "Capture 上传",
+    "saw": "人在此看到",
+    "opened": "人开启过",
+    "got": "这 {n} 人获得了",
+    "share": "{total} 人中 {n} 人"
+  },
   "bulk": {
     "button": "标记全部显示的…",
     "titleFound": "将 {n} 个{group}标记为已发现？",

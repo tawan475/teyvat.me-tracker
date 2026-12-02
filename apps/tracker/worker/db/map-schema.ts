@@ -80,6 +80,56 @@ export const mapChests = sqliteTable(
     opened: integer('opened').notNull().default(0),
     lastKey: text('last_key').notNull().default(''),
     updatedAt: integer('updated_at').notNull(),
+    /**
+     * 1 while this row's part is counted in the shared chest figures
+     * (map_pool_*): every write of the row applies the difference between
+     * its old part (when pooled) and its new one (when the owner shares) in
+     * the same batch (services/map-pool.ts).
+     */
+    pooled: integer('pooled').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.scene] })],
+)
+
+/**
+ * The shared chest figures ("From players", `@gdt/shared` map-pool.ts):
+ * per scene and chest (`chest` = the store's key string `group:config`),
+ * how many pooled rows saw it and opened it; position and gadget from the
+ * first report (kept). Totals only: nothing names an account. WITHOUT
+ * ROWID, written by hand in the migration.
+ */
+export const mapPoolChests = sqliteTable(
+  'map_pool_chests',
+  {
+    scene: integer('scene').notNull(),
+    chest: text('chest').notNull(),
+    x: integer('x'),
+    y: integer('y'),
+    z: integer('z'),
+    gadget: integer('gadget'),
+    seen: integer('seen').notNull().default(0),
+    opened: integer('opened').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.scene, t.chest] })],
+)
+
+/**
+ * What the pooled openings of a chest gave, per item (weapons one item -2,
+ * artifacts one item -1): `n` openings that had it, `total` the amounts
+ * summed, `lo` / `hi` the lowest and highest amount in one opening (never
+ * shrinking back when a report leaves); a row whose `n` falls to 0 is
+ * deleted. WITHOUT ROWID, written by hand in the migration.
+ */
+export const mapPoolItems = sqliteTable(
+  'map_pool_items',
+  {
+    scene: integer('scene').notNull(),
+    chest: text('chest').notNull(),
+    item: integer('item').notNull(),
+    n: integer('n').notNull().default(0),
+    total: integer('total').notNull().default(0),
+    lo: integer('lo').notNull(),
+    hi: integer('hi').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scene, t.chest, t.item] })],
 )

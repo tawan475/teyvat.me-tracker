@@ -204,7 +204,8 @@
       "devices": "Perangkat yang masuk",
       "keys": "Kunci dan token",
       "local": "Hanya di perangkatmu",
-      "comments": "Komentar peta"
+      "comments": "Komentar peta",
+      "mapPool": "Total peti peta"
     },
     "what": {
       "snapshots": "Karakter, senjata, artefak, material, achievement, profil (nama, UID, AR, signature, ulang tahun, kartu nama, foto profil), tugas, rekor endgame",
@@ -217,7 +218,8 @@
       "alerts": "Alamat push dan kunci browser ini",
       "local": "Mode tamu, gambar kartu yang kamu tambahkan, titik peta yang kamu tandai ditemukan saat belum masuk, halaman tersimpan, preferensi",
       "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu",
-      "chests": "Di mana Capture melihat peti dan kapan kamu membukanya, beserta isinya. Hanya dikirim selama tombolnya aktif di Capture"
+      "chests": "Di mana Capture melihat peti dan kapan kamu membukanya, beserta isinya. Hanya dikirim selama tombolnya aktif di Capture",
+      "mapPool": "Peti yang dilihat dan dibuka Capture-mu serta isinya, ditambahkan ke total peta. Hanya ditampilkan sebagai total dari minimal 3 pemain, tidak pernah dengan nama. Sakelarnya ada di Pengaturan › Peta."
     },
     "kept": {
       "forever": "Sampai kamu hapus",

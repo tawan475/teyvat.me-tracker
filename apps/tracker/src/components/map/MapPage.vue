@@ -139,7 +139,9 @@ import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
-import MapDetail, { type ChestCapture } from './MapDetail.vue'
+import MapDetail, { type ChestCapture, type ChestPool } from './MapDetail.vue'
+import { orderPoolItems, poolChestOf, poolItemsShown } from '@/data/map-pool'
+import { useMapPool } from './use-map-pool'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapMarksImportDialog from './MapMarksImportDialog.vue'
 import MapKindPanel, {
@@ -927,6 +929,86 @@ const selectedMarker = computed<FoundMarker | null>(() => {
   return n === null ? null : findLoadedMarker(mapMarkers.value, n)
 })
 
+// ---- the chests' shared figures (T10) ------------------------------------------------------
+
+const pool = useMapPool({ scene: () => map.value?.scene, files: chestFiles })
+/** The drop table for the pool's items (shared with "You got"), loaded with the first items shown. */
+function wantDropTable() {
+  if (dropTable.value) return
+  void loadDropItems().then((table) => (dropTable.value = table))
+  void loadMaterialIcons().catch(() => {})
+}
+/** The selected card's chest, when it is one: the account's own chest key, else its marker. */
+const poolSubject = computed<{ marker: number | null; key: string | null } | null>(() => {
+  const own = selectedOwn.value
+  if (own) return { marker: null, key: `${own.group}:${own.config}` }
+  const m = selectedMarker.value
+  if (!m) return null
+  const stored = storedChestOf(m.n)
+  if (stored) return { marker: null, key: `${stored.group}:${stored.config}` }
+  const kind = markerKind(m.kind)
+  return kind && (CHEST_GROUPS as readonly string[]).includes(kind.group)
+    ? { marker: m.n, key: null }
+    : null
+})
+// The scene's list is asked for when the first chest card of the scene opens.
+watch(
+  [poolSubject, () => map.value?.scene],
+  ([subject, scene]) => {
+    if (subject && scene !== undefined) pool.want(scene)
+  },
+  { immediate: true },
+)
+/** The selected chest's pool row (null below the threshold or before the scene's list is in). */
+const poolRow = computed(() => {
+  const scene = map.value?.scene
+  const subject = poolSubject.value
+  if (scene === undefined || !subject) return null
+  const held = pool.match.value
+  const list = pool.scenes.value.get(scene)
+  const match = held && held.scene === scene && held.pool === list ? held.match : null
+  const row = poolChestOf(list, match, subject.marker, subject.key)
+  return row ? { scene, row } : null
+})
+// One chest's items are asked for when its card shows enough openers.
+watch(
+  () => (poolRow.value && poolItemsShown(poolRow.value.row) ? poolRow.value : null),
+  (held) => {
+    if (held) pool.wantChest(held.scene, held.row[0])
+  },
+  { immediate: true },
+)
+/** The card's "From players" box. */
+const poolShown = computed<ChestPool | null>(() => {
+  const held = poolRow.value
+  if (!held) return null
+  const [chest, , , , seen, opened] = held.row
+  if (!poolItemsShown(held.row)) return { seen, opened, got: null }
+  const answer = pool.chests.value.get(`${held.scene}/${chest}`)
+  if (answer?.items.length) wantDropTable()
+  const table = dropTable.value
+  if (!answer || !table) return { seen, opened, got: null }
+  const rarity = (id: number) => {
+    const item = table.get(id)
+    if (!item) return undefined
+    return (item.weapon ? weaponInfo(item.key)?.rarity : materialRarity(item.key)) ?? 0
+  }
+  const got = orderPoolItems(answer.items, rarity).map((row) => {
+    const base = { id: row.id, n: row.n, lo: row.lo, hi: row.hi }
+    // Weapons and artifacts counted as one each: the site's word, no picture.
+    if (row.pooled) return { ...base, name: t(`game.${row.pooled}`), icon: '' }
+    const item = table.get(row.id)
+    if (!item) return { ...base, name: '', icon: '' }
+    return {
+      ...base,
+      name: item.weapon ? itemName(item.key) : materialName(item.key),
+      icon: item.weapon ? weaponIcon(item.key) : materialIcon(item.key),
+      rarity: rarity(row.id) || undefined,
+    }
+  })
+  return { seen, opened, got }
+})
+
 /** Which groups the canvas draws: those with a kind on, each under the region filter. */
 const filtered = new WeakMap<MarkerGroup, { key: string; group: MarkerGroup }>()
 const canvasMarkers = computed<MarkerGroup[]>(() => {
@@ -1559,6 +1641,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           >
             <MapDetail
               v-bind="detail"
+              :pool="poolShown"
               sheet
               @close="selected = null"
               @copy="copyLink"
@@ -1575,6 +1658,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         >
           <MapDetail
             v-bind="detail"
+            :pool="poolShown"
             @close="selected = null"
             @copy="copyLink"
             @mark="markSelected"

@@ -30,6 +30,7 @@ import { staff } from './routes/staff'
 import { wishProxy } from './routes/wish-proxy'
 import { wishAccounts, wishSync } from './routes/wishes'
 import { mapComments } from './routes/map-comments'
+import { mapPool } from './routes/map-pool'
 import { syncGameEvents } from './services/game-events'
 import { recordJob } from './services/job-runs'
 import { maintenanceJob } from './services/maintenance'
@@ -99,6 +100,8 @@ app.route('/demo', demo)
 app.route('/game-events', gameEvents)
 // Comments on map points: read by anyone, written by real players.
 app.route('/map', mapComments)
+// The chests' shared figures: totals from at least three players, read by anyone.
+app.route('/map', mapPool)
 
 app.notFound((c) => c.json(errorBody(new ApiError(404, 'not_found', 'Not found')), 404))
 

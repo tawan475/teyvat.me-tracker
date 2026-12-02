@@ -41,6 +41,7 @@ import { patchedSettingsSql, recomputeAccount } from './accounts'
 import { listenerStatement } from './live'
 import { collectAccountBlobs } from './maintenance'
 import { onMapDb } from './map-db'
+import { deleteChestRows } from './map-pool'
 import { REF_COLUMNS, REFS_SQL, toBytes } from './storage'
 
 /** JSON characters per bound parameter of a write (D1 takes up to 2 MB). */
@@ -236,9 +237,10 @@ async function countChests(
  * after it is still the same capture). Its next upload with `gi_chests`
  * starts the store again: keep the switch off in Capture. The store is in
  * `map` (gdt-map): its delete first (503 `map_unavailable` when gdt-map
- * fails), then the version bump with the listener read on `d1` (gdt), whose
- * failure is logged and costs only the live event, never the answer: the
- * delete is done (two round trips, two calls). Without gdt-map there is
+ * fails; each pooled row's part leaves the shared figures in that row's own
+ * batch, map-pool.ts `deleteChestRows`), then the version bump with the
+ * listener read on `d1` (gdt), whose failure is logged and costs only the
+ * live event, never the answer: the delete is done. Without gdt-map there is
  * nothing to delete (the bump still goes).
  */
 async function removeChests(
@@ -247,14 +249,8 @@ async function removeChests(
   accountId: number,
   now: number,
 ): Promise<RemovePartResult> {
-  const gone = map
-    ? await onMapDb(() =>
-        map
-          .prepare('DELETE FROM map_chests WHERE account_id = ?1 RETURNING length(data) AS size')
-          .bind(accountId)
-          .all<{ size: number }>(),
-      )
-    : null
+  // Each pooled row's part leaves the shared figures in that row's own batch (services/map-pool.ts).
+  const freed = map ? await onMapDb(() => deleteChestRows(map, [accountId])) : 0
   // The delete is the outcome: a failed bump only costs the live event.
   let bumped: D1Result | undefined
   let listening: D1Result | undefined
@@ -271,7 +267,6 @@ async function removeChests(
   } catch (error) {
     console.warn('chests_bump_failed', JSON.stringify({ accountId }), String(error))
   }
-  const freed = (gone?.results ?? []).reduce((sum, row) => sum + row.size, 0)
   return {
     response: { part: 'chests', snapshots: 0, freed, liveChanges: 0, removedAt: now },
     recomputed: bumped,

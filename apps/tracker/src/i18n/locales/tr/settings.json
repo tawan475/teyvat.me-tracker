@@ -344,5 +344,10 @@
     "seeLimits": "Sınırları gör",
     "supporter": "Destekçi sınırları",
     "supporterTitle": "Her kotada ×3: Ko-fi'de sunucu masraflarına yardım et, sonra bize Discord'dan yaz. Daha fazlası mı lazım? Konuşmak için Discord'dan bize ulaş."
+  },
+  "mapShare": {
+    "label": "Sandıklarımı harita toplamlarına ekle",
+    "tooltip": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri harita toplamlarına sayılır; yalnızca 3 oyuncudan itibaren gösterilir, adın asla görünmez.",
+    "notSaved": "Harita paylaşımı kaydedilmedi."
   }
 }

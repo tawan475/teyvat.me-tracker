@@ -344,5 +344,10 @@
     "seeLimits": "Xem giới hạn",
     "supporter": "Giới hạn người ủng hộ",
     "supporterTitle": "×3 mọi hạn mức: góp phí máy chủ trên Ko-fi, rồi nhắn cho chúng tôi trên Discord. Cần nhiều hơn? Liên hệ chúng tôi trên Discord để trao đổi."
+  },
+  "mapShare": {
+    "label": "Thêm rương của tôi vào tổng số trên bản đồ",
+    "tooltip": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được sẽ được tính vào tổng số của bản đồ, chỉ hiển thị khi có từ 3 người chơi và không bao giờ kèm tên bạn.",
+    "notSaved": "Chưa lưu được cài đặt chia sẻ bản đồ."
   }
 }

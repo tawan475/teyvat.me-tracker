@@ -8,6 +8,8 @@ import { ApiError, parseJson } from '../lib/http'
 import { requireActiveSession, requireUser } from '../lib/session'
 import { newImportKey } from '../services/accounts'
 import { liveDb } from '../services/live-sync'
+import { mapDb } from '../services/map-db'
+import { reconcileUserPool } from '../services/map-pool'
 import { meFromResults, patchUserSettingsStatement } from '../services/me'
 import { userRolesStatement } from '../services/roles'
 import { userUsage } from '../services/usage'
@@ -35,6 +37,19 @@ export const me = new Hono<AppEnv>()
     ])
     const found = meFromResults(userId, written, roles)
     if (!found) throw new ApiError(401, 'unauthenticated', 'Not signed in')
+    // The map's shared figures follow the switch: every chest row of the user's
+    // accounts is brought to it after the answer (services/map-pool.ts).
+    const map = mapDb(c.env)
+    if (patch.mapShare !== undefined && map) {
+      const work = reconcileUserPool(c.env.DB, map, userId).catch((error: unknown) =>
+        console.warn('pool_switch_failed', JSON.stringify({ userId }), String(error)),
+      )
+      try {
+        c.executionCtx.waitUntil(work)
+      } catch {
+        // No execution context (a direct app.fetch in a test): the promise still runs.
+      }
+    }
     return c.json(toMe(found.user, c.env, found.permissions))
   })
 

@@ -204,7 +204,8 @@
       "devices": "Dispositivos conectados",
       "keys": "Chaves e tokens",
       "local": "Só no seu dispositivo",
-      "comments": "Comentários do mapa"
+      "comments": "Comentários do mapa",
+      "mapPool": "Totais de baús do mapa"
     },
     "what": {
       "snapshots": "Personagens, armas, artefatos, materiais, conquistas, perfil (nome, UID, AR, assinatura, aniversário, cartão de visita, foto de perfil), tarefas, recordes de conteúdo final",
@@ -217,7 +218,8 @@
       "alerts": "O endereço push e as chaves deste navegador",
       "local": "Modo convidado, artes de cartão que você adiciona, pontos do mapa que você marca como encontrados sem entrar, páginas em cache, preferências",
       "comments": "Seus comentários, votos e denúncias em pontos do mapa, mostrados com seu nome de usuário",
-      "chests": "Onde o Capture viu baús e quando você os abriu, com o que deram. Enviado só enquanto o interruptor estiver ligado no Capture"
+      "chests": "Onde o Capture viu baús e quando você os abriu, com o que deram. Enviado só enquanto o interruptor estiver ligado no Capture",
+      "mapPool": "Quais baús seu Capture viu e abriu e o que deram, somados aos totais do mapa. Mostrados só como totais de pelo menos 3 jogadores, nunca com um nome. O interruptor fica em Ajustes › Mapa."
     },
     "kept": {
       "forever": "Até você excluir",

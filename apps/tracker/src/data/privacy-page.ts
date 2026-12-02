@@ -117,13 +117,13 @@ export const PRIVACY_ROWS: readonly PrivacyRow[] = [
   },
   {
     // The map's chest totals (T10): every account's Capture chests count,
-    // shown only as totals from POOL_MIN_PLAYERS players; the user's switch
-    // (Settings › Map) takes them out at once.
+    // shown only as totals from POOL_MIN_PLAYERS players (`{min}`); the user's
+    // switch (`{switch}`, Settings › Map) takes them out. The page fills both.
     key: 'mapPool',
     group: 'data',
     name: `${P}.names.mapPool`,
     what: `${P}.what.mapPool`,
-    keep: { kind: 'forever', label: `${P}.kept.forever` },
+    keep: { kind: 'forever', label: `${P}.kept.mapPool` },
     who: `${P}.who.everyone`,
     path: ['shell.page.settings', 'shell.page.map'],
   },

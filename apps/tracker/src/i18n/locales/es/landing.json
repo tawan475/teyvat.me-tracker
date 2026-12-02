@@ -219,10 +219,11 @@
       "local": "Modo invitado, el arte de tarjeta que añades, los puntos del mapa que marcas como encontrados sin iniciar sesión, páginas en caché, preferencias",
       "comments": "Tus comentarios, votos y denuncias en puntos del mapa, mostrados con tu nombre de usuario",
       "chests": "Dónde vio Capture los cofres y cuándo los abriste, con lo que soltaron. Solo se envía mientras su interruptor esté activado en Capture",
-      "mapPool": "Qué cofres vio y abrió tu Capture y lo que dieron, sumado a los totales del mapa. Solo se muestra como totales de al menos 3 jugadores, nunca con un nombre. El interruptor está en Ajustes › Mapa."
+      "mapPool": "Qué cofres vio y abrió tu Capture y lo que dieron, sumado a los totales del mapa. Se cuentan cuentas: cada una de tus cuentas es un jugador. Solo se muestra como totales de al menos {min} jugadores, nunca con un nombre. Un cambio puede tardar hasta dos horas en verse en los totales. El interruptor está en Ajustes › Mapa."
     },
     "kept": {
       "forever": "Hasta que lo borres",
+      "mapPool": "Hasta que lo borres o desactives «{switch}»",
       "nextSnapshot": "Hasta la próxima captura",
       "afterSignOut": "7 días tras cerrar sesión",
       "alertsOff": "Hasta que apagues los avisos",

@@ -1046,8 +1046,17 @@ read (a lost race rolls back and is read again). The upload merge, a hand
 change, removing the `chests` part, deleting an account or a user (also by
 staff) and the nightly orphan sweep all go through it, so the figures always
 equal the sum of the stores that count; `map_chests.pooled` says whether a
-row's part is in. An upload that changes no chest adds no statement; one that
-does adds at most 3 (4 when a chest's part leaves entirely).
+row's part is in; every statement that writes or deletes a `map_chests` row
+also carries `AND pooled = <as read>`, so a switch reconcile that lands between
+a write's read and its batch makes the write miss and read again. An upload
+that changes no chest adds no statement; an ordinary one that does adds 3 (4
+when a chest's part leaves entirely); a difference past 400 KB of JSON
+(`POOL_PIECE_BYTES`, a row of thousands of openings leaving) is cut into
+pieces, one statement each, in the same batch. One opening counts at most
+`POOL_MAX_ITEMS` = 16 pooled items (the lowest ids) and no item above
+`POOL_MAX_AMOUNT` = 100,000 in it (the store keeps them all). The delete paths
+and the sweep take one row per batch: a row that fails is logged and left for
+the next sweep, the others still go.
 **The switch:** user setting `mapShare` (default on; Settings › Map). Turning
 it off takes every row of the user's accounts out, turning it on adds them
 back, row by row in `waitUntil` after the settings answer; a row that fails
@@ -1062,6 +1071,22 @@ Worker's `caches.default`, `RL_60` per IP, 503 `map_unavailable` without
 `gdt-map`. The page asks for a scene's list when the first chest card of
 that scene opens and ties its chests to the markers by position like the
 account's own (`chest-match.ts`).
+**Repair: `pnpm --filter @gdt/tracker admin:pool`** (`scripts/pool.ts`,
+`worker/services/map-pool-admin.ts`; run here, not on Cloudflare, like
+`admin:repack`, through wrangler's remote bindings to gdt and gdt-map, or
+`--local`; a dry run unless `--apply`, counts only). The default mode
+reconciles: every `map_chests` row whose `pooled` differs from its owner's
+switch goes through the switch's own row reconcile and the rows changed are
+printed. Run it once after 1.21.3 is deployed (the rows 1.21.1 and 1.21.2
+wrote have `pooled` 0 while their owners share) and whenever a switch's
+reconcile may have died. `--rebuild [--scene <id> …]` computes both pool
+tables from every `pooled = 1` row, scene by scene, and writes only the
+differences (counts, `lo` / `hi`, position and gadget), printing how many
+chest and item rows differed; each scene's write is guarded on its pooled rows
+being what was read, so it can run beside live traffic. Use it after a
+rollback or after a vandal's rows were taken out. **Never deploy a Worker
+older than 1.21.3 once this is live: older code rewrites and deletes chest
+rows without the pool (run `admin:pool --rebuild` after any such rollback).**
 
 **Importing a player's HoYoLAB marks.** The bulk mark's confirm box links a
 dialog (`components/map/MapMarksImportDialog.vue`): the player, signed in at

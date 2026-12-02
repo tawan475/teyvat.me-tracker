@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Meine Truhen zu den Kartensummen beitragen",
-    "tooltip": "Welche Truhen dein Capture gesehen und geöffnet hat und was sie gaben, zählt in den Summen der Karte, gezeigt erst ab 3 Spielern und nie mit deinem Namen.",
+    "tooltip": "Welche Truhen dein Capture gesehen und geöffnet hat und was sie gaben, zählt in den Summen der Karte, gezeigt erst ab {min} Spielern und nie mit deinem Namen.",
     "notSaved": "Die Kartenfreigabe wurde nicht gespeichert."
   }
 }

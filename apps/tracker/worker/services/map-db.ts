@@ -87,9 +87,11 @@ export const MAP_SWEEP_ACCOUNTS = 5_000
  * `limit` account ids from `gdt-map` (from `from` on, wrapping round to the
  * lowest; by default a random point, so runs cover every account over time
  * once there are more than `limit`), asks `gdt` which of them still exist
- * (one primary-key search each), and deletes the rest. At most four round
- * trips (the random point's read, the ids, gdt's answer, the delete), never
- * a join across the two databases. Answers the accounts whose rows went.
+ * (one primary-key search each), and deletes the rest, one account at a
+ * time (deleteMapData; each pooled chest row in a batch of its own). Three
+ * round trips (the random point's read, the ids, gdt's answer) plus the
+ * deletes, never a join across the two databases. Answers the accounts
+ * whose rows went.
  */
 export async function sweepMapOrphans(
   main: D1Database,
@@ -130,6 +132,16 @@ export async function sweepMapOrphans(
     .bind(JSON.stringify(seen))
     .all<{ id: number }>()
   const gone = results.map((row) => Number(row.id))
-  await deleteMapData(map, gone)
-  return gone.length
+  // One account at a time (and each pooled row in a batch of its own): one that fails is
+  // logged and left for the next run, never stopping the others.
+  let swept = 0
+  for (const id of gone) {
+    try {
+      await deleteMapData(map, [id])
+      swept++
+    } catch (error) {
+      console.warn('map_sweep_failed', JSON.stringify({ accountId: id }), String(error))
+    }
+  }
+  return swept
 }

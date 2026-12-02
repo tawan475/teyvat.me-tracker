@@ -26,6 +26,7 @@
     "admin:grant": "node scripts/admin-grant.mjs",
     "admin:repack": "tsx scripts/repack.ts",
     "admin:live-flush": "tsx scripts/live-flush.ts",
+    "admin:pool": "tsx scripts/pool.ts",
     "demo:build": "tsx scripts/demo-good.ts",
     "api:docs": "tsx scripts/api-docs.ts"
   },

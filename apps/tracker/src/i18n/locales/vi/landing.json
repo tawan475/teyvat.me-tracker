@@ -219,10 +219,11 @@
       "local": "Chế độ khách, ảnh thẻ bạn thêm, điểm trên bản đồ bạn đánh dấu đã tìm thấy khi chưa đăng nhập, trang đã lưu đệm, tùy chọn",
       "comments": "Bình luận, bình chọn và báo cáo của bạn trên các điểm bản đồ, hiển thị cùng tên người dùng của bạn",
       "chests": "Nơi Capture thấy rương và lúc bạn mở chúng, kèm vật phẩm nhận được. Chỉ gửi khi công tắc đang bật trong Capture",
-      "mapPool": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được, cộng vào tổng số của bản đồ. Chỉ hiển thị dưới dạng tổng từ ít nhất 3 người chơi, không bao giờ kèm tên. Công tắc nằm ở Thiết Lập › Bản Đồ."
+      "mapPool": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được, cộng vào tổng số của bản đồ. Tính theo tài khoản: mỗi tài khoản của bạn là một người chơi. Chỉ hiển thị dưới dạng tổng từ ít nhất {min} người chơi, không bao giờ kèm tên. Một thay đổi có thể mất đến hai giờ mới hiện trong tổng số. Công tắc nằm ở Thiết Lập › Bản Đồ."
     },
     "kept": {
       "forever": "Đến khi bạn xóa",
+      "mapPool": "Đến khi bạn xóa hoặc tắt “{switch}”",
       "nextSnapshot": "Đến bản chụp tiếp theo",
       "afterSignOut": "7 ngày sau khi đăng xuất",
       "alertsOff": "Đến khi tắt thông báo",

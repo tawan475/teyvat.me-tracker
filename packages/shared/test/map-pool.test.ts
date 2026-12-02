@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   POOL_ARTIFACTS,
+  POOL_MAX_AMOUNT,
+  POOL_MAX_ITEMS,
   POOL_NO_HI,
   POOL_NO_LO,
   POOL_WEAPONS,
@@ -27,6 +29,12 @@ const seenAt = (config: number, at = T): ChestRecord =>
   seenRecord({ ...place, config, state: 0 }, at)
 const openedAt = (config: number, drops?: number[], at = T): ChestRecord =>
   openedRecord({ ...place, config, time: at - 5, ...(drops ? { drops } : {}) }, at)
+/** [id, amount, …] ordered by id. */
+const sortPairs = (pairs: number[]): number[] => {
+  const list: [number, number][] = []
+  for (let i = 0; i + 1 < pairs.length; i += 2) list.push([pairs[i]!, pairs[i + 1]!])
+  return list.sort((a, b) => a[0] - b[0]).flat()
+}
 
 describe('poolItem', () => {
   it('counts weapons and artifacts each as one item, every other id as itself', () => {
@@ -64,6 +72,28 @@ describe('chestContribution', () => {
     ])
     // Without drops: opened, nothing given.
     expect(chestContribution(openedAt(2))).toMatchObject({ seen: 1, opened: 1, items: [] })
+  })
+
+  it('keeps at most POOL_MAX_ITEMS items (lowest ids) and leaves out amounts above POOL_MAX_AMOUNT', () => {
+    expect([POOL_MAX_ITEMS, POOL_MAX_AMOUNT]).toEqual([16, 100_000])
+    // 20 materials, a weapon, two artifacts; one material above the cap.
+    const drops: number[] = [11_301, 1, 81_524, 1, 81_534, 1]
+    for (let i = 0; i < 20; i++) drops.push(104_000 + i, i === 0 ? POOL_MAX_AMOUNT + 1 : 2)
+    drops.push(202, POOL_MAX_AMOUNT)
+    const part = chestContribution(openedAt(1, sortPairs(drops)))!
+    expect(part.items).toHaveLength(POOL_MAX_ITEMS)
+    expect(part.items.slice(0, 3)).toEqual([
+      [POOL_WEAPONS, 1],
+      [POOL_ARTIFACTS, 2],
+      [202, POOL_MAX_AMOUNT],
+    ])
+    // 104000 (above the cap) is left out; then the lowest ids up to 16 in all.
+    expect(part.items.map(([i]) => i)).not.toContain(104_000)
+    expect(part.items.at(-1)).toEqual([104_013, 2])
+    // The weapons' sum counts as one amount: above the cap it is left out too.
+    const many = chestContribution(openedAt(2, [11_301, 60_000, 11_302, 60_000]))!
+    expect(many.items).toEqual([])
+    expect(many).toMatchObject({ seen: 1, opened: 1 })
   })
 
   it('counts nothing for hand marks', () => {

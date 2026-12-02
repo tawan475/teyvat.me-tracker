@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { POOL_MIN_PLAYERS } from '@gdt/shared/map-pool'
 import { computed } from 'vue'
 import UiPanel from '@/components/ui/UiPanel.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
@@ -10,7 +11,7 @@ import { useSession } from '@/stores/session'
  * Settings › Map: whether this user's accounts' Capture chests count in the
  * map's shared figures ("From players" on a chest's card; user setting
  * `mapShare`, on by default). The switch applies before the server answers;
- * a failed save puts it back and a toast says so. The server takes the
+ * a failed save is put back by the session store and a toast says so. The server takes the
  * figures out (or adds them back) after it answers.
  */
 const session = useSession()
@@ -23,15 +24,10 @@ const share = computed<boolean>({
 })
 
 async function save(value: boolean) {
-  const before = session.settings.mapShare ?? true
   try {
+    // The store puts the setting back itself when the save fails.
     await session.updateSettings({ mapShare: value })
   } catch (error) {
-    const me = session.me
-    // Put back unless a later change has replaced it.
-    if (me && me.settings.mapShare === value) {
-      session.me = { ...me, settings: { ...me.settings, mapShare: before } }
-    }
     feedback.error(t('settings.mapShare.notSaved'), error)
   }
 }
@@ -39,7 +35,7 @@ async function save(value: boolean) {
 
 <template>
   <UiPanel :title="$t('shell.page.map')">
-    <div :title="$t('settings.mapShare.tooltip')">
+    <div :title="$t('settings.mapShare.tooltip', { min: POOL_MIN_PLAYERS })">
       <UiSwitch v-model="share" :label="$t('settings.mapShare.label')" />
     </div>
   </UiPanel>

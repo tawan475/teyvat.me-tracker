@@ -12,6 +12,7 @@ import {
   PRIVACY_ROWS,
   visibleGroups,
 } from '../privacy-page'
+import { POOL_MIN_PLAYERS } from '@gdt/shared/map-pool'
 
 /** Every English message as `namespace.path` -> text. */
 function flatten(value: unknown, prefix = '', out = new Map<string, string>()) {
@@ -121,4 +122,21 @@ const OLD_LOCAL: Record<string, string> = {
 }
 const locales = import.meta.glob<{ default: unknown }>('../../i18n/locales/*/index.ts', {
   eager: true,
+})
+
+describe('the map chest totals row', () => {
+  it('names the threshold and the switch from the code, and says what it counts', () => {
+    const P = 'landing.privacyPage'
+    const row = PRIVACY_ROWS.find((r) => r.key === 'mapPool')!
+    expect(row.keep.label).toBe(`${P}.kept.mapPool`)
+    expect(text(row.what)).toContain('{min}')
+    expect(text(row.what)).not.toMatch(/\b3\b/)
+    expect(text(row.what)).toContain('two hours')
+    expect(text(row.what)).toContain('counts accounts')
+    expect(text(row.keep.label)).toContain('{switch}')
+    expect(text('settings.mapShare.tooltip')).toContain('{min}')
+    expect(view).toContain('min: POOL_MIN_PLAYERS')
+    expect(view).toContain("switch: t('settings.mapShare.label')")
+    expect(POOL_MIN_PLAYERS).toBe(3)
+  })
 })

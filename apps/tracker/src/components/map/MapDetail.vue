@@ -4,10 +4,12 @@ import {
   Circle,
   CircleCheck,
   CircleHelp,
+  Flower2,
   Lock,
   LockOpen,
   Share2,
   SquareArrowOutUpRight,
+  Sword,
   X,
 } from 'lucide-vue-next'
 import GameIcon from '@/components/ui/GameIcon.vue'
@@ -19,6 +21,7 @@ import { mapMarkUrl } from '@/data/map-host'
 import { MAP_MARKS, type PointState } from '@/data/map-model'
 import type { PointKind } from '@/data/map-types'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** One item of a chest's "You got": its picture and name ('' and '' for an id game data does not know). */
 export interface ChestDrop {
@@ -42,6 +45,8 @@ export interface ChestCapture {
 /** One item of "What the N got": what it is, how much each got, how many got it. */
 export interface PoolGot {
   id: number
+  /** Weapons (-2) or artifacts (-1), counted as one item each: drawn with the bag tab's icon. */
+  glyph?: 'weapons' | 'artifacts'
   /** '' when game data does not know the id. */
   name: string
   icon: string
@@ -57,8 +62,13 @@ export interface PoolGot {
 export interface ChestPool {
   seen: number
   opened: number
-  /** Null: not shown (fewer openers than the threshold, or not read yet). */
-  got: readonly PoolGot[] | null
+  /** The chest answer's own openers: the N of "What the N got" and the M of "n of M". */
+  openers: number
+  /**
+   * The items; null: not shown (fewer openers than the threshold), undefined:
+   * on their way (the box keeps their space).
+   */
+  got: readonly PoolGot[] | null | undefined
 }
 
 /**
@@ -116,6 +126,12 @@ const markWords = computed(() => {
     ? { state: m.found ? 'opened' : 'notOpened', press: 'markOpened' }
     : { state: m.found ? 'found' : 'notFound', press: 'markFound' }
 })
+const GLYPHS = { weapons: Sword, artifacts: Flower2 } as const
+const shareText = (got: PoolGot) =>
+  t('map.pool.share', {
+    n: formatNumber(got.n),
+    total: formatNumber(props.pool?.openers ?? got.n),
+  })
 const amount = (got: PoolGot) =>
   got.lo === got.hi ? formatNumber(got.lo) : `${formatNumber(got.lo)}–${formatNumber(got.hi)}`
 const stateIcon = computed(() =>
@@ -252,43 +268,59 @@ const stateIcon = computed(() =>
       <template v-if="pool.got?.length">
         <div class="h-px bg-border-default" aria-hidden="true" />
         <span class="text-xs text-text-secondary">
-          {{ $t('map.pool.got', { n: formatNumber(pool.opened) }) }}
+          {{ $t('map.pool.got', { n: formatNumber(pool.openers) }) }}
         </span>
-        <div
-          v-for="got in pool.got"
-          :key="got.id"
-          class="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-[9px] gap-y-0.5"
-        >
-          <GameIcon
-            :src="got.icon"
-            :name="got.icon ? got.name : ''"
-            :rarity="got.rarity"
-            size="xs"
-            :class="
-              got.icon
-                ? undefined
-                : 'bg-linear-to-br from-surface-overlay to-surface-sunken ring-1 ring-border-strong'
-            "
-          />
-          <span class="truncate" :title="got.name || $t('map.chest.unknownItem', { id: got.id })">
-            {{ got.name || $t('map.chest.unknownItem', { id: got.id }) }}
-          </span>
-          <span class="tabular text-right font-semibold">{{ amount(got) }}</span>
-          <span
-            class="tabular col-span-2 col-start-2 flex items-center gap-2 text-xs text-text-secondary"
+        <!-- Past 8 items the list scrolls inside the box. -->
+        <div class="-mr-1 grid max-h-[26.5rem] gap-[9px] overflow-y-auto pr-1">
+          <div
+            v-for="got in pool.got"
+            :key="got.id"
+            class="grid grid-cols-[30px_minmax(0,1fr)_7rem] items-center gap-x-[9px] gap-y-0.5"
           >
+            <!-- Weapons and artifacts counted as one each: the Materials bag's tab icons. -->
+            <span
+              v-if="got.glyph"
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken ring-1 ring-border-strong"
+              aria-hidden="true"
+            >
+              <component :is="GLYPHS[got.glyph]" class="size-4 text-text-secondary" />
+            </span>
+            <!-- Like "You got": the item's icon, or the placeholder for an item game data lacks. -->
+            <GameIcon
+              v-else
+              :src="got.icon"
+              :name="got.name"
+              :rarity="got.rarity"
+              size="xs"
+              :class="
+                got.name
+                  ? undefined
+                  : 'bg-linear-to-br from-surface-overlay to-surface-sunken ring-1 ring-border-strong'
+              "
+            />
+            <span class="truncate" :title="got.name || $t('map.chest.unknownItem', { id: got.id })">
+              {{ got.name || $t('map.chest.unknownItem', { id: got.id }) }}
+            </span>
+            <span class="tabular text-right font-semibold whitespace-nowrap">{{
+              amount(got)
+            }}</span>
+            <!-- Every bar the same length: the "n of M" sits in the fixed column on its right. -->
             <UiProgress
               :value="got.n"
-              :max="pool.opened"
-              :label="
-                $t('map.pool.share', { n: formatNumber(got.n), total: formatNumber(pool.opened) })
-              "
-              class="h-1! flex-1"
+              :max="pool.openers"
+              :label="shareText(got)"
+              class="col-start-2 h-1! bg-border-strong!"
             />
-            {{ $t('map.pool.share', { n: formatNumber(got.n), total: formatNumber(pool.opened) }) }}
-          </span>
+            <span class="tabular text-right text-xs whitespace-nowrap text-text-secondary">
+              {{ shareText(got) }}
+            </span>
+          </div>
         </div>
       </template>
+      <div v-else-if="pool.got === undefined" class="h-[11.5rem]" aria-hidden="true">
+        <!-- One chest's items on their way: their space (about three rows) kept empty, so the
+             card does not jump when they come. -->
+      </div>
     </section>
     <div v-if="state && stateIcon" class="flex flex-wrap gap-1.5">
       <UiBadge

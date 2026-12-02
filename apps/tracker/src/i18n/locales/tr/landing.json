@@ -219,10 +219,11 @@
       "local": "Misafir modu, eklediğin kart görselleri, giriş yapmadan bulundu olarak işaretlediğin harita noktaları, önbellekteki sayfalar, tercihler",
       "comments": "Harita noktalarındaki yorumların, oyların ve bildirimlerin; kullanıcı adınla gösterilir",
       "chests": "Capture'ın sandıkları gördüğü yerler ve onları ne zaman açtığın, içinden çıkanlarla. Yalnızca anahtarı Capture'da açıkken gönderilir",
-      "mapPool": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri, harita toplamlarına eklenir. Yalnızca en az 3 oyuncunun toplamı olarak, asla bir adla gösterilmez. Anahtar Ayarlar › Harita altında."
+      "mapPool": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri, harita toplamlarına eklenir. Hesaplar sayılır: her hesabın bir oyuncudur. Yalnızca en az {min} oyuncunun toplamı olarak, asla bir adla gösterilmez. Bir değişikliğin toplamlarda görünmesi iki saati bulabilir. Anahtar Ayarlar › Harita altında."
     },
     "kept": {
       "forever": "Sen silene kadar",
+      "mapPool": "Sen silene ya da “{switch}” anahtarını kapatana kadar",
       "nextSnapshot": "Bir sonraki anlık görüntüye kadar",
       "afterSignOut": "Çıkıştan 7 gün sonra",
       "alertsOff": "Uyarılar kapanana kadar",

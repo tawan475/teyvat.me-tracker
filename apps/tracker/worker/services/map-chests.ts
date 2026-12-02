@@ -205,9 +205,11 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 /**
- * The plan's writes, each only over the row it read (or where there was
- * none), each setting `pooled` to `pooled[i]`; `meta.changes` 0 on any of
- * them means another write came first.
+ * The plan's writes, each only over the row it read (its bytes AND its
+ * `pooled`, or where there was none), each setting `pooled` to `pooled[i]`;
+ * `meta.changes` 0 on any of them means another write came first (a switch
+ * reconcile included: a write with no difference to count has no pool
+ * statement to guard it, so the row's own write must).
  */
 function chestStatements(
   d1: D1Database,
@@ -219,15 +221,17 @@ function chestStatements(
   return plan.writes.map((write, i) => {
     if (write.data === null) {
       return d1
-        .prepare('DELETE FROM map_chests WHERE account_id = ?1 AND scene = ?2 AND data = ?3')
-        .bind(accountId, write.scene, write.before)
+        .prepare(
+          'DELETE FROM map_chests WHERE account_id = ?1 AND scene = ?2 AND data = ?3 AND pooled = ?4',
+        )
+        .bind(accountId, write.scene, write.before, write.pooled)
     }
     if (write.before) {
       return d1
         .prepare(
           `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, last_key = ?6, updated_at = ?7,
              pooled = ?9
-           WHERE account_id = ?1 AND scene = ?2 AND data = ?8`,
+           WHERE account_id = ?1 AND scene = ?2 AND data = ?8 AND pooled = ?10`,
         )
         .bind(
           accountId,
@@ -239,6 +243,7 @@ function chestStatements(
           now,
           write.before,
           pooled[i] ?? 0,
+          write.pooled,
         )
     }
     return d1
@@ -542,9 +547,19 @@ export async function changeMapChest(
         d1
           .prepare(
             `UPDATE map_chests SET data = ?3, count = ?4, opened = ?5, updated_at = ?6, pooled = ?8
-             WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
+             WHERE account_id = ?1 AND scene = ?2 AND data = ?7 AND pooled = ?9`,
           )
-          .bind(accountId, body.scene, data, next.length, opened, now, before, pooled[0] ?? 0),
+          .bind(
+            accountId,
+            body.scene,
+            data,
+            next.length,
+            opened,
+            now,
+            before,
+            pooled[0] ?? 0,
+            Number(row.pooled ?? 0),
+          ),
         ...pool.tail,
       ])
     } catch (error) {

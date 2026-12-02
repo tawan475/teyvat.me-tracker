@@ -28,6 +28,14 @@ export const WEAPON_IDS = { min: 10_000, max: 19_999 } as const
 /** Artifact piece item ids: 20000-99999 (no material or virtual item id falls here). */
 export const ARTIFACT_IDS = { min: 20_000, max: 99_999 } as const
 
+/**
+ * Pooled items one opening contributes at most (after grouping, the lowest
+ * item ids kept): a chest gives a handful, so a longer list is not a chest's.
+ */
+export const POOL_MAX_ITEMS = 16
+/** An item with more than this in one opening is left out of the contribution (the store keeps it). */
+export const POOL_MAX_AMOUNT = 100_000
+
 /** The pooled item an item id counts as: weapons and artifacts each one item, the rest themselves. */
 export function poolItem(id: number): number {
   if (id >= WEAPON_IDS.min && id <= WEAPON_IDS.max) return POOL_WEAPONS
@@ -56,7 +64,8 @@ export interface PoolChest {
  * One record's part, or null when it adds nothing. Seen: Capture saw it
  * closed (`seenAt`) or recorded opening it; a hand mark alone never counts.
  * Opened: the newest opening is Capture's (`openedAt` set, not `hand`). Its
- * drops only with that opening, when it had some.
+ * drops only with that opening, when it had some: grouped and summed, an
+ * item above POOL_MAX_AMOUNT left out, at most POOL_MAX_ITEMS (lowest ids).
  */
 export function chestContribution(r: ChestRecord): PoolChest | null {
   const opened = r.status === 'opened' && r.openedAt > 0 && !r.hand
@@ -76,7 +85,10 @@ export function chestContribution(r: ChestRecord): PoolChest | null {
     gadget: r.gadget,
     seen: 1,
     opened: opened ? 1 : 0,
-    items: [...sums].sort((a, b) => a[0] - b[0]),
+    items: [...sums]
+      .filter(([, amount]) => amount <= POOL_MAX_AMOUNT)
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, POOL_MAX_ITEMS),
   }
 }
 

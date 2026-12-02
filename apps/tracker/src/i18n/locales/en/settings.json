@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Add my chests to the map's totals",
-    "tooltip": "Which chests your Capture saw and opened and what they gave count in the map's totals, shown only from 3 players up and never with your name.",
+    "tooltip": "Which chests your Capture saw and opened and what they gave count in the map's totals, shown only from {min} players up and never with your name.",
     "notSaved": "Map sharing was not saved."
   }
 }

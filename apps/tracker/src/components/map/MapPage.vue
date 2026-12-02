@@ -983,11 +983,15 @@ const poolShown = computed<ChestPool | null>(() => {
   const held = poolRow.value
   if (!held) return null
   const [chest, , , , seen, opened] = held.row
-  if (!poolItemsShown(held.row)) return { seen, opened, got: null }
+  if (!poolItemsShown(held.row)) return { seen, opened, openers: opened, got: null }
   const answer = pool.chests.value.get(`${held.scene}/${chest}`)
   if (answer?.items.length) wantDropTable()
   const table = dropTable.value
-  if (!answer || !table) return { seen, opened, got: null }
+  // On their way: the box keeps their space. "n of M" counts from the chest answer's own
+  // openers (one answer, one cache), never the list's.
+  if (!answer) return { seen, opened, openers: opened, got: undefined }
+  if (!answer.items.length) return { seen, opened, openers: answer.opened, got: null }
+  if (!table) return { seen, opened, openers: answer.opened, got: undefined }
   const rarity = (id: number) => {
     const item = table.get(id)
     if (!item) return undefined
@@ -995,8 +999,8 @@ const poolShown = computed<ChestPool | null>(() => {
   }
   const got = orderPoolItems(answer.items, rarity).map((row) => {
     const base = { id: row.id, n: row.n, lo: row.lo, hi: row.hi }
-    // Weapons and artifacts counted as one each: the site's word, no picture.
-    if (row.pooled) return { ...base, name: t(`game.${row.pooled}`), icon: '' }
+    // Weapons and artifacts counted as one each: the site's word and the bag tab's icon.
+    if (row.pooled) return { ...base, name: t(`game.${row.pooled}`), icon: '', glyph: row.pooled }
     const item = table.get(row.id)
     if (!item) return { ...base, name: '', icon: '' }
     return {
@@ -1006,7 +1010,7 @@ const poolShown = computed<ChestPool | null>(() => {
       rarity: rarity(row.id) || undefined,
     }
   })
-  return { seen, opened, got }
+  return { seen, opened, openers: answer.opened, got }
 })
 
 /** Which groups the canvas draws: those with a kind on, each under the region filter. */

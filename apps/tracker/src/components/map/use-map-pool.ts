@@ -16,6 +16,9 @@ import { poolPositions, poolScene, type PoolScene } from '@/data/map-pool'
  * shows nothing (the card has no empty state) and is tried again on the
  * next card.
  */
+const sameFiles = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((file, i) => file === b[i])
+
 export function useMapPool(options: {
   scene: () => number | undefined
   files: () => readonly (MarkerGroup | undefined)[]
@@ -54,8 +57,20 @@ export function useMapPool(options: {
       options.files,
     ],
     async ([pool, files]) => {
-      const mine = ++generation
       const scene = options.scene()
+      // Another marker file loaded (a kind turned on): the chests' and puzzles' files are
+      // the same ones, so the match stands (like the account's chests' watcher).
+      const held = match.value
+      if (
+        held &&
+        pool &&
+        held.scene === scene &&
+        held.pool === pool &&
+        sameFiles(held.files, files)
+      ) {
+        return
+      }
+      const mine = ++generation
       if (!pool || scene === undefined || !pool.rows.length) {
         match.value = null
         return

@@ -44,6 +44,7 @@ import {
   type PrivacyRowKey,
 } from '@/data/privacy-page'
 import { t } from '@/i18n'
+import { POOL_MIN_PLAYERS } from '@gdt/shared/map-pool'
 import { DISCORD_URL } from '@/lib/links'
 import { vStickyHead } from '@/lib/sticky-head'
 import { lastAccountId } from '@/stores/accounts'
@@ -75,6 +76,11 @@ const chips = computed(() =>
   })),
 )
 const groups = computed(() => visibleGroups(filter.value))
+/** Figures the rows' text names: the map's threshold and the switch's own label. */
+const rowParams = computed(() => ({
+  min: POOL_MIN_PLAYERS,
+  switch: t('settings.mapShare.label'),
+}))
 
 const ROW_ICON: Record<PrivacyRowKey, Component> = {
   snapshots: History,
@@ -171,14 +177,14 @@ const snapshotsLink = computed<RouteLocationRaw>(() => {
                       <component :is="ROW_ICON[row.key]" class="ic" aria-hidden="true" />
                       <div>
                         {{ $t(row.name) }}
-                        <div class="pp-what">{{ $t(row.what) }}</div>
+                        <div class="pp-what">{{ $t(row.what, rowParams) }}</div>
                       </div>
                     </div>
                   </th>
                   <td>
                     <span class="keep" :class="`keep--${row.keep.kind}`">
                       <component :is="KEEP_ICON[row.keep.kind]" class="ic" aria-hidden="true" />
-                      {{ $t(row.keep.label) }}
+                      {{ $t(row.keep.label, rowParams) }}
                     </span>
                     <div v-if="row.note">
                       <button

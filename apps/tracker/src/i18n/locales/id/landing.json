@@ -219,10 +219,11 @@
       "local": "Mode tamu, gambar kartu yang kamu tambahkan, titik peta yang kamu tandai ditemukan saat belum masuk, halaman tersimpan, preferensi",
       "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu",
       "chests": "Di mana Capture melihat peti dan kapan kamu membukanya, beserta isinya. Hanya dikirim selama tombolnya aktif di Capture",
-      "mapPool": "Peti yang dilihat dan dibuka Capture-mu serta isinya, ditambahkan ke total peta. Hanya ditampilkan sebagai total dari minimal 3 pemain, tidak pernah dengan nama. Sakelarnya ada di Pengaturan › Peta."
+      "mapPool": "Peti yang dilihat dan dibuka Capture-mu serta isinya, ditambahkan ke total peta. Yang dihitung adalah akun: setiap akunmu dihitung satu pemain. Hanya ditampilkan sebagai total dari minimal {min} pemain, tidak pernah dengan nama. Perubahan bisa butuh hingga dua jam untuk muncul di total. Sakelarnya ada di Pengaturan › Peta."
     },
     "kept": {
       "forever": "Sampai kamu hapus",
+      "mapPool": "Sampai kamu hapus atau matikan “{switch}”",
       "nextSnapshot": "Sampai snapshot berikutnya",
       "afterSignOut": "7 hari setelah keluar",
       "alertsOff": "Sampai peringatan dimatikan",

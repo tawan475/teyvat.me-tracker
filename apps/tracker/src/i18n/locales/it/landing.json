@@ -219,10 +219,11 @@
       "local": "Modalità ospite, immagini delle carte che aggiungi, punti della mappa segnati come trovati senza accesso, pagine in cache, preferenze",
       "comments": "I tuoi commenti, voti e segnalazioni sui punti della mappa, mostrati con il tuo nome utente",
       "chests": "Dove Capture ha visto i bauli e quando li hai aperti, con il loro bottino. Inviato solo se il suo interruttore è attivo in Capture",
-      "mapPool": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato, aggiunti ai totali della mappa. Mostrati solo come totali di almeno 3 giocatori, mai con un nome. L’interruttore è in Impostazioni › Mappa."
+      "mapPool": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato, aggiunti ai totali della mappa. Si contano gli account: ogni tuo account è un giocatore. Mostrati solo come totali di almeno {min} giocatori, mai con un nome. Una modifica può impiegare fino a due ore per comparire nei totali. L’interruttore è in Impostazioni › Mappa."
     },
     "kept": {
       "forever": "Finché non elimini",
+      "mapPool": "Finché non elimini o disattivi «{switch}»",
       "nextSnapshot": "Fino alla prossima istantanea",
       "afterSignOut": "7 giorni dopo l'uscita",
       "alertsOff": "Finché gli avvisi sono attivi",

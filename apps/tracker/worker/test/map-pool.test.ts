@@ -192,11 +192,11 @@ describe('the shared chest figures', () => {
 
     const list = await publicRead<MapPoolResponse>(`/api/map/pool/${scene}`)
     expect(list.status).toBe(200)
-    expect(list.cache).toBe('public, max-age=3600')
+    expect(list.cache).toBe('public, max-age=600')
     // Chest 2 (two players) is not listed.
     expect(list.body).toEqual({ chests: [[chestKey(1), 101, 20, -30, 4, 3]] })
     const one = await publicRead<MapPoolChestResponse>(`/api/map/pool/${scene}/${chestKey(1)}`)
-    expect(one.cache).toBe('public, max-age=3600')
+    expect(one.cache).toBe('public, max-age=600')
     expect(one.body).toEqual({
       seen: 4,
       opened: 3,

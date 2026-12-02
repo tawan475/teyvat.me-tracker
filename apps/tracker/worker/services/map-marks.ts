@@ -17,17 +17,12 @@ import {
   type MapMarksPatchResponse,
   type MapMarksResponse,
 } from '@gdt/shared'
+import { blobBytes } from '../lib/blob-bytes'
 import { ApiError } from '../lib/http'
 import { listenerOf, type Listener } from './live'
 import { mapListeners } from './map-db'
 
-/** A blob column as D1 answers it (ArrayBuffer, or numbers in older runtimes). */
-export function blobBytes(value: unknown): Uint8Array {
-  if (value instanceof Uint8Array) return value
-  if (value instanceof ArrayBuffer) return new Uint8Array(value)
-  if (Array.isArray(value)) return Uint8Array.from(value as number[])
-  return new Uint8Array()
-}
+export { blobBytes }
 
 interface MarkRow {
   scene: number

@@ -1066,8 +1066,9 @@ it). A shared account follows its owner's switch.
 opened][]}`, only chests seen by at least `POOL_MIN_PLAYERS` = 3) and
 `GET /api/map/pool/:scene/:chest` (`{seen, opened, items: [item, n, lo,
 hi][]}`, items only once 3 opened it); public, no names or accounts, one
-query / one batch of two, `Cache-Control: public, max-age=3600` and the
-Worker's `caches.default`, `RL_60` per IP, 503 `map_unavailable` without
+query / one batch of two, kept an hour in the Worker's `caches.default`
+and ten minutes by browsers (`Cache-Control: public, max-age=600`, set on
+every answer: the zone rewrites a stored copy's header on a hit), `RL_60` per IP, 503 `map_unavailable` without
 `gdt-map`. The page asks for a scene's list when the first chest card of
 that scene opens and ties its chests to the markers by position like the
 account's own (`chest-match.ts`).

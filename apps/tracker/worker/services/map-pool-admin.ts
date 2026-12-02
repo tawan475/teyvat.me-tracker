@@ -19,7 +19,7 @@
  */
 
 import { decodeChestStore, sceneContribution } from '@gdt/shared'
-import { blobBytes } from './map-marks'
+import { blobBytes } from '../lib/blob-bytes'
 import { isPoolConflict, jsonPieces, reconcileRow } from './map-pool'
 
 export interface ReconcileReport {

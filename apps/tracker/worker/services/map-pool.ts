@@ -29,7 +29,7 @@ import {
   type PoolChest,
   type PoolDelta,
 } from '@gdt/shared'
-import { blobBytes } from './map-marks'
+import { blobBytes } from '../lib/blob-bytes'
 
 /** The owner's switch for an account (?1): 1 shares (the default), 0 not; no row: the account is gone. */
 export const OWNER_SHARES_SQL = `SELECT COALESCE(json_extract(u.settings, '$.mapShare'), 1) AS share

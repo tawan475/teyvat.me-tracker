@@ -24,6 +24,13 @@ import { onMapDb, requireMapDb } from '../services/map-db'
 import { POOL_CHEST_SQL, POOL_ITEMS_SQL, POOL_LIST_SQL } from '../services/map-pool'
 
 const MAX_AGE = 3600
+/** How long a browser keeps an answer: with the hour above, a change shows within two hours. */
+const BROWSER_AGE = 600
+
+const answer = (text: string, age: number): Response =>
+  new Response(text, {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${age}` },
+  })
 const MAX_SCENE = 99_999
 
 function sceneParam(c: Context<AppEnv>): number {
@@ -51,23 +58,20 @@ async function cachedAnswer(
   const key = new Request(`${url.origin}${url.pathname}`, { method: 'GET' })
   const cache = workersCache()
   const hit = await cache?.match(key).catch(() => undefined)
-  if (hit) return new Response(hit.body, hit)
-  const body = await onMapDb(() => read(map))
-  const response = new Response(JSON.stringify(body), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': `public, max-age=${MAX_AGE}`,
-    },
-  })
+  // The stored copy's own headers are not passed on: the zone's browser cache
+  // setting rewrites them on a hit (it answered max-age=14400), which would
+  // keep a figure in a browser long after the pool changed.
+  if (hit) return answer(await hit.text(), BROWSER_AGE)
+  const text = JSON.stringify(await onMapDb(() => read(map)))
   if (cache) {
-    const stored = cache.put(key, response.clone()).catch(() => {})
+    const stored = cache.put(key, answer(text, MAX_AGE)).catch(() => {})
     try {
       c.executionCtx.waitUntil(stored)
     } catch {
       // No execution context (a direct app.fetch in a test): the promise still runs.
     }
   }
-  return response
+  return answer(text, BROWSER_AGE)
 }
 
 export const mapPool = new Hono<AppEnv>()

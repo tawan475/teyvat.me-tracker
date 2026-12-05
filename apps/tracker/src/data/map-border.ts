@@ -123,7 +123,8 @@ export function borderGeometry(map: MapInfo, file: BorderFile): BorderGeometry {
 
 /** The border's look (CSS px, not scaled by the zoom): design A. */
 export const BORDER_LOOK = {
-  outside: 'rgba(7, 10, 26, 0.9)',
+  // 0.97: at 0.9 the unreleased placeholder land still showed as faint blocks.
+  outside: 'rgba(7, 10, 26, 0.97)',
   edge: { color: 'rgb(120, 255, 240)', width: 2 },
   glow: { color: 'rgba(120, 255, 240, 0.25)', width: 10 },
   inner: { color: 'rgba(200, 235, 235, 0.55)', width: 1 },

@@ -577,15 +577,21 @@ export function pointStates(
 /** The floor list shows within this many game units of a group's bounds (the game's 300). */
 export const FLOOR_GROUP_NEAR = 300
 
-/** The smallest layer group of the map's scene whose bounds (plus 300 units) hold the view centre. */
+/**
+ * The layer group of the map's scene the view centre is on: the nearest one
+ * whose bounds are within 300 units of the centre (a group holding the centre
+ * is at distance 0), the smallest of those equally near. So of two
+ * neighbours, the one under the middle of the screen wins, not the smaller
+ * one whose 300-unit margin also reaches it.
+ */
 export function floorGroupInView(
   map: MapInfo,
   groups: readonly LayerGroup[],
   view: Pick<MapView, 'cx' | 'cy'>,
 ): LayerGroup | null {
   const { x, z } = pxToWorld(map, view.cx, view.cy)
-  const n = FLOOR_GROUP_NEAR
   let best: LayerGroup | null = null
+  let bestGap = Infinity
   let bestArea = Infinity
   for (const g of groups) {
     if (g.scene !== map.scene) continue
@@ -593,10 +599,14 @@ export function floorGroupInView(
     const hx = Math.max(g.x0, g.x1)
     const lz = Math.min(g.z0, g.z1)
     const hz = Math.max(g.z0, g.z1)
-    if (x < lx - n || x > hx + n || z < lz - n || z > hz + n) continue
+    const dx = Math.max(lx - x, 0, x - hx)
+    const dz = Math.max(lz - z, 0, z - hz)
+    if (dx > FLOOR_GROUP_NEAR || dz > FLOOR_GROUP_NEAR) continue
+    const gap = Math.hypot(dx, dz)
     const area = (hx - lx) * (hz - lz)
-    if (area < bestArea) {
+    if (gap < bestGap || (gap === bestGap && area < bestArea)) {
       best = g
+      bestGap = gap
       bestArea = area
     }
   }

@@ -442,6 +442,17 @@ describe('floor group in view', () => {
     )
     expect(floorGroupInView(teyvat, [big, other], centreAt(-2300, -4280))?.id).toBe(1)
   })
+
+  it('picks the group under the centre over a smaller neighbour whose margin reaches it', () => {
+    const under: LayerGroup = { ...groups[0]!, id: 1, x0: 0, x1: 600, z0: 0, z1: 600 }
+    const small: LayerGroup = { ...groups[0]!, id: 2, x0: -300, x1: -100, z0: 100, z1: 300 }
+    // 150 units from the small one's edge (inside its 300), inside the other's bounds.
+    expect(floorGroupInView(teyvat, [under, small], centreAt(50, 200))?.id).toBe(1)
+    expect(floorGroupInView(teyvat, [small, under], centreAt(50, 200))?.id).toBe(1)
+    // Between the two, outside both: the nearer one.
+    expect(floorGroupInView(teyvat, [under, small], centreAt(-30, 200))?.id).toBe(1)
+    expect(floorGroupInView(teyvat, [under, small], centreAt(-80, 200))?.id).toBe(2)
+  })
 })
 
 describe('HoYoLAB', () => {

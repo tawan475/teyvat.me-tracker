@@ -122,31 +122,45 @@ export function borderGeometry(map: MapInfo, file: BorderFile): BorderGeometry {
 }
 
 /**
- * The border's look (CSS px, not scaled by the zoom): design A, softened on
- * the user's review (the edge was too bright, the outside too flat): a dimmer
- * edge, the dark fading in from the edge, and stars that twinkle.
+ * The border's look (CSS px, not scaled by the zoom). Design A, reworked on
+ * the user's review: no bright line; the map fades into the dark over a band
+ * inside the edge, and the stars outside twinkle.
  */
 export const BORDER_LOOK = {
   // 0.97: at 0.9 the unreleased placeholder land still showed as faint blocks.
   outside: 'rgba(7, 10, 26, 0.97)',
-  edge: { color: 'rgba(120, 235, 225, 0.7)', width: 1.5 },
-  glow: { color: 'rgba(120, 235, 225, 0.12)', width: 8 },
-  inner: { color: 'rgba(200, 235, 235, 0.35)', width: 1 },
+  /** One faint line where the map ends. */
+  edge: { color: 'rgba(150, 225, 220, 0.22)', width: 1 },
   /**
-   * The dark fades in over `units` game units outward from the edge, shown
-   * between `min` and `max` CSS px wide, in `steps` bands.
+   * The map fades out over `units` game units inside the edge, shown between
+   * `min` and `max` CSS px wide: `steps` strokes of `color`, wider ones
+   * reaching further in, so the dark builds up towards the edge.
    */
-  fade: { units: 45, min: 3, max: 16, steps: 6 },
+  fade: { units: 150, min: 10, max: 72, steps: 10, color: 'rgba(7, 10, 26, 0.26)' },
   /** The steady star tile (CSS px), its dot colour and dots per tile. */
   stars: { tile: 160, color: 'rgba(210, 255, 250, 0.3)', count: 10 },
   /**
-   * The twinkling stars: two more layers of dots (own tile sizes and seeds, so
-   * they never line up), each breathing between `low` and full strength over
-   * its own period (seconds).
+   * The twinkling stars: two more layers of larger dots (own tile sizes and
+   * seeds, so they never line up), each breathing between nearly nothing and
+   * full strength over its own period (seconds).
    */
   twinkle: [
-    { tile: 190, count: 9, seed: 0x51c3a7, color: 'rgba(225, 255, 252, 0.75)', period: 5.5 },
-    { tile: 230, count: 9, seed: 0x9d27e1, color: 'rgba(225, 255, 252, 0.75)', period: 8 },
+    {
+      tile: 170,
+      count: 12,
+      seed: 0x51c3a7,
+      size: 1.5,
+      color: 'rgba(230, 255, 252, 0.9)',
+      period: 2.3,
+    },
+    {
+      tile: 210,
+      count: 12,
+      seed: 0x9d27e1,
+      size: 1.8,
+      color: 'rgba(230, 255, 252, 0.9)',
+      period: 3.7,
+    },
   ],
 } as const
 
@@ -161,7 +175,7 @@ export function fadeWidth(screenPerUnit: number): number {
  * fixed seed, so every build and visit paints the same sky. Radii 0.5-0.75
  * (1-1.5 px across).
  */
-export function starDots(tile: number, count: number, seed = 0x2f6b1d): Float64Array {
+export function starDots(tile: number, count: number, seed = 0x2f6b1d, size = 1): Float64Array {
   const out = new Float64Array(count * 3)
   let s = seed >>> 0
   const next = () => {
@@ -176,7 +190,7 @@ export function starDots(tile: number, count: number, seed = 0x2f6b1d): Float64A
   for (let i = 0; i < count; i++) {
     out[i * 3] = next() * tile
     out[i * 3 + 1] = next() * tile
-    out[i * 3 + 2] = 0.5 + next() * 0.25
+    out[i * 3 + 2] = (0.5 + next() * 0.25) * size
   }
   return out
 }

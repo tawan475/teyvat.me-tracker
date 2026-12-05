@@ -540,7 +540,7 @@ function askBorder(map: MapInfo) {
 /** A repeating tile of star dots at the pixel ratio it was painted for; `ground` paints the dark under them. */
 function starTile(
   g: CanvasRenderingContext2D,
-  look: { tile: number; color: string; count: number; seed?: number },
+  look: { tile: number; color: string; count: number; seed?: number; size?: number },
   ground: string | null,
 ): CanvasPattern | null {
   const c = document.createElement('canvas')
@@ -552,7 +552,7 @@ function starTile(
     t.fillRect(0, 0, c.width, c.height)
   }
   t.fillStyle = look.color
-  const dots = starDots(look.tile, look.count, look.seed)
+  const dots = starDots(look.tile, look.count, look.seed, look.size)
   for (let i = 0; i < look.count; i++) {
     t.beginPath()
     t.arc(dots[i * 3]! * dpr, dots[i * 3 + 1]! * dpr, dots[i * 3 + 2]! * dpr, 0, Math.PI * 2)
@@ -575,8 +575,6 @@ function starTiles(g: CanvasRenderingContext2D): (CanvasPattern | null)[] {
 /** The patterns' transform, one object reused every frame (it keeps the stars fixed to the screen). */
 let starMatrix: DOMMatrix | null = null
 
-/** The dark outside is painted here first, so its edge can be faded before it goes over the tiles. */
-let shade: HTMLCanvasElement | null = null
 const twinkleRefs = [
   useTemplateRef<HTMLCanvasElement>('twinkleA'),
   useTemplateRef<HTMLCanvasElement>('twinkleB'),
@@ -599,24 +597,15 @@ function sized(c: HTMLCanvasElement) {
   return false
 }
 
-/**
- * One layer of the outside: the pattern filled over everything outside the
- * edge, then rubbed out along the edge so it fades in over `fade` picture px
- * (`steps` bands; 1 = a clean gap as wide as the fade).
- */
-function paintOutside(
+/** Sets the view's transform on `t` and fills everything outside the edge with `pattern` (stars fixed to the screen). */
+function fillOutside(
   t: CanvasRenderingContext2D,
   b: BuiltBorder,
   pattern: CanvasPattern | string,
   k: number,
   e: number,
   f: number,
-  fade: number,
-  steps: number,
 ) {
-  t.setTransform(1, 0, 0, 1, 0, 0)
-  t.globalCompositeOperation = 'source-over'
-  t.clearRect(0, 0, t.canvas.width, t.canvas.height)
   t.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
   if (typeof pattern !== 'string') {
     const m = (starMatrix ??= new DOMMatrix())
@@ -628,22 +617,15 @@ function paintOutside(
   }
   t.fillStyle = pattern
   t.fill(b.outside, 'evenodd')
-  t.globalCompositeOperation = 'destination-out'
-  t.lineJoin = 'round'
-  t.strokeStyle = steps > 1 ? 'rgba(0, 0, 0, 0.36)' : '#000'
-  for (let i = 1; i <= steps; i++) {
-    t.lineWidth = (2 * fade * i) / steps
-    t.stroke(b.edge)
-  }
-  t.globalCompositeOperation = 'source-over'
 }
 
 /**
  * Over the tiles and floor pictures, under everything else: the outside dark
- * with steady stars, fading in from the edge; then the edge's glow, the edge
- * and the inner line, all in CSS px whatever the zoom. The twinkling stars are
- * two canvases over the map whose opacity CSS animates, so an idle map draws
- * nothing. No shadows or filters.
+ * with steady stars, and the map fading into it over a band inside the edge
+ * (dark strokes along the edge, wider ones fainter; nothing outside the edge
+ * is ever uncovered), then one faint line on the edge. The twinkling stars
+ * are two canvases over the map whose opacity CSS animates, so an idle map
+ * draws nothing. No shadows or filters.
  */
 function drawBorder(g: CanvasRenderingContext2D, k: number) {
   const b =
@@ -662,45 +644,39 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
   }
   const e = W / 2 - cx * k
   const f = H / 2 - cy * k
-  const fade = fadeWidth(props.map.ppu * k) / k
   const patterns = starTiles(g)
 
-  shade ??= document.createElement('canvas')
-  sized(shade)
-  const s = shade.getContext('2d')
-  if (s) {
-    paintOutside(s, b, patterns[0] ?? BORDER_LOOK.outside, k, e, f, fade, BORDER_LOOK.fade.steps)
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.globalAlpha = 1
-    g.drawImage(shade, 0, 0)
+  g.globalAlpha = 1
+  g.lineJoin = 'round'
+  g.lineCap = 'round'
+  // The fade first, so the outside's stars are painted over it, not dimmed by it.
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
+  const { steps, color } = BORDER_LOOK.fade
+  const fade = fadeWidth(props.map.ppu * k) / k
+  g.strokeStyle = color
+  for (let i = 1; i <= steps; i++) {
+    g.lineWidth = (2 * fade * i) / steps
+    g.stroke(b.edge)
   }
+  fillOutside(g, b, patterns[0] ?? BORDER_LOOK.outside, k, e, f)
+  g.strokeStyle = BORDER_LOOK.edge.color
+  g.lineWidth = BORDER_LOOK.edge.width / k
+  g.stroke(b.edge)
+  g.lineJoin = 'miter'
+  g.lineCap = 'butt'
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+
   for (let i = 0; i < twinkleRefs.length; i++) {
     const c = twinkleRefs[i]!.value
     const pattern = patterns[i + 1]
     const t = c?.getContext('2d')
     if (!c || !t || !pattern) continue
     sized(c)
-    paintOutside(t, b, pattern, k, e, f, fade, 1)
+    t.setTransform(1, 0, 0, 1, 0, 0)
+    t.clearRect(0, 0, c.width, c.height)
+    fillOutside(t, b, pattern, k, e, f)
     twinkleDrawn = true
   }
-
-  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
-  g.lineJoin = 'round'
-  g.lineCap = 'round'
-  g.strokeStyle = BORDER_LOOK.glow.color
-  g.lineWidth = BORDER_LOOK.glow.width / k
-  g.stroke(b.edge)
-  g.strokeStyle = BORDER_LOOK.edge.color
-  g.lineWidth = BORDER_LOOK.edge.width / k
-  g.stroke(b.edge)
-  if (b.inner) {
-    g.strokeStyle = BORDER_LOOK.inner.color
-    g.lineWidth = BORDER_LOOK.inner.width / k
-    g.stroke(b.inner)
-  }
-  g.lineJoin = 'miter'
-  g.lineCap = 'butt'
-  g.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
 /** Name and % sizes (CSS px) of the region names and the smaller area names, wide and small boxes. */
@@ -1793,12 +1769,12 @@ defineExpose({ centreOn })
 }
 @media (prefers-reduced-motion: no-preference) {
   .map-twinkle {
-    animation: map-twinkle ease-in-out infinite alternate;
+    animation: map-twinkle cubic-bezier(0.6, 0, 0.4, 1) infinite alternate;
   }
 }
 @keyframes map-twinkle {
   from {
-    opacity: 0.12;
+    opacity: 0.04;
   }
   to {
     opacity: 1;

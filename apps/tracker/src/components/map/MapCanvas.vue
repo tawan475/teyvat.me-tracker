@@ -120,6 +120,8 @@ import type {
   PointKind,
 } from '@/data/map-types'
 import { mapSea, type AreaLabel, type MapLine, type RegionLabel } from '@/data/map-page'
+import { BORDER_LOOK, borderGeometry, starDots } from '@/data/map-border'
+import { loadMapBorder } from '@/data/map-border-data'
 import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
 const props = defineProps<{
@@ -470,11 +472,13 @@ function draw() {
       if (child?.ok) g.drawImage(child.img, c.dx, c.dy, c.size, c.size)
     }
   }
+  if (tiles.length && borderAsked !== map.id) askBorder(map)
 
   const sx = (px: number) => (px - cx) * k + W / 2
   const sy = (py: number) => (py - cy) * k + H / 2
   const picked = props.floor != null ? floorById.value.get(props.floor) : undefined
   if (props.floor != null) drawFloor(g, picked, k, sx, sy)
+  drawBorder(g, k)
   if (props.lines?.length) drawLines(g, props.lines, sx, sy)
   const selectedPoint = drawPoints(g, sx, sy)
   const selectedPin = drawMarkers(g, k)
@@ -492,6 +496,119 @@ function draw() {
   }
   g.globalAlpha = 1
   prune()
+}
+
+// ---- the border (design A: outside the open world dark and starry, a glowing edge) ----------
+
+/** A map's border as paths in its picture px, built once per loaded file. */
+interface BuiltBorder {
+  /** The big rectangle plus the edge rings: filled even-odd, it is everything outside. */
+  outside: Path2D
+  edge: Path2D
+  inner: Path2D | null
+}
+const borders = new Map<string, BuiltBorder>()
+/** The map whose border was last asked for (asked once its first tiles are). */
+let borderAsked: string | null = null
+
+function ringsPath(path: Path2D, rings: readonly Float64Array[]) {
+  for (const r of rings) {
+    path.moveTo(r[0]!, r[1]!)
+    for (let i = 2; i + 1 < r.length; i += 2) path.lineTo(r[i]!, r[i + 1]!)
+    path.closePath()
+  }
+}
+
+function askBorder(map: MapInfo) {
+  borderAsked = map.id
+  if (borders.has(map.id)) return
+  void loadMapBorder(map.id).then((file) => {
+    if (!file || borders.has(map.id)) return
+    const geo = borderGeometry(map, file)
+    const outside = new Path2D()
+    outside.rect(geo.rect.x, geo.rect.y, geo.rect.w, geo.rect.h)
+    ringsPath(outside, geo.edge)
+    const edge = new Path2D()
+    ringsPath(edge, geo.edge)
+    let inner: Path2D | null = null
+    if (geo.inner.length) ringsPath((inner = new Path2D()), geo.inner)
+    borders.set(map.id, { outside, edge, inner })
+    dirty()
+  })
+}
+
+/** The dark layer with its stars as one tile, at the pixel ratio it was painted for (remade when that changes). */
+let stars: { pattern: CanvasPattern; dpr: number } | null = null
+/** The pattern's transform, one object reused every frame (it keeps the stars fixed to the screen). */
+let starMatrix: DOMMatrix | null = null
+
+function starPattern(g: CanvasRenderingContext2D): CanvasPattern | null {
+  if (stars?.dpr === dpr) return stars.pattern
+  const { tile, color, count } = BORDER_LOOK.stars
+  const c = document.createElement('canvas')
+  c.width = c.height = Math.round(tile * dpr)
+  const t = c.getContext('2d')
+  if (!t) return null
+  // The dark layer is painted into the tile (source-over composes the same either way),
+  // so the outside is filled once a frame, not twice.
+  t.fillStyle = BORDER_LOOK.outside
+  t.fillRect(0, 0, c.width, c.height)
+  t.fillStyle = color
+  const dots = starDots(tile, count)
+  for (let i = 0; i < count; i++) {
+    t.beginPath()
+    t.arc(dots[i * 3]! * dpr, dots[i * 3 + 1]! * dpr, dots[i * 3 + 2]! * dpr, 0, Math.PI * 2)
+    t.fill()
+  }
+  const pattern = g.createPattern(c, 'repeat')
+  if (!pattern) return null
+  stars = { pattern, dpr }
+  return pattern
+}
+
+/**
+ * Over the tiles and floor pictures, under everything else: the outside
+ * filled dark with the star tile (fixed to the screen), then the edge's glow,
+ * the edge and the inner line, all in CSS px whatever the zoom. Drawn under
+ * the view's transform (picture px → device px); no shadows or filters.
+ */
+function drawBorder(g: CanvasRenderingContext2D, k: number) {
+  if (import.meta.env.DEV && (globalThis as { __mapNoBorder?: boolean }).__mapNoBorder) return
+  const b = borders.get(props.map.id)
+  if (!b) return
+  const e = W / 2 - cx * k
+  const f = H / 2 - cy * k
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
+  g.globalAlpha = 1
+  const pattern = starPattern(g)
+  if (pattern) {
+    const m = (starMatrix ??= new DOMMatrix())
+    m.a = m.d = 1 / (dpr * k)
+    m.b = m.c = 0
+    m.e = -e / k
+    m.f = -f / k
+    pattern.setTransform(m)
+    g.fillStyle = pattern
+  } else {
+    g.fillStyle = BORDER_LOOK.outside
+  }
+  g.fill(b.outside, 'evenodd')
+  g.lineJoin = 'round'
+  g.lineCap = 'round'
+  g.strokeStyle = BORDER_LOOK.glow.color
+  g.lineWidth = BORDER_LOOK.glow.width / k
+  g.stroke(b.edge)
+  g.strokeStyle = BORDER_LOOK.edge.color
+  g.lineWidth = BORDER_LOOK.edge.width / k
+  g.stroke(b.edge)
+  if (b.inner) {
+    g.strokeStyle = BORDER_LOOK.inner.color
+    g.lineWidth = BORDER_LOOK.inner.width / k
+    g.stroke(b.inner)
+  }
+  g.lineJoin = 'miter'
+  g.lineCap = 'butt'
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
 /** Name and % sizes (CSS px) of the region names and the smaller area names, wide and small boxes. */

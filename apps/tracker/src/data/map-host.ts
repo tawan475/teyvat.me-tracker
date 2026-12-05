@@ -31,3 +31,11 @@ export const mapMarkUrl = (sprite: string): string => `${MARK_HOST}${sprite}.web
  */
 export const MARKER_HOST: string =
   (dev?.VITE_MARKER_HOST as string | undefined) || new URL('/markers/', GI_CDN_HOST).href
+
+/**
+ * The map border files on gi-cdn (`<origin>/border/`); in `vite dev` only,
+ * `VITE_BORDER_HOST` can point at a local copy (or `/dev/map-border/`, the
+ * made-up fixture).
+ */
+export const BORDER_HOST: string =
+  (dev?.VITE_BORDER_HOST as string | undefined) || new URL('/border/', GI_CDN_HOST).href

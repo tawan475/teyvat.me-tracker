@@ -115,6 +115,8 @@ A/B/C/D options in Claude Design on the Tracker Design System, asked with the qu
 - **Modes:** guest and demo through the route emulation; staff Inspect read-only.
 - **Cost:** tiles static ($0). The personal layer reads data the account already loads; no new D1 rows.
 
+**Built (map-p2, the user's pick "A: Like the game" on https://claude.ai/artifact/TnGMf5ggNAzXNFw9PuqmpN, 2026-12-05): the map border.** Outside the open world the canvas draws a dark layer (`rgb(7, 10, 26)` at 0.9) with a sparse star tile fixed to the screen, then the edge as a 2 px teal line over a 10 px glow at 0.25, and a 1 px pale inner line (CSS px at every zoom; no shadows or filters), over the tiles and floor pictures and under names and pins. It hides the unreleased placeholder land and the ground past the tiles. Data: gi-cdn's static `border/index.json` (`{rev, maps}`, 5-minute pointer) and `border/<rev>/<map>.json` (`{v: 1, map, edge, inner}`, flat rings in game units, the outside filled even-odd), built from the game's own fog masks in the gi-cdn repo. Tracker: `src/data/map-border.ts` (reader, rings to picture px, look), `map-border-data.ts` (loader: the pointer once, one file per map once its first tiles are asked for, a failure retried no sooner than 5 minutes; a map not listed or a failed file draws nothing), `MapCanvas.vue` `drawBorder` (paths built once per file). Dev fixture: `dev/map-border/` (made up), `VITE_BORDER_HOST=/dev/map-border/`.
+
 ### 2. Our own marker dataset (the user's decision, 2026-11-30)
 
 **Decision:** we build our own data for every marker kind (chests, oculi, Seelies, puzzles, specialties, enemies…), so every position is in game units and consistent with our tiles and points. We copy no one's markers.

@@ -67,6 +67,8 @@
   "showRegions": "Regionen zeigen",
   "all": "Alle",
   "allTitle": "Jede Art dieser Gruppe einschalten",
+  "deselectAll": "Alle abwählen",
+  "deselectAllTitle": "Alle Arten dieser Gruppe ausschalten",
   "groupFound": "{have}/{total} gefunden",
   "kindsOn": "{n} an",
   "exploredTitle": "{name} · Erkundungsfortschritt {n}",

@@ -67,6 +67,8 @@
   "showRegions": "Показать регионы",
   "all": "Все",
   "allTitle": "Включить все виды этой группы",
+  "deselectAll": "Снять все",
+  "deselectAllTitle": "Выключить все виды в этой группе",
   "groupFound": "Найдено: {have}/{total}",
   "kindsOn": "Включено: {n}",
   "exploredTitle": "{name} · Прогресс исследования {n}",

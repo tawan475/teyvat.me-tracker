@@ -67,6 +67,8 @@
   "showRegions": "Bölgeleri göster",
   "all": "Tümü",
   "allTitle": "Bu gruptaki her türü aç",
+  "deselectAll": "Tümünü kaldır",
+  "deselectAllTitle": "Bu gruptaki tüm türleri kapat",
   "groupFound": "{have}/{total} bulundu",
   "kindsOn": "{n} açık",
   "exploredTitle": "{name} · Keşif İlerlemesi {n}",

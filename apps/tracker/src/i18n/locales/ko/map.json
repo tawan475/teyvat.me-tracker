@@ -67,6 +67,8 @@
   "showRegions": "지역 보기",
   "all": "전체",
   "allTitle": "이 그룹의 모든 종류 켜기",
+  "deselectAll": "전체 해제",
+  "deselectAllTitle": "이 그룹의 모든 종류 끄기",
   "groupFound": "{have}/{total} 발견",
   "kindsOn": "{n}개 켜짐",
   "exploredTitle": "{name} · 탐사도 {n}",

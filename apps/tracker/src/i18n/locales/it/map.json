@@ -67,6 +67,8 @@
   "showRegions": "Mostra regioni",
   "all": "Tutti",
   "allTitle": "Attiva ogni tipo di questo gruppo",
+  "deselectAll": "Deseleziona tutto",
+  "deselectAllTitle": "Disattiva tutti i tipi di questo gruppo",
   "groupFound": "{have}/{total} trovati",
   "kindsOn": "{n} attivi",
   "exploredTitle": "{name} · Progressi esplorazione {n}",

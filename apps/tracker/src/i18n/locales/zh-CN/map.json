@@ -67,6 +67,8 @@
   "showRegions": "显示地区",
   "all": "全部",
   "allTitle": "开启此组的所有种类",
+  "deselectAll": "取消全选",
+  "deselectAllTitle": "关闭此分组的所有种类",
   "groupFound": "已发现 {have}/{total}",
   "kindsOn": "已开启 {n} 项",
   "exploredTitle": "{name} · 探索度 {n}",

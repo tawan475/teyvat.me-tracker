@@ -435,6 +435,10 @@ function setKinds(kinds: readonly PointKind[]) {
   const add = kinds.filter((k) => !settings.value.kinds.includes(k))
   if (add.length) save({ ...settings.value, kinds: [...settings.value.kinds, ...add] })
 }
+function clearKinds(kinds: readonly PointKind[]) {
+  const left = settings.value.kinds.filter((k) => !kinds.includes(k))
+  if (left.length !== settings.value.kinds.length) save({ ...settings.value, kinds: left })
+}
 const kindName = (kind: PointKind) => text.value?.labels[kind] || kind
 function toggleKind(kind: PointKind) {
   const on = settings.value.kinds.includes(kind)
@@ -726,6 +730,12 @@ function toggleMarker(id: number) {
 function setMarkers(ids: readonly number[]) {
   const add = ids.filter((id) => !settings.value.markers.includes(id))
   if (add.length) save({ ...settings.value, markers: [...settings.value.markers, ...add] })
+}
+function clearMarkers(ids: readonly number[]) {
+  const off = new Set(ids)
+  visitKinds.value = visitKinds.value.filter((k) => !off.has(k))
+  const left = settings.value.markers.filter((k) => !off.has(k))
+  if (left.length !== settings.value.markers.length) save({ ...settings.value, markers: left })
 }
 
 /** Kinds found by name (every group the map has), listed before the places. */
@@ -1539,8 +1549,10 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 closable
                 @kind="toggleKind"
                 @all="setKinds"
+                @none="clearKinds"
                 @marker="toggleMarker"
                 @marker-all="setMarkers"
+                @marker-none="clearMarkers"
                 @kind-pick="pickKind"
                 @retry="retryMarkers"
                 @import="importOpen = true"
@@ -1701,8 +1713,10 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :bulk="sheetBulk"
         @kind="toggleKind"
         @all="setKinds"
+        @none="clearKinds"
         @marker="toggleMarker"
         @marker-all="setMarkers"
+        @marker-none="clearMarkers"
         @kind-pick="pickKind"
         @retry="retryMarkers"
         @import="importOpen = true"

@@ -67,6 +67,8 @@
   "showRegions": "地域を表示",
   "all": "すべて",
   "allTitle": "このグループの種類をすべて表示",
+  "deselectAll": "すべて解除",
+  "deselectAllTitle": "このグループの種類をすべてオフにする",
   "groupFound": "{have}/{total} 発見",
   "kindsOn": "{n} 件表示中",
   "exploredTitle": "{name}・探索度 {n}",

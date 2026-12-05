@@ -122,12 +122,15 @@ const query = defineModel<string>('query', { default: '' })
 const emit = defineEmits<{
   kind: [kind: PointKind]
   all: [kinds: PointKind[]]
+  /** Every kind of the group off (the same button once all are on). */
+  none: [kinds: PointKind[]]
   hide: []
   pick: [id: number]
   close: []
   clear: []
   marker: [id: number]
   'marker-all': [ids: number[]]
+  'marker-none': [ids: number[]]
   'kind-pick': [id: number]
   retry: []
   /** The confirm box's "import from HoYoLAB's map" line. */
@@ -167,19 +170,20 @@ const onlyText = computed(() => {
   return props.only.more ? `${line} ${t('map.onlyInMore', { n: props.only.more })}` : line
 })
 
+/** All on; pressed again once everything is on, all off. */
 function all() {
+  const off = allOn.value
   if (props.markerGroup?.rows) {
-    emit(
-      'marker-all',
-      props.markerGroup.rows.map((row) => row.id),
-    )
+    const ids = props.markerGroup.rows.map((row) => row.id)
+    if (off) emit('marker-none', ids)
+    else emit('marker-all', ids)
     return
   }
-  if (props.group)
-    emit(
-      'all',
-      props.group.kinds.map((row) => row.kind),
-    )
+  if (props.group) {
+    const kinds = props.group.kinds.map((row) => row.kind)
+    if (off) emit('none', kinds)
+    else emit('all', kinds)
+  }
 }
 
 // ---- bulk mark (M-A): the confirm box inside the flyout, then Undo until it closes ----------
@@ -302,11 +306,10 @@ watch(() => !props.group && !props.markerGroup, focusField)
         v-if="group || markerGroup?.rows"
         variant="ghost"
         size="sm"
-        :disabled="allOn"
-        :title="$t('map.allTitle')"
+        :title="$t(allOn ? 'map.deselectAllTitle' : 'map.allTitle')"
         @click="all"
       >
-        {{ $t('map.all') }}
+        {{ $t(allOn ? 'map.deselectAll' : 'map.all') }}
       </UiButton>
       <UiIconButton v-if="closable" :label="$t('common.close')" @click="$emit('close')">
         <X class="size-4" aria-hidden="true" />

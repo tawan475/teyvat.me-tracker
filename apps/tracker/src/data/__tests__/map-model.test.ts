@@ -3,6 +3,7 @@ import {
   AREA_LABELS_UP_TO_LEVEL,
   areaLabelsUpTo,
   LabelBoxes,
+  wrapLabel,
   LABEL_GAP,
   areaLabelsShownAt,
   clampLevel,
@@ -625,5 +626,37 @@ describe('centring above a card (the phone sheet)', () => {
     expect(coverShift(300, 0, 1)).toBe(0)
     expect(coverShift(300, 700, 0)).toBe(0)
     expect(coverShift(Number.NaN, 700, 1)).toBe(0)
+  })
+})
+
+describe('wrapLabel', () => {
+  const width = (text: string) => text.length * 10
+  it('keeps a short name on one line', () => {
+    expect(wrapLabel('Erinnyes Forest', 200, width)).toEqual(['Erinnyes Forest'])
+  })
+  it('breaks a long name at spaces, every line within the width', () => {
+    const lines = wrapLabel(
+      'Fontaine Research Institute of Kinetic Energy Engineering Region',
+      200,
+      width,
+    )
+    expect(lines).toEqual([
+      'Fontaine Research',
+      'Institute of Kinetic',
+      'Energy Engineering',
+      'Region',
+    ])
+  })
+  it('breaks a name without spaces between characters', () => {
+    expect(wrapLabel('枫丹动能工程科学研究院区', 60, width)).toEqual([
+      '枫丹动能工程',
+      '科学研究院区',
+    ])
+  })
+  it('leaves a word wider than the width whole', () => {
+    expect(wrapLabel('Supercalifragilistic Region', 100, width)).toEqual([
+      'Supercalifragilistic',
+      'Region',
+    ])
   })
 })

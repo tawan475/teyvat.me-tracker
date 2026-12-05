@@ -67,6 +67,8 @@
   "showRegions": "Hiện khu vực",
   "all": "Tất cả",
   "allTitle": "Bật mọi loại trong nhóm này",
+  "deselectAll": "Bỏ chọn tất cả",
+  "deselectAllTitle": "Tắt mọi loại trong nhóm này",
   "groupFound": "Đã tìm {have}/{total}",
   "kindsOn": "Đang bật {n}",
   "exploredTitle": "{name} · Độ thám hiểm {n}",

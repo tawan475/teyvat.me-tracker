@@ -67,6 +67,8 @@
   "showRegions": "แสดงภูมิภาค",
   "all": "ทั้งหมด",
   "allTitle": "เปิดทุกประเภทในกลุ่มนี้",
+  "deselectAll": "ไม่เลือกทั้งหมด",
+  "deselectAllTitle": "ปิดทุกชนิดในกลุ่มนี้",
   "groupFound": "พบแล้ว {have}/{total}",
   "kindsOn": "เปิดอยู่ {n}",
   "exploredTitle": "{name} · ความคืบหน้าการสำรวจ {n}",

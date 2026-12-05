@@ -126,6 +126,34 @@ export function regionLabelsShownAt(level: number, farthest?: number): boolean {
  * the same ones win every frame. The buffers are reused across frames.
  */
 export const LABEL_GAP = 4
+/** A map name is broken into lines once it is wider than this many times its font size (the game's look). */
+export const LABEL_WRAP_EMS = 10
+
+/**
+ * A map name as centred lines no wider than `max`, like the game's map:
+ * broken at spaces, or between characters where a part has none (Chinese,
+ * Japanese, Thai). A single word wider than `max` stays whole on its line.
+ */
+export function wrapLabel(name: string, max: number, width: (text: string) => number): string[] {
+  if (width(name) <= max) return [name]
+  const spaced = name.includes(' ')
+  const parts = spaced ? name.split(' ').filter(Boolean) : Array.from(name)
+  const joint = spaced ? ' ' : ''
+  const lines: string[] = []
+  let line = ''
+  for (const part of parts) {
+    const next = line ? line + joint + part : part
+    if (line && width(next) > max) {
+      lines.push(line)
+      line = part
+    } else {
+      line = next
+    }
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
 export class LabelBoxes {
   private x = new Float64Array(32)
   private y = new Float64Array(32)

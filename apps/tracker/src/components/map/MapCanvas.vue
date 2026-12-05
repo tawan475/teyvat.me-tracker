@@ -76,6 +76,8 @@ import {
   clampLevel,
   farthestLevel,
   LabelBoxes,
+  LABEL_WRAP_EMS,
+  wrapLabel,
   floorDrawPlan,
   floorGroupInView,
   floorPictureBox,
@@ -539,6 +541,19 @@ function labelAt(x: number, y: number): AreaLabel | null {
 /** The names placed this frame, so none is drawn over another. */
 const placed = new LabelBoxes()
 
+/** A name's lines per font, measured once (names and sizes are few). */
+const wrapped = new Map<string, string[]>()
+function nameLines(g: CanvasRenderingContext2D, name: string, font: string, size: number) {
+  const key = `${font}|${name}`
+  let lines = wrapped.get(key)
+  if (!lines) {
+    if (wrapped.size > 4000) wrapped.clear()
+    lines = wrapLabel(name, size * LABEL_WRAP_EMS, (text) => g.measureText(text).width)
+    wrapped.set(key, lines)
+  }
+  return lines
+}
+
 /**
  * Region and area names (design G2, R1): bold white with a dark shadow, the
  * % in a dark pill under it, placed in the order given; a name whose box
@@ -570,23 +585,29 @@ function drawRegionLabels(
     if (x < -200 || y < -60 || x > W + 200 || y > H + 60) continue
     const nameY = label.percent ? y - pctSize * 0.75 : y
     g.font = nameFont
-    const nameW = g.measureText(label.name).width
+    const lines = nameLines(g, label.name, nameFont, nameSize)
+    let nameW = 0
+    for (const line of lines) nameW = Math.max(nameW, g.measureText(line).width)
+    const lineH = nameSize * 1.15
+    const firstY = nameY - ((lines.length - 1) * lineH) / 2
+    const lastY = firstY + (lines.length - 1) * lineH
     const area = 'area' in label ? label : null
     if (!label.percent) {
-      if (!placed.place(x, nameY, nameW / 2, nameSize / 2)) continue
+      const halfH = (lastY - firstY + nameSize) / 2
+      if (!placed.place(x, nameY, nameW / 2, halfH)) continue
       g.shadowColor = 'rgba(0, 0, 0, 0.85)'
       g.shadowBlur = 4
       g.shadowOffsetY = 1
       g.fillStyle = '#ffffff'
-      g.fillText(label.name, x, nameY)
-      if (area) keepLabel(area, x, y, nameW / 2 + 4, nameSize / 2 + 4)
+      for (let i = 0; i < lines.length; i++) g.fillText(lines[i]!, x, firstY + i * lineH)
+      if (area) keepLabel(area, x, nameY, nameW / 2 + 4, halfH + 4)
       continue
     }
     g.font = pctFont
     const w = g.measureText(label.percent).width + 16
     const h = pctSize + 6
-    const py = nameY + nameSize * 0.6 + 2 + h / 2
-    const top = nameY - nameSize / 2
+    const py = lastY + nameSize * 0.6 + 2 + h / 2
+    const top = firstY - nameSize / 2
     const bottom = py + h / 2
     const half = Math.max(nameW, w) / 2
     if (!placed.place(x, (top + bottom) / 2, half, (bottom - top) / 2)) continue
@@ -596,7 +617,7 @@ function drawRegionLabels(
     g.shadowBlur = 4
     g.shadowOffsetY = 1
     g.fillStyle = '#ffffff'
-    g.fillText(label.name, x, nameY)
+    for (let i = 0; i < lines.length; i++) g.fillText(lines[i]!, x, firstY + i * lineH)
     g.font = pctFont
     g.shadowColor = 'transparent'
     g.fillStyle = 'rgba(15, 23, 42, 0.62)'

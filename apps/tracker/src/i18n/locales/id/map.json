@@ -67,6 +67,8 @@
   "showRegions": "Tampilkan wilayah",
   "all": "Semua",
   "allTitle": "Nyalakan semua jenis di grup ini",
+  "deselectAll": "Batalkan semua",
+  "deselectAllTitle": "Matikan semua jenis di grup ini",
   "groupFound": "{have}/{total} ditemukan",
   "kindsOn": "{n} aktif",
   "exploredTitle": "{name} · Kemajuan Eksplorasi {n}",

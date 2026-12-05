@@ -67,6 +67,8 @@
   "showRegions": "Show regions",
   "all": "All",
   "allTitle": "Turn on every kind in this group",
+  "deselectAll": "Deselect all",
+  "deselectAllTitle": "Turn off every kind in this group",
   "groupFound": "{have}/{total} found",
   "kindsOn": "{n} on",
   "exploredTitle": "{name} · Exploration Progress {n}",

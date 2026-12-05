@@ -121,16 +121,40 @@ export function borderGeometry(map: MapInfo, file: BorderFile): BorderGeometry {
   }
 }
 
-/** The border's look (CSS px, not scaled by the zoom): design A. */
+/**
+ * The border's look (CSS px, not scaled by the zoom): design A, softened on
+ * the user's review (the edge was too bright, the outside too flat): a dimmer
+ * edge, the dark fading in from the edge, and stars that twinkle.
+ */
 export const BORDER_LOOK = {
   // 0.97: at 0.9 the unreleased placeholder land still showed as faint blocks.
   outside: 'rgba(7, 10, 26, 0.97)',
-  edge: { color: 'rgb(120, 255, 240)', width: 2 },
-  glow: { color: 'rgba(120, 255, 240, 0.25)', width: 10 },
-  inner: { color: 'rgba(200, 235, 235, 0.55)', width: 1 },
-  /** The star pattern's tile (CSS px), its dot colour and dots per tile. */
-  stars: { tile: 160, color: 'rgba(210, 255, 250, 0.35)', count: 14 },
+  edge: { color: 'rgba(120, 235, 225, 0.7)', width: 1.5 },
+  glow: { color: 'rgba(120, 235, 225, 0.12)', width: 8 },
+  inner: { color: 'rgba(200, 235, 235, 0.35)', width: 1 },
+  /**
+   * The dark fades in over `units` game units outward from the edge, shown
+   * between `min` and `max` CSS px wide, in `steps` bands.
+   */
+  fade: { units: 45, min: 3, max: 16, steps: 6 },
+  /** The steady star tile (CSS px), its dot colour and dots per tile. */
+  stars: { tile: 160, color: 'rgba(210, 255, 250, 0.3)', count: 10 },
+  /**
+   * The twinkling stars: two more layers of dots (own tile sizes and seeds, so
+   * they never line up), each breathing between `low` and full strength over
+   * its own period (seconds).
+   */
+  twinkle: [
+    { tile: 190, count: 9, seed: 0x51c3a7, color: 'rgba(225, 255, 252, 0.75)', period: 5.5 },
+    { tile: 230, count: 9, seed: 0x9d27e1, color: 'rgba(225, 255, 252, 0.75)', period: 8 },
+  ],
 } as const
+
+/** The fade's width in CSS px at `screenPerUnit` screen px per game unit. */
+export function fadeWidth(screenPerUnit: number): number {
+  const { units, min, max } = BORDER_LOOK.fade
+  return Math.min(max, Math.max(min, units * screenPerUnit))
+}
 
 /**
  * The star tile's dots: `count` (x, y, radius) in a `tile`-px square from a

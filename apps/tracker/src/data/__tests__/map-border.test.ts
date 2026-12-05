@@ -6,6 +6,8 @@ import {
   parseBorderIndex,
   ringToPx,
   starDots,
+  fadeWidth,
+  BORDER_LOOK,
 } from '../map-border'
 import { BORDER_RETRY_MS, createBorderLoader } from '../map-border-data'
 import { worldToPx } from '../map-model'
@@ -127,6 +129,20 @@ describe('geometry', () => {
       expect(a[i * 3 + 2]).toBeGreaterThanOrEqual(0.5)
       expect(a[i * 3 + 2]).toBeLessThanOrEqual(0.75)
     }
+  })
+})
+
+describe('fadeWidth', () => {
+  it('follows the zoom between its smallest and largest width', () => {
+    const { units, min, max } = BORDER_LOOK.fade
+    expect(fadeWidth(0)).toBe(min)
+    expect(fadeWidth(0.2)).toBeCloseTo(units * 0.2)
+    expect(fadeWidth(100)).toBe(max)
+  })
+  it('gives the twinkling layers tiles and periods of their own', () => {
+    const tiles = [BORDER_LOOK.stars.tile, ...BORDER_LOOK.twinkle.map((t) => t.tile)]
+    expect(new Set(tiles).size).toBe(tiles.length)
+    expect(new Set(BORDER_LOOK.twinkle.map((t) => t.period)).size).toBe(BORDER_LOOK.twinkle.length)
   })
 })
 

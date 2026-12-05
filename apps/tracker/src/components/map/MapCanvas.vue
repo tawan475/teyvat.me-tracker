@@ -120,7 +120,7 @@ import type {
   PointKind,
 } from '@/data/map-types'
 import { mapSea, type AreaLabel, type MapLine, type RegionLabel } from '@/data/map-page'
-import { BORDER_LOOK, borderGeometry, starDots } from '@/data/map-border'
+import { BORDER_LOOK, borderGeometry, fadeWidth, starDots } from '@/data/map-border'
 import { loadMapBorder } from '@/data/map-border-data'
 import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
@@ -537,62 +537,154 @@ function askBorder(map: MapInfo) {
   })
 }
 
-/** The dark layer with its stars as one tile, at the pixel ratio it was painted for (remade when that changes). */
-let stars: { pattern: CanvasPattern; dpr: number } | null = null
-/** The pattern's transform, one object reused every frame (it keeps the stars fixed to the screen). */
-let starMatrix: DOMMatrix | null = null
-
-function starPattern(g: CanvasRenderingContext2D): CanvasPattern | null {
-  if (stars?.dpr === dpr) return stars.pattern
-  const { tile, color, count } = BORDER_LOOK.stars
+/** A repeating tile of star dots at the pixel ratio it was painted for; `ground` paints the dark under them. */
+function starTile(
+  g: CanvasRenderingContext2D,
+  look: { tile: number; color: string; count: number; seed?: number },
+  ground: string | null,
+): CanvasPattern | null {
   const c = document.createElement('canvas')
-  c.width = c.height = Math.round(tile * dpr)
+  c.width = c.height = Math.round(look.tile * dpr)
   const t = c.getContext('2d')
   if (!t) return null
-  // The dark layer is painted into the tile (source-over composes the same either way),
-  // so the outside is filled once a frame, not twice.
-  t.fillStyle = BORDER_LOOK.outside
-  t.fillRect(0, 0, c.width, c.height)
-  t.fillStyle = color
-  const dots = starDots(tile, count)
-  for (let i = 0; i < count; i++) {
+  if (ground) {
+    t.fillStyle = ground
+    t.fillRect(0, 0, c.width, c.height)
+  }
+  t.fillStyle = look.color
+  const dots = starDots(look.tile, look.count, look.seed)
+  for (let i = 0; i < look.count; i++) {
     t.beginPath()
     t.arc(dots[i * 3]! * dpr, dots[i * 3 + 1]! * dpr, dots[i * 3 + 2]! * dpr, 0, Math.PI * 2)
     t.fill()
   }
-  const pattern = g.createPattern(c, 'repeat')
-  if (!pattern) return null
-  stars = { pattern, dpr }
-  return pattern
+  return g.createPattern(c, 'repeat')
+}
+
+/** The star tiles (the dark one first, then one per twinkling layer), remade when the pixel ratio changes. */
+let tiles3: { dpr: number; patterns: (CanvasPattern | null)[] } | null = null
+function starTiles(g: CanvasRenderingContext2D): (CanvasPattern | null)[] {
+  if (tiles3?.dpr === dpr) return tiles3.patterns
+  const patterns = [
+    starTile(g, BORDER_LOOK.stars, BORDER_LOOK.outside),
+    ...BORDER_LOOK.twinkle.map((look) => starTile(g, look, null)),
+  ]
+  tiles3 = { dpr, patterns }
+  return patterns
+}
+/** The patterns' transform, one object reused every frame (it keeps the stars fixed to the screen). */
+let starMatrix: DOMMatrix | null = null
+
+/** The dark outside is painted here first, so its edge can be faded before it goes over the tiles. */
+let shade: HTMLCanvasElement | null = null
+const twinkleRefs = [
+  useTemplateRef<HTMLCanvasElement>('twinkleA'),
+  useTemplateRef<HTMLCanvasElement>('twinkleB'),
+]
+const twinkleStyle = BORDER_LOOK.twinkle.map((look, i) => ({
+  animationDuration: `${look.period}s`,
+  animationDelay: `${-i * 2.3}s`,
+}))
+/** Whether the twinkle layers hold a picture (so a map without a border clears them once). */
+let twinkleDrawn = false
+
+function sized(c: HTMLCanvasElement) {
+  const w = Math.round(W * dpr)
+  const h = Math.round(H * dpr)
+  if (c.width !== w || c.height !== h) {
+    c.width = w
+    c.height = h
+    return true
+  }
+  return false
 }
 
 /**
- * Over the tiles and floor pictures, under everything else: the outside
- * filled dark with the star tile (fixed to the screen), then the edge's glow,
- * the edge and the inner line, all in CSS px whatever the zoom. Drawn under
- * the view's transform (picture px → device px); no shadows or filters.
+ * One layer of the outside: the pattern filled over everything outside the
+ * edge, then rubbed out along the edge so it fades in over `fade` picture px
+ * (`steps` bands; 1 = a clean gap as wide as the fade).
  */
-function drawBorder(g: CanvasRenderingContext2D, k: number) {
-  if (import.meta.env.DEV && (globalThis as { __mapNoBorder?: boolean }).__mapNoBorder) return
-  const b = borders.get(props.map.id)
-  if (!b) return
-  const e = W / 2 - cx * k
-  const f = H / 2 - cy * k
-  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
-  g.globalAlpha = 1
-  const pattern = starPattern(g)
-  if (pattern) {
+function paintOutside(
+  t: CanvasRenderingContext2D,
+  b: BuiltBorder,
+  pattern: CanvasPattern | string,
+  k: number,
+  e: number,
+  f: number,
+  fade: number,
+  steps: number,
+) {
+  t.setTransform(1, 0, 0, 1, 0, 0)
+  t.globalCompositeOperation = 'source-over'
+  t.clearRect(0, 0, t.canvas.width, t.canvas.height)
+  t.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
+  if (typeof pattern !== 'string') {
     const m = (starMatrix ??= new DOMMatrix())
     m.a = m.d = 1 / (dpr * k)
     m.b = m.c = 0
     m.e = -e / k
     m.f = -f / k
     pattern.setTransform(m)
-    g.fillStyle = pattern
-  } else {
-    g.fillStyle = BORDER_LOOK.outside
   }
-  g.fill(b.outside, 'evenodd')
+  t.fillStyle = pattern
+  t.fill(b.outside, 'evenodd')
+  t.globalCompositeOperation = 'destination-out'
+  t.lineJoin = 'round'
+  t.strokeStyle = steps > 1 ? 'rgba(0, 0, 0, 0.36)' : '#000'
+  for (let i = 1; i <= steps; i++) {
+    t.lineWidth = (2 * fade * i) / steps
+    t.stroke(b.edge)
+  }
+  t.globalCompositeOperation = 'source-over'
+}
+
+/**
+ * Over the tiles and floor pictures, under everything else: the outside dark
+ * with steady stars, fading in from the edge; then the edge's glow, the edge
+ * and the inner line, all in CSS px whatever the zoom. The twinkling stars are
+ * two canvases over the map whose opacity CSS animates, so an idle map draws
+ * nothing. No shadows or filters.
+ */
+function drawBorder(g: CanvasRenderingContext2D, k: number) {
+  const b =
+    import.meta.env.DEV && (globalThis as { __mapNoBorder?: boolean }).__mapNoBorder
+      ? undefined
+      : borders.get(props.map.id)
+  if (!b) {
+    if (twinkleDrawn) {
+      for (const ref of twinkleRefs) {
+        const c = ref.value
+        c?.getContext('2d')?.clearRect(0, 0, c.width, c.height)
+      }
+      twinkleDrawn = false
+    }
+    return
+  }
+  const e = W / 2 - cx * k
+  const f = H / 2 - cy * k
+  const fade = fadeWidth(props.map.ppu * k) / k
+  const patterns = starTiles(g)
+
+  shade ??= document.createElement('canvas')
+  sized(shade)
+  const s = shade.getContext('2d')
+  if (s) {
+    paintOutside(s, b, patterns[0] ?? BORDER_LOOK.outside, k, e, f, fade, BORDER_LOOK.fade.steps)
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.globalAlpha = 1
+    g.drawImage(shade, 0, 0)
+  }
+  for (let i = 0; i < twinkleRefs.length; i++) {
+    const c = twinkleRefs[i]!.value
+    const pattern = patterns[i + 1]
+    const t = c?.getContext('2d')
+    if (!c || !t || !pattern) continue
+    sized(c)
+    paintOutside(t, b, pattern, k, e, f, fade, 1)
+    twinkleDrawn = true
+  }
+
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
   g.lineJoin = 'round'
   g.lineCap = 'round'
   g.strokeStyle = BORDER_LOOK.glow.color
@@ -1679,5 +1771,37 @@ defineExpose({ centreOn })
       @contextmenu="onContextMenu"
       @keydown="onKey"
     />
+    <!-- The border's twinkling stars: drawn with the map, their opacity animated by CSS. -->
+    <canvas
+      ref="twinkleA"
+      aria-hidden="true"
+      class="map-twinkle pointer-events-none absolute inset-0 block h-full w-full"
+      :style="twinkleStyle[0]"
+    />
+    <canvas
+      ref="twinkleB"
+      aria-hidden="true"
+      class="map-twinkle pointer-events-none absolute inset-0 block h-full w-full"
+      :style="twinkleStyle[1]"
+    />
   </div>
 </template>
+
+<style scoped>
+.map-twinkle {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-twinkle {
+    animation: map-twinkle ease-in-out infinite alternate;
+  }
+}
+@keyframes map-twinkle {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 1;
+  }
+}
+</style>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { gameIcon } from '@/lib/assets'
 
+/** The wide background art, or the square icon the game's showcase uses. */
+export type NamecardView = 'background' | 'icon'
+
 export interface NamecardEntry {
   id: number
   name: string
@@ -16,9 +19,14 @@ export interface NamecardEntry {
  * each; a dashed outline, a faded picture and the word "Missing" on the ones
  * not owned (no tick on the owned: the user's call), so the two never differ
  * by colour alone. The picture grows a little under the pointer and a card
- * with `href` opens it.
+ * with `href` opens it. As icons the tiles are smaller and 3:2: the game's icon
+ * is a small card in the middle of a square, so its empty top and bottom are
+ * cut away.
  */
-defineProps<{ entries: readonly NamecardEntry[]; label: string }>()
+withDefaults(
+  defineProps<{ entries: readonly NamecardEntry[]; label: string; view?: NamecardView }>(),
+  { view: 'background' },
+)
 
 const failed = (event: Event) => {
   ;(event.target as HTMLImageElement).hidden = true
@@ -27,7 +35,10 @@ const failed = (event: Event) => {
 
 <template>
   <ul
-    class="grid gap-x-3 gap-y-4 [--card:9.5rem] sm:[--card:12rem]"
+    class="grid gap-x-3 gap-y-4"
+    :class="
+      view === 'icon' ? '[--card:7.5rem] sm:[--card:9.5rem]' : '[--card:9.5rem] sm:[--card:12rem]'
+    "
     style="grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card)), 1fr))"
     :aria-label="label"
   >
@@ -45,15 +56,17 @@ const failed = (event: Event) => {
         :title="entry.name"
       >
         <div
-          class="relative aspect-[21/10] overflow-hidden rounded-lg bg-surface-sunken"
-          :class="
+          class="relative overflow-hidden rounded-lg bg-surface-sunken"
+          :class="[
+            view === 'icon' ? 'aspect-[3/2]' : 'aspect-[21/10]',
             entry.have
               ? 'border border-border-default'
-              : 'border-2 border-dashed border-border-strong'
-          "
+              : 'border-2 border-dashed border-border-strong',
+          ]"
         >
           <img
             v-if="entry.icon && gameIcon(entry.icon)"
+            :key="entry.icon"
             :src="gameIcon(entry.icon)"
             alt=""
             loading="lazy"

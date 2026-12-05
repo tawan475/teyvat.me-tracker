@@ -172,7 +172,10 @@
     "noTeams": "Keine Truppen",
     "items": "Gegenstände",
     "trialUntil": "Zum Probieren bis {time}",
-    "namecardsHow": "Öffne im Spiel „Profil bearbeiten“ > „Namenskärtchen ändern“, während Teyvat.me Capture läuft. Benötigt Capture 1.18.6 oder neuer. Ab Capture 1.18.7 mit aktivierter Live-Synchronisierung erscheint die Liste hier innerhalb einer Minute; sonst wird sie hochgeladen, wenn du dich im Spiel abmeldest."
+    "namecardsHow": "Öffne im Spiel „Profil bearbeiten“ > „Namenskärtchen ändern“, während Teyvat.me Capture läuft. Benötigt Capture 1.18.6 oder neuer. Ab Capture 1.18.7 mit aktivierter Live-Synchronisierung erscheint die Liste hier innerhalb einer Minute; sonst wird sie hochgeladen, wenn du dich im Spiel abmeldest.",
+    "namecardView": "Bild",
+    "namecardBackground": "Hintergrund",
+    "namecardIcon": "Symbol"
   },
   "aranara": {
     "type": "Sammlung {n}",

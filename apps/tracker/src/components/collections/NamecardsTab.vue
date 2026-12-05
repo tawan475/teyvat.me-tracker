@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CheckCheck, IdCard } from 'lucide-vue-next'
+import { CheckCheck, IdCard, Image, SquareUser } from 'lucide-vue-next'
 import HaveFilter, { type HaveFilterValue } from './HaveFilter.vue'
-import NamecardGallery from './NamecardGallery.vue'
+import NamecardGallery, { type NamecardView } from './NamecardGallery.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiPanel from '@/components/ui/UiPanel.vue'
+import UiSegmented, { type SegmentedOption } from '@/components/ui/UiSegmented.vue'
 import type { CapturedCollections } from '@/data/collections'
 import { entriesOf, wikiGuide, type CollectionCatalog } from '@/data/collection-names'
+import { t } from '@/i18n'
 import { readStorage, writeStorage } from '@/lib/storage'
 
 /**
@@ -22,15 +24,30 @@ const stored = readStorage(FILTER_KEY) as HaveFilterValue | null
 const filter = ref<HaveFilterValue>(stored === 'missing' || stored === 'have' ? stored : 'all')
 watch(filter, (value) => writeStorage(FILTER_KEY, value === 'all' ? null : value))
 
+/**
+ * Which of a card's two pictures to show: the background (the wide art on a
+ * profile) or the icon (what the game's Namecard Showcase shows). Some cards
+ * differ between the two, so players asked for both. Kept per device.
+ */
+const VIEW_KEY = 'collections:namecards-view'
+const view = ref<NamecardView>(readStorage(VIEW_KEY) === 'icon' ? 'icon' : 'background')
+watch(view, (value) => writeStorage(VIEW_KEY, value === 'background' ? null : value))
+const views = computed<SegmentedOption<NamecardView>[]>(() => [
+  { value: 'background', label: t('collections.wardrobe.namecardBackground'), icon: Image },
+  { value: 'icon', label: t('collections.wardrobe.namecardIcon'), icon: SquareUser },
+])
+
 const owned = computed(() => props.captured.namecards?.value ?? null)
 // Only what the game data has, like the other collections: an id it lacks would be a bare code.
 const entries = computed(() => {
   const have = new Set(owned.value ?? [])
-  return entriesOf(props.catalog, 'namecards', 'picture').map((entry) => ({
-    ...entry,
-    have: have.has(entry.id),
-    href: wikiGuide(props.catalog, 'namecards', entry.id),
-  }))
+  return entriesOf(props.catalog, 'namecards', view.value === 'icon' ? 'icon' : 'picture').map(
+    (entry) => ({
+      ...entry,
+      have: have.has(entry.id),
+      href: wikiGuide(props.catalog, 'namecards', entry.id),
+    }),
+  )
 })
 const have = computed(() => entries.value.filter((entry) => entry.have).length)
 const shown = computed(() =>
@@ -41,13 +58,21 @@ const shown = computed(() =>
 </script>
 
 <template>
-  <UiPanel flush>
+  <UiPanel flush :sticky="!!owned">
     <template v-if="owned" #header>
       <HaveFilter
         v-model="filter"
         :have="have"
         :total="entries.length"
         :label="$t('collections.archive.show')"
+      />
+    </template>
+    <template v-if="owned" #actions>
+      <UiSegmented
+        v-model="view"
+        :options="views"
+        :label="$t('collections.wardrobe.namecardView')"
+        compact
       />
     </template>
     <UiEmpty
@@ -61,6 +86,7 @@ const shown = computed(() =>
       <NamecardGallery
         v-if="shown.length > 0"
         :entries="shown"
+        :view="view"
         :label="$t('collections.tabs.namecards')"
       />
       <UiEmpty

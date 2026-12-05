@@ -172,7 +172,10 @@
     "noTeams": "Aucune équipe",
     "items": "Objets",
     "trialUntil": "À l'essai jusqu'au {time}",
-    "namecardsHow": "Ouvrez Modifier le profil > Thème dans le jeu pendant que Teyvat.me Capture tourne. Nécessite Capture 1.18.6 ou plus récent. À partir de Capture 1.18.7 avec la synchronisation en direct activée, la liste apparaît ici en moins d'une minute ; sinon, elle est envoyée quand vous vous déconnectez du jeu."
+    "namecardsHow": "Ouvrez Modifier le profil > Thème dans le jeu pendant que Teyvat.me Capture tourne. Nécessite Capture 1.18.6 ou plus récent. À partir de Capture 1.18.7 avec la synchronisation en direct activée, la liste apparaît ici en moins d'une minute ; sinon, elle est envoyée quand vous vous déconnectez du jeu.",
+    "namecardView": "Image",
+    "namecardBackground": "Arrière-plan",
+    "namecardIcon": "Icône"
   },
   "aranara": {
     "type": "Collection {n}",

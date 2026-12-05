@@ -172,7 +172,10 @@
     "noTeams": "Nenhuma equipe",
     "items": "Itens",
     "trialUntil": "Em teste até {time}",
-    "namecardsHow": "Abra Editar perfil > Alterar Cartão no jogo com o Teyvat.me Capture em execução. Requer Capture 1.18.6 ou mais recente. A partir do Capture 1.18.7 com a sincronização ao vivo ativada, a lista aparece aqui em menos de um minuto; caso contrário, é enviada quando você sai do jogo."
+    "namecardsHow": "Abra Editar perfil > Alterar Cartão no jogo com o Teyvat.me Capture em execução. Requer Capture 1.18.6 ou mais recente. A partir do Capture 1.18.7 com a sincronização ao vivo ativada, a lista aparece aqui em menos de um minuto; caso contrário, é enviada quando você sai do jogo.",
+    "namecardView": "Imagem",
+    "namecardBackground": "Fundo",
+    "namecardIcon": "Ícone"
   },
   "aranara": {
     "type": "Coleção {n}",

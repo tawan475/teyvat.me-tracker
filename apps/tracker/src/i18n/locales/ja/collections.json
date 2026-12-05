@@ -172,7 +172,10 @@
     "noTeams": "チームなし",
     "items": "アイテム",
     "trialUntil": "{time} までテストプレイ",
-    "namecardsHow": "Teyvat.me Capture を起動したまま、ゲーム内で「プロフィール編集」>「名刺を変更する」を開いてください。Capture 1.18.6 以降が必要です。Capture 1.18.7 以降でライブ同期がオンの場合、リストは1分以内にここに表示されます。それ以外はゲームからログアウトしたときにアップロードされます。"
+    "namecardsHow": "Teyvat.me Capture を起動したまま、ゲーム内で「プロフィール編集」>「名刺を変更する」を開いてください。Capture 1.18.6 以降が必要です。Capture 1.18.7 以降でライブ同期がオンの場合、リストは1分以内にここに表示されます。それ以外はゲームからログアウトしたときにアップロードされます。",
+    "namecardView": "画像",
+    "namecardBackground": "背景",
+    "namecardIcon": "アイコン"
   },
   "aranara": {
     "type": "コレクション {n}",

@@ -1115,7 +1115,8 @@ answers 503 `import_unavailable`.
 **Never deploy a Worker older than this one once Capture sends `gi_chests`:**
 older code cannot read snapshot metas that name the 17th switch.
 
-**The map border.** Outside the open world the map is dark and starry with a glowing edge
+**The map border.** Outside the open world the map is dark with twinkling stars, and the map
+fades into it over a band inside the edge (no bright line; the file's `inner` rings are unused)
 (`src/data/map-border.ts`, drawn by `MapCanvas.vue`), from gi-cdn's static `border/index.json`
 (`{rev, maps}`, 5 minutes) and `border/<rev>/<map>.json` (`{v: 1, map, edge, inner}`, game units).
 A map the pointer doesn't list, or a file that fails or can't be read, draws no border: the map is

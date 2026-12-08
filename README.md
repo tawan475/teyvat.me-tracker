@@ -333,7 +333,7 @@ absent, live batches never carry it (`isDroppedChange`), exports write it
 right after `gi_achievement_progress`. `pre23ContentHash` (the progress
 section without `c`, none when the counts alone made it) keeps re-uploads of
 files a tracker that ignored the key stored no-ops. A Worker older than
-1.21.7 that re-encodes a progress section (repack, part removal) drops the
+1.21.8 that re-encodes a progress section (repack, part removal) drops the
 counts in it. The Achievements page reads the counts from the newest
 capture whose progress section has them (`newestCounts`) and shows a
 finished row's last tier as count/goal where unfinished progress sits. Capture

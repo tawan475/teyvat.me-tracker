@@ -92,6 +92,8 @@ export const GOOD_LIMITS = {
   respawnSpots: 200,
   /** Unfinished achievements with progress (15 real), events (15 real) and one event's counters. */
   achievementProgress: 5_000,
+  /** Finished achievements with a count (Capture 1.18.9). */
+  achievementCounts: 5_000,
   events: 500,
   eventCounters: 1_000,
   // Capture 1.8.0-1.11.0: past one of these a part is dropped.

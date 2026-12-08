@@ -324,6 +324,17 @@ decoders ignore unknown letters), gi_collections' `hangouts`,
 the last code below the delta flag; later kinds take 32+; migration 0033).
 No section may use the letter `b` (every blob strips it: a delta's base).
 `pre17ContentHash` keeps re-uploads of older captures no-ops. Capture
+1.18.9's `gi_achievement_counts` (the counts the game sent for finished
+achievements, id -> count; contract
+`E:/gdt-playground/refs/map-p2/contract/gi-achievement-counts.md`) is the
+progress section's part `c` (rows [id, count] by id; binary part index 2,
+which an older decoder skips); any bad value drops the whole key, `{}` is
+absent, live batches never carry it (`isDroppedChange`), exports write it
+right after `gi_achievement_progress`. `pre23ContentHash` (the progress
+section without `c`, none when the counts alone made it) keeps re-uploads of
+files a tracker that ignored the key stored no-ops. A Worker older than
+1.21.7 that re-encodes a progress section (repack, part removal) drops the
+counts in it. Capture
 1.8.0-1.11.0: gi_collections' `crafting`, `musicGame`, `furnishingSets`,
 `companionRewards`, `npcsMet` and the TCG's `levels`/`bosses`/`tavern` are
 collections2 parts `k`/`y`/`e`/`o`/`n`/`v` (the deployed TCG part `g`
@@ -532,6 +543,8 @@ zips are built in the browser; the server only rebuilds single Leyline files (`l
     capture that shared the characters (`takeSharedSections`; Overview's
     friendship figure too), and with the characters shared the extras are
     whatever that capture carries.
+  - The Achievements switch (`gi_achievements`) covers `gi_achievement_counts`
+    too: progress part `c` is removed with the Achievements part.
   - **Figures.** A capture that did not share a figure's section says
     nothing about it: the progression charts break their line there (a point
     without a value, "Not shared" in the tooltip; no drop to 0 and no value

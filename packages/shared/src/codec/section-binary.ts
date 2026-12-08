@@ -1297,9 +1297,12 @@ const eventsPart: TaggedPart = {
     ]),
 }
 
+// `c` (Capture 1.18.9) finished achievements' counts: rows by id with the
+// count (levelsPart's varint holds any count up to 2^32-1 exactly).
 const progressLayout = taggedLayout('progress', [
   ['a', achievementProgressPart],
   ['e', eventsPart],
+  ['c', levelsPart],
 ])
 
 // extras (Capture 1.8.0+): `t` the Serenitea Pot's comfort (rows by realm:

@@ -312,9 +312,13 @@ describe('what an import stores and answers', () => {
         prepared,
         ids,
       )
+      // Capture 1.18.9's counts came after this digest: a file without them
+      // has no other hash for them, and the digest stays the one before.
+      const { pre23ContentHash, ...before } = encoded
+      expect(pre23ContentHash).toBe(encoded.contentHash)
       hashes.push(
         Object.fromEntries(
-          Object.entries(encoded).filter(
+          Object.entries(before).filter(
             ([k]) =>
               k.endsWith('ContentHash') || k === 'contentHash' || k === 'preDropContentHashes',
           ),

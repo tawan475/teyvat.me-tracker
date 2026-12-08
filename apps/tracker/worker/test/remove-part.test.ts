@@ -768,3 +768,69 @@ describe('writers of the account settings', () => {
     expect(await client.json<AccountSettingsResponse>(url)).toEqual({ settings })
   })
 })
+
+describe("Capture 1.18.9's achievement counts", () => {
+  const counts = (step: number) => ({ '81001': 1, '81002': 60 + step, '84018': 20_000_000 })
+
+  it('are stored, exported after the progress, and go with the Achievements part', async () => {
+    const { client, account, importKey } = await setup()
+    await send(importKey, capture(1, { gi_achievement_counts: counts(1) }), 1_000)
+    await send(importKey, capture(2, { gi_achievement_counts: counts(2) }), 2_000)
+    for (const good of (await goods(client, account.id)).values()) {
+      expect(good.gi_achievement_counts).toEqual(counts(good.timestamp === 1_000 ? 1 : 2))
+      const keys = Object.keys(good)
+      expect(keys[keys.indexOf('gi_achievement_counts') - 1]).toBe('gi_achievement_progress')
+    }
+    expect((await storedHold(account.id, 'progress', ['c'])).holds).toBe(true)
+    expect((await remove(client, account.id, 'achievements')).status).toBe(200)
+    expect((await storedHold(account.id, 'progress', ['a', 'c'])).holds).toBe(false)
+    for (const good of (await goods(client, account.id)).values()) {
+      expect(good.gi_achievement_counts).toBeUndefined()
+      expect(good.gi_endgame).toEqual(endgame)
+    }
+  })
+
+  it('make no new capture of a file stored by a tracker that ignored them', async () => {
+    const { importKey } = await setup()
+    const first = await send(importKey, capture(1), 1_000)
+    const again = await send(importKey, capture(1, { gi_achievement_counts: counts(1) }), 1_000)
+    expect(again.status).toBe('unchanged')
+    expect(again.snapshotId).toBe(first.snapshotId)
+  })
+
+  it('are not stored from a live batch', async () => {
+    const { client, account, importKey } = await setup()
+    const good = capture(1, { gi_achievement_counts: counts(1) })
+    const opened = await send(
+      importKey,
+      {
+        ...good,
+        artifacts: good.artifacts.map((a, i) => ({ ...a, gi_guid: guid(100 + i) })),
+        weapons: good.weapons.map((w, i) => ({ ...w, gi_guid: guid(500 + i) })),
+        gi_capture: { v: 1, reason: 'login', session: SESSION, world: 1, journal: { seq: 0 } },
+      },
+      1_000,
+    )
+    const body: GoodDelta = {
+      format: 'GOOD-X-delta',
+      v: 1,
+      uid: UID,
+      session: SESSION,
+      seq: 1,
+      base: opened.live!.base,
+      at: 1_792_000_000_001,
+      changes: [
+        ['set', ['materials', 'Mora'], 5000],
+        ['set', ['gi_achievement_counts', '81002'], 99],
+      ],
+    }
+    const response = await SELF.fetch(`${ORIGIN}/api/irminsul/changes`, {
+      method: 'POST',
+      headers: { 'x-import-key': importKey, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    expect(response.status, await response.clone().text()).toBe(200)
+    const journal = await client.json<LiveJournalResponse>(`/api/accounts/${account.id}/live`)
+    expect(journal.changes).toEqual([['set', ['materials', 'Mora'], 5000]])
+  })
+})

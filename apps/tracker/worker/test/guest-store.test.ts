@@ -357,6 +357,7 @@ describe('guest store', () => {
       ...good,
       gi_player: { ...good.gi_player!, nickname: 'player01', nameCard: 210_001 },
       gi_achievement_progress: { '84001': { progress: i, total: 9 } },
+      gi_achievement_counts: { '81001': 1, '84018': 20_000_000 + i },
       gi_events: { '2001001': { schedule: 7, start: 1_790_000_000, end: 1_800_000_000 } },
       // The teapot, and the jar's realm currency stored with the Planner tasks.
       gi_teapot: synthetic18(31).teapot,
@@ -404,6 +405,7 @@ describe('guest store', () => {
     for (const text of localAfter.goods) {
       const good = JSON.parse(text) as Good
       expect(good.gi_achievement_progress).toBeUndefined()
+      expect(good.gi_achievement_counts).toBeUndefined()
       expect(good.gi_player?.nickname).toBeUndefined()
       // The teapot went with its realm currency; the other tasks stay.
       expect(good.gi_teapot).toBeUndefined()
@@ -453,10 +455,14 @@ describe('guest store', () => {
       gi_achievement_progress: Object.fromEntries(
         Array.from({ length: 200 }, (_, n) => [String(84_000 + n), { progress: n + i, total: 9 }]),
       ),
+      gi_achievement_counts: Object.fromEntries(
+        Array.from({ length: 100 }, (_, n) => [String(81_000 + n), n * 1_000 + i]),
+      ),
       gi_events: { '2001001': { schedule: 7, start: 1_790_000_000, end: 1_800_000_000 } },
     })
     const {
       gi_achievement_progress: _p,
+      gi_achievement_counts: _c,
       gi_achievements: _a,
       gi_achievement_times: _t,
       ...off
@@ -498,7 +504,9 @@ describe('guest store', () => {
     const decoder = new BlobDecoder((id) => (store.blobs as Map<number, never>).get(id))
     // (The events, once stored beside them, are no longer kept: dropped.ts.)
     const held = rows.filter((r) => progress.has(r.code))
-    for (const row of held) expect(holdsPartKeys(decoder.decode(row.id).value, ['a'])).toBe(false)
+    for (const row of held) {
+      expect(holdsPartKeys(decoder.decode(row.id).value, ['a', 'c'])).toBe(false)
+    }
     // The newest capture again, with the part shared: stored anew, as on the server.
     const back = await importLocal(full(3), 4_000)
     expect(back.status).toBe('created')

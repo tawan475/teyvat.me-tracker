@@ -466,6 +466,7 @@ async function importOnce(
       o.pre20ContentHash,
       o.pre21ContentHash,
       o.pre22ContentHash,
+      o.pre23ContentHash,
       o.preRecipesContentHash,
       // Stored before the tracker dropped fields it no longer keeps (dropped.ts).
       ...o.preDropContentHashes,

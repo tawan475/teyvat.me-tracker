@@ -585,6 +585,11 @@ export interface Good {
   gi_exploration?: GiExploration
   /** Unfinished achievements' progress (Capture 1.7.0). */
   gi_achievement_progress?: Record<string, { progress: number; total: number }>
+  /**
+   * The counts the game sent for finished achievements (Capture 1.18.9),
+   * achievement id → count; left out when there are none.
+   */
+  gi_achievement_counts?: Record<string, number>
   /** Events by activity id (NewActivityExcelConfigData), with their counters. */
   gi_events?: Record<string, GiEvent>
   gi_teapot?: GiTeapot

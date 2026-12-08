@@ -350,6 +350,12 @@ export interface OlderContentHashes {
    */
   pre22ContentHash: string
   /**
+   * The content hash a tracker from before Capture 1.18.9's achievement
+   * counts gave this file (`gi_achievement_counts` left out of the progress
+   * section, absent when that leaves nothing), so re-uploading it stays a no-op.
+   */
+  pre23ContentHash: string
+  /**
    * The hashes trackers before 2026-11-22 gave this file, when it holds fields
    * no longer kept (dropped.ts): its content hash and every older one. Empty
    * when it holds none (its hashes above are then those).
@@ -461,6 +467,7 @@ function progressParts(good: NormalizedGood): Parameters<typeof encodeProgress>[
   return {
     ...(good.achievementProgress ? { achievementProgress: good.achievementProgress } : {}),
     ...(good.events ? { events: good.events } : {}),
+    ...(good.achievementCounts ? { achievementCounts: good.achievementCounts } : {}),
   }
 }
 
@@ -775,6 +782,21 @@ export async function olderContentHashes(
   const pre21ContentHash =
     coop || book ? await hashWithEndgame(withoutCoop(withoutBook(endgame!))) : contentHash
   const pre22ContentHash = book ? await hashWithEndgame(withoutBook(endgame!)) : contentHash
+  // Capture 1.18.9's achievement counts live inside the progress section:
+  // what the section was for trackers that did not know them (none, when
+  // they alone made one).
+  const { achievementCounts: _counts, ...olderProgress } = progressParts(prepared.good)
+  const pre23ContentHash = prepared.good.achievementCounts
+    ? (
+        await chain(
+          sections.tasks,
+          sections.collections2,
+          sections.exploration,
+          await optionalSection('progress', encodeProgress(olderProgress)),
+          sections.extras,
+        )
+      ).content
+    : contentHash
   // A file with fields the tracker no longer keeps (dropped.ts): every hash
   // a tracker before that gave it, worked out from its sections with them.
   const preDropContentHashes: string[] = []
@@ -811,6 +833,7 @@ export async function olderContentHashes(
       older.pre20ContentHash,
       older.pre21ContentHash,
       older.pre22ContentHash,
+      older.pre23ContentHash,
     ]) {
       if (!preDropContentHashes.includes(hash)) preDropContentHashes.push(hash)
     }
@@ -823,6 +846,7 @@ export async function olderContentHashes(
     pre20ContentHash,
     pre21ContentHash,
     pre22ContentHash,
+    pre23ContentHash,
     preDropContentHashes,
   }
 }
@@ -1086,6 +1110,7 @@ export function decodeSnapshot(
   if (stored.progress) {
     const parts = decodeProgress(JSON.parse(stored.progress))
     if (parts.achievementProgress) good.gi_achievement_progress = parts.achievementProgress
+    if (parts.achievementCounts) good.gi_achievement_counts = parts.achievementCounts
     if (parts.events) good.gi_events = parts.events
   }
   if (stored.extras) {

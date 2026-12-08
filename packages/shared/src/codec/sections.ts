@@ -1258,6 +1258,7 @@ export function decodeExploration(section: ExplorationSection): GiExploration {
 // total] by id) and `gi_events` (`e`: [activity, schedule, start, end,
 // [watcher, progress, total, claimed 0/1] by id] by id), each only when the
 // capture had it. Its own section: the counters move from login to login.
+// Capture 1.18.9's `gi_achievement_counts` is `c`: [achievement, count] by id.
 
 export type EventRow = [
   id: number,
@@ -1270,11 +1271,13 @@ export type EventRow = [
 export interface ProgressSection {
   a?: [id: number, progress: number, total: number][]
   e?: EventRow[]
+  c?: [id: number, count: number][]
 }
 
 export interface GiProgressParts {
   achievementProgress?: Record<string, { progress: number; total: number }>
   events?: Record<string, GiEvent>
+  achievementCounts?: Record<string, number>
 }
 
 export function encodeProgress(parts: GiProgressParts): ProgressSection | null {
@@ -1293,6 +1296,8 @@ export function encodeProgress(parts: GiProgressParts): ProgressSection | null {
       return [id, event.schedule, event.start, event.end, counters]
     })
   }
+  const c = parts.achievementCounts
+  if (c && Object.keys(c).length > 0) section.c = ids(c).map((id) => [id, c[String(id)]!])
   return Object.keys(section).length > 0 ? section : null
 }
 
@@ -1318,6 +1323,9 @@ export function decodeProgress(section: ProgressSection): GiProgressParts {
         return [String(id), event]
       }),
     )
+  }
+  if (section.c) {
+    parts.achievementCounts = Object.fromEntries(section.c.map(([id, n]) => [String(id), n]))
   }
   return parts
 }

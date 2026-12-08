@@ -129,6 +129,8 @@ export interface NormalizedGood {
   exploration: GiExploration | null
   /** `gi_achievement_progress`, kept only when every entry passes. */
   achievementProgress: Record<string, { progress: number; total: number }> | null
+  /** `gi_achievement_counts`, kept only when every entry passes; never empty. */
+  achievementCounts: Record<string, number> | null
   /** `gi_events`, kept only when every event passes. */
   events: Record<string, GiEvent> | null
   /** `gi_teapot`, the parts that pass whole. */
@@ -225,6 +227,7 @@ export function normalizeGood(input: unknown, options: NormalizeOptions = {}): N
     wardrobe: toWardrobe(input.gi_wardrobe),
     exploration: toExploration(input.gi_exploration),
     achievementProgress: toAchievementProgress(input.gi_achievement_progress),
+    achievementCounts: toAchievementCounts(input.gi_achievement_counts),
     events: toEvents(input.gi_events),
     teapot: toTeapot(input.gi_teapot),
     miliastra: toMiliastra(input.gi_miliastra),
@@ -1421,6 +1424,21 @@ function toAchievementProgress(raw: unknown): NormalizedGood['achievementProgres
       { progress: v.progress, total: v.total },
     ]),
   )
+}
+
+/** Every count the game can send: an unsigned 32-bit integer. */
+const ACHIEVEMENT_COUNT = [0, 4_294_967_295] as const
+
+/**
+ * `gi_achievement_counts` (Capture 1.18.9): the counts the game sent for
+ * finished achievements, achievement id → count. Anything wrong drops the
+ * whole key, never the upload; `{}` is the same as absent.
+ */
+function toAchievementCounts(raw: unknown): NormalizedGood['achievementCounts'] {
+  const entries = idEntries(raw, 80_000, 99_999, GOOD_LIMITS.achievementCounts)
+  if (!entries || entries.length === 0) return null
+  if (!entries.every(([, v]) => isIntIn(v, ...ACHIEVEMENT_COUNT))) return null
+  return byId(entries as [number, number][])
 }
 
 /** `gi_events` (Capture 1.7.0): events by activity id with their counters. */

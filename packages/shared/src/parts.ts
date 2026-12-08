@@ -66,7 +66,7 @@ interface PartPlace {
 export const PART_PLACES: Readonly<Record<RemovablePart, PartPlace>> = {
   achievements: {
     own: ['achievements', 'achievementTimes'],
-    shared: { slot: 'progress', keys: ['a'] },
+    shared: { slot: 'progress', keys: ['a', 'c'] },
   },
   anecdotes: { own: ['anecdotes'] },
   tasks: { own: ['tasks'] },
@@ -485,6 +485,7 @@ const LIVE_ROOTS: Readonly<Record<RemovablePart, readonly string[]>> = {
     'gi_achievements',
     'gi_achievement_times',
     'gi_achievement_progress',
+    'gi_achievement_counts',
   ],
   anecdotes: ['anecdotes', 'gi_anecdotes'],
   tasks: ['gi_tasks'],

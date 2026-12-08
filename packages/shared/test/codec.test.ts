@@ -36,8 +36,10 @@ import {
   GoodLimitError,
   GoodPartialCaptureError,
   inflateRaw,
+  isDroppedChange,
   kindCode,
   normalizeGood,
+  PART_PLACES,
   withoutDropped,
   prepareSnapshot,
   sectionHashesOf,
@@ -56,6 +58,7 @@ import {
   type StoredSnapshot,
 } from '../src'
 import { MATERIALS } from '../src/dictionary/materials'
+import countsFixture from './fixtures/gi-achievement-counts-fixture.json'
 import {
   syntheticCollections,
   syntheticExploration,
@@ -292,6 +295,7 @@ function expectedGood(input: unknown): Omit<Good, 'timestamp'> {
   if (good.wardrobe) expected.gi_wardrobe = good.wardrobe
   if (good.exploration) expected.gi_exploration = good.exploration
   if (good.achievementProgress) expected.gi_achievement_progress = good.achievementProgress
+  if (good.achievementCounts) expected.gi_achievement_counts = good.achievementCounts
   if (good.events) expected.gi_events = good.events
   if (good.teapot) expected.gi_teapot = good.teapot
   if (good.miliastra) expected.gi_miliastra = good.miliastra
@@ -2954,5 +2958,154 @@ describe("Teyvat.me Capture 1.17.21's Spiral Abyss record book", () => {
       expect(endgame.abyss).toBeUndefined()
       expect(endgame.stygian).toEqual(plain.stygian)
     }
+  })
+})
+
+// ------------------------------------------------------------ Capture 1.18.9
+
+describe("Teyvat.me Capture 1.18.9's gi_achievement_counts", () => {
+  type Case = Good & { gi_off?: string[] }
+  const cases = countsFixture as unknown as Record<
+    'full' | 'single' | 'noCounts' | 'switchedOff',
+    Case
+  >
+  /** `n` finished achievements' counts, a tenth of them large. */
+  const counts = (n: number, step = 0): Record<string, number> =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [
+        String(80_000 + i * 13),
+        i % 10 === 0 ? 20_000_000 + i + step : ((i * 7) % 500) + 1 + step,
+      ]),
+    )
+  const base: Good = {
+    ...sample,
+    gi_achievement_progress: { '84020': { progress: 3, total: 10 } },
+  }
+  const input = { ...base, gi_achievement_counts: counts(657) }
+
+  it('takes, stores and exports the contract fixture, key order and all', async () => {
+    for (const [name, file] of Object.entries(cases)) {
+      const { decoded } = await roundTrip(file)
+      const sent = file.gi_achievement_counts
+      expect(JSON.stringify(decoded.gi_achievement_counts), name).toBe(JSON.stringify(sent))
+      const keys = Object.keys(decoded)
+      if (sent) {
+        // Right after gi_achievement_progress when there is one; last here.
+        const at = keys.indexOf('gi_achievement_counts')
+        if (file.gi_achievement_progress) expect(keys[at - 1], name).toBe('gi_achievement_progress')
+        expect(keys.at(-1), name).toBe('gi_achievement_counts')
+      } else {
+        expect(keys, name).not.toContain('gi_achievement_counts')
+      }
+    }
+  })
+
+  it("round-trips at a real account's scale, beside the progress", async () => {
+    const { encoded, decoded } = await roundTrip(input)
+    expect(canonical(decoded)).toEqual(canonical(expectedGood(input)))
+    expect(JSON.stringify(decoded.gi_achievement_counts)).toBe(
+      JSON.stringify(input.gi_achievement_counts),
+    )
+    const section = JSON.parse(encoded.progress!.json)
+    expect(Object.keys(section)).toEqual(['a', 'c'])
+    // Counts alone make the section.
+    const alone = await roundTrip({ ...sample, gi_achievement_counts: { '84017': 213 } })
+    expect(JSON.parse(alone.encoded.progress!.json)).toEqual({ c: [[84_017, 213]] })
+    expect(alone.decoded.gi_achievement_counts).toEqual({ '84017': 213 })
+  })
+
+  it('stores them as part 2 of the binary layout, every count exactly', () => {
+    const top = { '80001': 0, '84018': 20_000_000, '99999': 4_294_967_295 }
+    const progress = { achievementProgress: { '84020': { progress: 3, total: 10 } } }
+    const value = JSON.parse(
+      JSON.stringify(encodeProgress({ ...progress, achievementCounts: top })),
+    )
+    const blob = encodeSectionBlob('progress', value, false, null)
+    expect(blob.payload[0]).toBe(0x10)
+    const back = decodeSectionBlob(kindCode('progress', false), blob.data, null, null)
+    expect(JSON.stringify(back.value)).toBe(JSON.stringify(value))
+    expect(decodeProgress(back.value as never).achievementCounts).toEqual(top)
+    // The part without counts is the same bytes as before, and the counts
+    // follow it as part index 2, which an older decoder skips like any part a
+    // later build wrote.
+    const older = encodeSectionBlob(
+      'progress',
+      JSON.parse(JSON.stringify(encodeProgress(progress))),
+      false,
+      null,
+    )
+    expect([...blob.payload.subarray(0, older.payload.length)]).toEqual([...older.payload])
+    expect(blob.payload[older.payload.length]).toBe(2)
+    const later = new Uint8Array([...blob.payload, 3, 2, 7, 7])
+    const skipped = decodeSectionBlob(kindCode('progress', false), later, null, null)
+    expect(JSON.stringify(skipped.value)).toBe(JSON.stringify(value))
+  })
+
+  it('drops the whole key for any bad value, never the upload', () => {
+    const read = (value: unknown) => normalizeGood({ ...cases.full, gi_achievement_counts: value })
+    expect(read({ '80000': 0, '99999': 4_294_967_295 }).achievementCounts).toEqual({
+      '80000': 0,
+      '99999': 4_294_967_295,
+    })
+    // Rewritten in id order.
+    expect(Object.keys(read({ '90000': 1, '80001': 2 }).achievementCounts!)).toEqual([
+      '80001',
+      '90000',
+    ])
+    const tooMany = Object.fromEntries(
+      Array.from({ length: GOOD_LIMITS.achievementCounts + 1 }, (_, i) => [String(80_000 + i), 1]),
+    )
+    for (const bad of [
+      { '79999': 1 },
+      { '100000': 1 },
+      { abc: 1 },
+      { '080001': 1 },
+      { '80001': -1 },
+      { '80001': 1.5 },
+      { '80001': 4_294_967_296 },
+      { '80001': '5' },
+      { '80001': null },
+      { '80001': 1, '80002': -1 },
+      tooMany,
+      [1, 2],
+      'counts',
+      7,
+      null,
+      {},
+    ]) {
+      const good = read(bad)
+      expect(good.achievementCounts, JSON.stringify(bad).slice(0, 40)).toBeNull()
+      expect(good.achievements).toEqual(cases.full.gi_achievements)
+      expect(good.achievementProgress).toEqual(cases.full.gi_achievement_progress)
+    }
+    // At the cap is fine.
+    const atCap = Object.fromEntries(Object.entries(tooMany).slice(1))
+    expect(Object.keys(read(atCap).achievementCounts!)).toHaveLength(GOOD_LIMITS.achievementCounts)
+  })
+
+  it('knows the hash a tracker that ignored the key gave the same file', async () => {
+    const catalog = new Catalog()
+    const before = await roundTrip(base, catalog)
+    const after = await roundTrip(input, catalog)
+    expect(after.encoded.contentHash).not.toBe(before.encoded.contentHash)
+    expect(after.encoded.pre23ContentHash).toBe(before.encoded.contentHash)
+    expect(before.encoded.pre23ContentHash).toBe(before.encoded.contentHash)
+    // Counts alone made the progress section: none before.
+    const plain = await roundTrip(sample, catalog)
+    const alone = await roundTrip({ ...sample, gi_achievement_counts: counts(3) }, catalog)
+    expect(alone.encoded.pre23ContentHash).toBe(plain.encoded.contentHash)
+    // A file with fields no longer kept (dropped.ts): its hashes from before the drop
+    // are those of the file without counts.
+    const events = { '2001001': { schedule: 7, start: 1_790_000_000, end: 1_800_000_000 } }
+    const dropped = await roundTrip({ ...base, gi_events: events }, catalog)
+    const both = await roundTrip({ ...input, gi_events: events }, catalog)
+    expect(both.encoded.preDropContentHashes).toContain(dropped.encoded.preDropContentHashes[0])
+    expect(both.encoded.contentHash).toBe(after.encoded.contentHash)
+  })
+
+  it('goes with the Achievements switch and never rides a live batch', () => {
+    expect(PART_PLACES.achievements.shared).toEqual({ slot: 'progress', keys: ['a', 'c'] })
+    expect(isDroppedChange(['set', ['gi_achievement_counts', '84017'], 5])).toBe(true)
+    expect(isDroppedChange(['del', ['gi_achievement_counts']])).toBe(true)
   })
 })

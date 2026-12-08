@@ -334,7 +334,9 @@ right after `gi_achievement_progress`. `pre23ContentHash` (the progress
 section without `c`, none when the counts alone made it) keeps re-uploads of
 files a tracker that ignored the key stored no-ops. A Worker older than
 1.21.7 that re-encodes a progress section (repack, part removal) drops the
-counts in it. Capture
+counts in it. The Achievements page reads the counts from the newest
+capture whose progress section has them (`newestCounts`) and shows a
+finished row's last tier as count/goal where unfinished progress sits. Capture
 1.8.0-1.11.0: gi_collections' `crafting`, `musicGame`, `furnishingSets`,
 `companionRewards`, `npcsMet` and the TCG's `levels`/`bosses`/`tavern` are
 collections2 parts `k`/`y`/`e`/`o`/`n`/`v` (the deployed TCG part `g`
@@ -822,7 +824,8 @@ when a menu opens.
 
 UIAF mapping (`src/data/achievement-export.ts`): a done achievement is
 status 2 with the game's finish time, or 253402271999 when unknown (every
-hand mark); an unfinished one with a captured counter is status 1 with time
+hand mark), and `current` = the captured `gi_achievement_counts` count when
+there is one, else the game data's goal; an unfinished one with a captured counter is status 1 with time
 0; status 3 is never written; at most 10,000 rows (known ids first). Imports
 (UIAF, Seelie, paimon.moe, Leyline/GOOD, an id list; ≤ 10,000 entries and
 ≤ 5 MB) only add hand marks: nothing is unmarked and a capture is never

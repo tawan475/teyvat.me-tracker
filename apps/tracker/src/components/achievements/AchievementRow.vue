@@ -65,6 +65,18 @@ const progressText = computed(() => {
   return p ? `${formatNumber(p.progress)}/${formatNumber(p.total)}` : null
 })
 const complete = computed(() => doneCount.value === tiers.value.length)
+/**
+ * A finished row: the game's own count on its last tier against that tier's
+ * goal (Capture 1.18.9), in the progress figure's place; it can pass the goal.
+ */
+const countText = computed(() => {
+  if (!complete.value) return null
+  const last = props.entry.tiers.at(-1)!
+  const count = props.capture.counts?.get(last.id)
+  return count !== undefined && last.progress > 0
+    ? `${formatNumber(count)}/${formatNumber(last.progress)}`
+    : null
+})
 const chain = computed(() => tiers.value.length > 1)
 /** The tier to describe: the first one left, or the last. */
 const current = computed(() => {
@@ -210,6 +222,12 @@ const FILL: Record<DoneSource, string> = {
           class="tabular font-mono text-text-secondary"
           :title="$t('achievements.row.progressTitle')"
           >{{ progressText }}</span
+        >
+        <span
+          v-else-if="countText"
+          class="tabular font-mono text-text-secondary"
+          :title="$t('achievements.row.totalTitle')"
+          >{{ countText }}</span
         >
         <span
           v-if="chain"

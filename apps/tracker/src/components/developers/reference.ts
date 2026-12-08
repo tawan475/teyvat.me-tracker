@@ -93,6 +93,13 @@ export const KEY_DOCS: KeyDoc[] = [
     >,
   },
   {
+    key: 'gi_achievement_counts',
+    what: 'The count the game keeps for each finished achievement it sent one for: the goal or more, since it keeps running past the goal.',
+    shape: 'Record<id, number>   // ids 80000–99999, ascending; at most 5,000',
+    example: { '81007': 60, '81008': 213 } satisfies NonNullable<Leyline['gi_achievement_counts']>,
+    note: 'Needs Capture 1.18.9 or newer. An id left out had no count; the key is left out when none had one, never {}. Under the gi_achievements switch. In files and uploads, never in a live batch. The Achievements page shows it on a finished row as count/goal, and the UIAF export writes it as a done row’s current.',
+  },
+  {
     key: 'gi_characters',
     what: 'Per character, keyed like characters[].key: friendship and EXP.',
     shape: `Record<CharacterKey, {
@@ -463,7 +470,7 @@ GiOffPart =
   | 'gi_player.profile'   // nickname, signature, birthday, nameCard, profilePicture
   | 'gi_player.numbers'   // the rest of gi_player; also gi_tasks.resin, gi_tasks.resinSpent
                           // and the bag count materials.OriginalResin
-  | 'gi_achievements'     // with gi_achievement_times and gi_achievement_progress
+  | 'gi_achievements'     // with gi_achievement_times, gi_achievement_progress and gi_achievement_counts
   | 'gi_anecdotes'
   | 'gi_tasks'
   | 'gi_endgame'

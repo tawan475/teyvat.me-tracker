@@ -92,7 +92,8 @@
     "hidden": "Ẩn",
     "markedByHand": "Đánh dấu thủ công",
     "guide": "Hướng dẫn trên wiki Fandom",
-    "progressTitle": "Tiến độ trong lần ghi mới nhất"
+    "progressTitle": "Tiến độ trong lần ghi mới nhất",
+    "totalTitle": "Số đếm của chính trò chơi, từ lần ghi mới nhất có nó; có thể vượt mục tiêu"
   },
   "completion": {
     "tier": "Bậc {n} · {text}",

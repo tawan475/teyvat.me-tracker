@@ -46,6 +46,12 @@ export interface CapturedAchievements {
    * (Teyvat.me Capture 1.7.0's `gi_achievement_progress`); absent before.
    */
   progress?: ReadonlyMap<number, { progress: number; total: number }>
+  /**
+   * The game's own count on finished achievements, from the newest snapshot
+   * that has any (Capture 1.18.9's `gi_achievement_counts`; it can pass the
+   * goal); absent before. Live sync leaves it as it is.
+   */
+  counts?: ReadonlyMap<number, number>
   /** Ids completed in the newest snapshot that has any. */
   ids: ReadonlySet<number>
   /** When that snapshot was taken; null when no snapshot has achievements. */
@@ -64,6 +70,24 @@ export interface CapturedAchievements {
    * the newest snapshot that has a time for the id.
    */
   completedAt: ReadonlyMap<number, number>
+}
+
+/**
+ * The finished achievements' counts (Capture 1.18.9) from the newest
+ * snapshot whose progress section has them: a newer snapshot from an older
+ * Capture has progress without counts, so walk on. `keys` are the progress
+ * sections newest first; each distinct one is decoded at most once, and only
+ * until counts are found.
+ */
+export function newestCounts(
+  keys: readonly string[],
+  decode: (key: string) => Record<string, number> | undefined,
+): ReadonlyMap<number, number> | undefined {
+  for (const key of new Set(keys)) {
+    const found = decode(key)
+    if (found) return new Map(Object.entries(found).map(([id, n]) => [Number(id), n]))
+  }
+  return undefined
 }
 
 /**

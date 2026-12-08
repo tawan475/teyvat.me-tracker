@@ -122,6 +122,29 @@ describe('achievementExportRows', () => {
     ])
   })
 
+  it("writes the game's own count on a done row when a capture has one (Capture 1.18.9)", () => {
+    const c: CapturedAchievements = {
+      ...captured([80001, 80002, 80005], { 80001: T }, { 80003: { progress: 7, total: 10 } }),
+      // past the goal, a huge one, one for a marked id, one for an unfinished id
+      counts: new Map([
+        [80002, 213],
+        [80005, 20_000_000],
+        [80004, 9],
+        [80003, 99],
+      ]),
+    }
+    expect(achievementExportRows(input(c, [80004]))).toEqual([
+      // no count: the game data's total as before
+      { id: 80001, status: 2, current: 1, timestamp: T },
+      { id: 80002, status: 2, current: 213, timestamp: UIAF_UNKNOWN_TIME },
+      // unfinished: its counter, never the count
+      { id: 80003, status: 1, current: 7, timestamp: 0 },
+      // marked by hand: the capture's count
+      { id: 80004, status: 2, current: 9, timestamp: UIAF_UNKNOWN_TIME },
+      { id: 80005, status: 2, current: 20_000_000, timestamp: UIAF_UNKNOWN_TIME },
+    ])
+  })
+
   it('a travelled account exports what its cut history holds', () => {
     // captureAchievements over the snapshots up to the one travelled to
     // (the loaders cut the bundle there): the later finish is not in it.

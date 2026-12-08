@@ -92,7 +92,8 @@
     "hidden": "Versteckt",
     "markedByHand": "Von Hand markiert",
     "guide": "Anleitung im Fandom-Wiki",
-    "progressTitle": "Fortschritt in der neuesten Aufnahme"
+    "progressTitle": "Fortschritt in der neuesten Aufnahme",
+    "totalTitle": "Die Zählung des Spiels selbst, aus der neuesten Aufnahme, die sie enthält; sie kann über dem Ziel liegen"
   },
   "completion": {
     "tier": "Stufe {n} · {text}",

@@ -7,14 +7,16 @@ import {
 import { loadBundle, loadLive, type AccountRef } from '@/data/account-data'
 import {
   captureAchievements,
+  newestCounts,
   withLiveAchievements,
   type CapturedAchievements,
 } from '@/data/achievement-progress'
 
 /**
  * What the captures say about achievements (the Achievements page and the
- * Collections hub's card): done ids, times, and the newest progress on the
- * unfinished ones (Capture 1.7.0). One bundle of those sections.
+ * Collections hub's card): done ids, times, the newest progress on the
+ * unfinished ones (Capture 1.7.0) and the counts on finished ones (Capture
+ * 1.18.9). One bundle of those sections.
  */
 export const NO_CAPTURED_ACHIEVEMENTS: CapturedAchievements = {
   ids: new Set(),
@@ -36,11 +38,22 @@ export async function loadCapturedAchievements(
     return text === undefined ? null : JSON.parse(text)
   }
   // Capture 1.7.0: the newest snapshot's progress on unfinished ones.
-  const withProgress = [...bundle.snapshots].reverse().find((s) => s.progress)
-  const parts = withProgress?.progress ? decodeProgress(json(withProgress.progress)) : null
+  const progressKeys = [...bundle.snapshots]
+    .reverse()
+    .map((s) => s.progress)
+    .filter((key): key is string => !!key)
+  const decoded = new Map<string, ReturnType<typeof decodeProgress>>()
+  const decodeOnce = (key: string) => {
+    let parts = decoded.get(key)
+    if (!parts) decoded.set(key, (parts = decodeProgress(json(key))))
+    return parts
+  }
+  const parts = progressKeys[0] ? decodeOnce(progressKeys[0]) : null
   const progress = parts?.achievementProgress
     ? new Map(Object.entries(parts.achievementProgress).map(([id, p]) => [Number(id), p]))
     : undefined
+  // Capture 1.18.9: the counts on finished ones.
+  const counts = newestCounts(progressKeys, (key) => decodeOnce(key).achievementCounts)
   const captured = captureAchievements(
     bundle.snapshots.map((s) => ({
       takenAt: s.takenAt,
@@ -54,7 +67,11 @@ export async function loadCapturedAchievements(
       return decodeAchievementTimes(section, section.b ? json(section.b) : null)
     },
   )
-  const snapshots = progress ? { ...captured, progress } : captured
+  const snapshots = {
+    ...captured,
+    ...(progress ? { progress } : {}),
+    ...(counts ? { counts } : {}),
+  }
   // Live sync: achievements finished since the newest snapshot (Capture 1.15.5).
   const live = await loadLive(a).catch(() => null)
   return withLiveAchievements(snapshots, live, a.latest?.id ?? null)

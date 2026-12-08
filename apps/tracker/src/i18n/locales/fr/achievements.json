@@ -92,7 +92,8 @@
     "hidden": "Caché",
     "markedByHand": "Coché à la main",
     "guide": "Guide sur le wiki Fandom",
-    "progressTitle": "Progression dans la dernière capture"
+    "progressTitle": "Progression dans la dernière capture",
+    "totalTitle": "Le compteur du jeu lui-même, issu de la dernière capture qui l'a ; il peut dépasser l'objectif"
   },
   "completion": {
     "tier": "Palier {n} · {text}",

@@ -92,7 +92,8 @@
     "hidden": "隐藏",
     "markedByHand": "手动标记",
     "guide": "Fandom wiki 攻略",
-    "progressTitle": "最新捕获中的进度"
+    "progressTitle": "最新捕获中的进度",
+    "totalTitle": "游戏自身的计数（来自含有它的最新捕获），可能超过目标"
   },
   "completion": {
     "tier": "第 {n} 阶段 · {text}",

@@ -1,7 +1,8 @@
 /**
  * Achievements out of the tracker, from what the Achievements page holds:
  * the captured ids (live journal laid over them), the game's finish times,
- * the progress counters of unfinished ones (Capture 1.7.0) and the hand
+ * the progress counters of unfinished ones (Capture 1.7.0), the counts on
+ * finished ones (Capture 1.18.9) and the hand
  * marks, with the game data's totals. "Done" is the page's own rule
  * (`isDone`: captured or marked).
  *
@@ -28,7 +29,7 @@ import { isDone, type CapturedAchievements, type DoneState } from './achievement
 
 export interface AchievementExportInput {
   /** As the page holds it: `loadCapturedAchievements` (live journal applied). */
-  captured: Pick<CapturedAchievements, 'ids' | 'completedAt' | 'progress'>
+  captured: Pick<CapturedAchievements, 'ids' | 'completedAt' | 'progress' | 'counts'>
   /** Marked done by hand. */
   marked: ReadonlySet<number>
   /** The game data's achievements by id (`AchievementData.byId`). */
@@ -42,6 +43,13 @@ function capturedTime(input: AchievementExportInput, id: number): number | null 
   return ms !== undefined && ms > 0 ? Math.round(ms / 1000) : null
 }
 
+/** A done row's `current`: the captured count, else the game data's total. */
+function doneCurrent(input: AchievementExportInput, id: number): number {
+  const count = input.captured.counts?.get(id)
+  if (count !== undefined && Number.isSafeInteger(count) && count >= 0) return count
+  return input.known.get(id)?.progress ?? 0
+}
+
 const doneIds = (input: AchievementExportInput): number[] => {
   const state: DoneState = { captured: input.captured.ids, marked: input.marked }
   const ids = new Set([...input.captured.ids, ...input.marked])
@@ -50,8 +58,9 @@ const doneIds = (input: AchievementExportInput): number[] => {
 
 /**
  * One UIAF row per achievement we know something of (the plan's mapping):
- * - done (captured or marked): status 2, `current` = the game data's total
- *   (0 for an id it does not know), `timestamp` = the game's finish time for
+ * - done (captured or marked): status 2, `current` = the game's own count
+ *   when a capture has one (Capture 1.18.9; it can pass the goal), else the
+ *   game data's total (0 for an id it does not know), `timestamp` = the game's finish time for
  *   a captured one, else UIAF_UNKNOWN_TIME (a mark has no finish time);
  * - unfinished with a captured counter: status 1, `current` = the counter,
  *   `timestamp` 0;
@@ -90,7 +99,7 @@ function allRows(input: AchievementExportInput): UiafEntry[] {
     rows.push({
       id,
       status: 2,
-      current: input.known.get(id)?.progress ?? 0,
+      current: doneCurrent(input, id),
       timestamp: capturedTime(input, id) ?? UIAF_UNKNOWN_TIME,
     })
   }

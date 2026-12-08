@@ -92,7 +92,8 @@
     "hidden": "Gizli",
     "markedByHand": "Elle işaretlendi",
     "guide": "Fandom wiki rehberi",
-    "progressTitle": "En son yakalamadaki ilerleme"
+    "progressTitle": "En son yakalamadaki ilerleme",
+    "totalTitle": "Oyunun kendi sayacı, onu içeren en son yakalamadan; hedefi aşabilir"
   },
   "completion": {
     "tier": "Kademe {n} · {text}",

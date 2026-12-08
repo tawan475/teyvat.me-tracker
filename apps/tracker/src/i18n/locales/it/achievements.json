@@ -92,7 +92,8 @@
     "hidden": "Nascosto",
     "markedByHand": "Segnato a mano",
     "guide": "Guida sulla wiki di Fandom",
-    "progressTitle": "Progressi nell'ultima cattura"
+    "progressTitle": "Progressi nell'ultima cattura",
+    "totalTitle": "Il conteggio del gioco stesso, dall'ultima cattura che lo contiene; può superare l'obiettivo"
   },
   "completion": {
     "tier": "Livello {n} · {text}",

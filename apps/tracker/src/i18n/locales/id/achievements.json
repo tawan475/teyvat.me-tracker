@@ -92,7 +92,8 @@
     "hidden": "Tersembunyi",
     "markedByHand": "Ditandai manual",
     "guide": "Panduan di wiki Fandom",
-    "progressTitle": "Kemajuan di tangkapan terbaru"
+    "progressTitle": "Kemajuan di tangkapan terbaru",
+    "totalTitle": "Hitungan dari game sendiri, dari tangkapan terbaru yang memilikinya; bisa melewati target"
   },
   "completion": {
     "tier": "Tingkat {n} · {text}",

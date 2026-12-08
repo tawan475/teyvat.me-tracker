@@ -31,6 +31,7 @@ describe('the developer page', () => {
     const keys = KEY_DOCS.flatMap((d) => d.key.split(', '))
     expect(new Set(keys).size).toBe(keys.length)
     expect([...keys].sort()).toEqual([
+      'gi_achievement_counts',
       'gi_achievement_progress',
       'gi_achievement_times',
       'gi_achievements',
@@ -69,6 +70,7 @@ describe('the developer page', () => {
       doc('gi_achievement_times'),
     )
     expect(good.achievementProgress).toEqual(doc('gi_achievement_progress'))
+    expect(good.achievementCounts).toEqual(doc('gi_achievement_counts'))
     expect(Object.fromEntries(good.characterExtras!)).toEqual(doc('gi_characters'))
     expect(good.anecdotes).toEqual(doc('gi_anecdotes'))
     expect(good.tasks).toEqual(doc('gi_tasks'))

@@ -92,7 +92,8 @@
     "hidden": "Hidden",
     "markedByHand": "Marked by hand",
     "guide": "Guide on the Fandom wiki",
-    "progressTitle": "Progress in the newest capture"
+    "progressTitle": "Progress in the newest capture",
+    "totalTitle": "The game's own count, from the newest capture that has it; it can pass the goal"
   },
   "completion": {
     "tier": "Tier {n} · {text}",

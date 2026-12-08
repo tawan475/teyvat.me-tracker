@@ -92,7 +92,8 @@
     "hidden": "Oculta",
     "markedByHand": "Marcada à mão",
     "guide": "Guia na wiki do Fandom",
-    "progressTitle": "Progresso na captura mais recente"
+    "progressTitle": "Progresso na captura mais recente",
+    "totalTitle": "A contagem do próprio jogo, da captura mais recente que a tem; pode passar da meta"
   },
   "completion": {
     "tier": "Etapa {n} · {text}",

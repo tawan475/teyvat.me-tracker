@@ -92,7 +92,8 @@
     "hidden": "隱藏",
     "markedByHand": "手動標記",
     "guide": "Fandom wiki 攻略",
-    "progressTitle": "最新擷取中的進度"
+    "progressTitle": "最新擷取中的進度",
+    "totalTitle": "遊戲自身的計數（來自含有它的最新擷取），可能超過目標"
   },
   "completion": {
     "tier": "第 {n} 階段 · {text}",

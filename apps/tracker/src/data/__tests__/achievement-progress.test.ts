@@ -16,6 +16,7 @@ import {
   idsToMark,
   idsToUnmark,
   markThrough,
+  newestCounts,
   parseAchievementImport,
   planAchievementImport,
   restoreFilters,
@@ -625,6 +626,40 @@ describe('withLiveAchievements', () => {
     expect(withLiveAchievements(captured, journal([['set', ['materials', 'Mora'], 5]]), 7)).toBe(
       captured,
     )
+  })
+
+  it("keeps the snapshot's counts as they are; a just-finished id has none", () => {
+    const counts = new Map([[84001, 213]])
+    const now = withLiveAchievements(
+      { ...captured, counts },
+      journal([['set', ['achievements', 84002], 1_794_100_000]]),
+      7,
+    )
+    expect(now.counts).toBe(counts)
+    expect(now.counts?.has(84002)).toBe(false)
+  })
+})
+
+describe('newestCounts', () => {
+  it('reads the newest progress section that has counts, decoding no further', () => {
+    const sections: Record<string, Record<string, number> | undefined> = {
+      newer: undefined, // an older Capture: progress without counts
+      mid: { '81007': 60, '81008': 213 },
+      old: { '81007': 1 },
+    }
+    const decoded: string[] = []
+    const decode = (key: string) => {
+      decoded.push(key)
+      return sections[key]
+    }
+    const counts = newestCounts(['newer', 'newer', 'mid', 'old'], decode)
+    expect([...(counts ?? [])]).toEqual([
+      [81007, 60],
+      [81008, 213],
+    ])
+    expect(decoded).toEqual(['newer', 'mid'])
+    expect(newestCounts(['newer'], decode)).toBeUndefined()
+    expect(newestCounts([], decode)).toBeUndefined()
   })
 })
 

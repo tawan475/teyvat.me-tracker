@@ -1132,13 +1132,18 @@ answers 503 `import_unavailable`.
 older code cannot read snapshot metas that name the 17th switch.
 
 **The map border.** Outside the open world the map is opaque dark (nothing of the tiles shows)
-with stars that twinkle one by one, the map fades into it over a narrow band inside the edge, and
-the edge is a row of soft dark bubbles that slowly wobble (`BORDER_BUBBLES` switches them off;
-no line, the file's `inner` rings are unused). The stars are their own canvas under the map's,
-placed per cell of the sky from a hash (no repeating tile), and show only where the map's canvas is
-cut away outside the edge; they and
-the bubbles animate only while the outside is in view, the tab is visible and motion is allowed
-(reduced motion: drawn once, still)
+with stars that twinkle one by one. The edge is drawn smooth: the file's ring is resampled every
+8 game units, smoothed (Gaussian, 16 units), moved into the map by the farthest the smoothing
+pushed it out plus a gentle wobble, and drawn as curves through midpoints (`softEdge`, built once
+per file; its paths are built once per zoom step and stroked whole). A thin pale line with a faint
+glow follows it, and the map fades into the dark over about 95 game units (10-48 CSS px): one
+wide stroke painted with a cloud noise fixed to the map and blurred (`ctx.filter`), so it comes in
+deeper here and shallower there, then a narrow blurred one so it is dark at the edge (without
+canvas blur: stacked thin strokes). The file's `inner` rings are unused. The stars are two
+canvases under the map's (steady ones, and twinkling ones repainted 15 times a second), placed per
+cell of the sky from a hash (no repeating tile), and show only where the map's canvas is cut away
+outside the edge; only they animate, only while the outside is in view, the tab is visible and
+motion is allowed (reduced motion: drawn once, still); the map is never redrawn on a timer
 (`src/data/map-border.ts`, drawn by `MapCanvas.vue`), from gi-cdn's static `border/index.json`
 (`{rev, maps}`, 5 minutes) and `border/<rev>/<map>.json` (`{v: 1, map, edge, inner}`, game units).
 A map the pointer doesn't list, or a file that fails or can't be read, draws no border: the map is

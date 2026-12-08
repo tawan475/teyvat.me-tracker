@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
   borderGeometry,
-  bubbleScale,
+  cloudFeature,
+  edgeStride,
+  EDGE_CHUNK,
+  EDGE_SHAPE,
   fadeAlphas,
   fadeDarkness,
   fadeSteps,
   insideRings,
+  mapOnLeft,
+  noiseTile,
   outsideRect,
   parseBorderFile,
   parseBorderIndex,
-  ringLengths,
+  resampleRing,
+  ringChunks,
   ringToPx,
+  smoothRing,
+  softEdge,
+  softenRing,
   starsInCell,
   fadeWidth,
   twinkle,
@@ -127,10 +136,143 @@ describe('geometry', () => {
     expect(geo.edge).toHaveLength(2)
     expect(geo.inner).toHaveLength(1)
     expect([...geo.edge[0]!]).toEqual([...ringToPx(MAP, square)])
+    expect(geo.soft).toHaveLength(2)
+    expect([...geo.soft[0]!]).toEqual([...ringToPx(MAP, softEdge(FILE.edge)[0]!)])
   })
-  it('measures the length along a ring, closing segment last', () => {
-    const lengths = ringLengths([0, 0, 3, 0, 3, 4])
-    expect([...lengths]).toEqual([0, 3, 7, 12])
+})
+
+/** A made-up coast: a 2,000-unit square with a notch and a spike, sharp corners both ways, anticlockwise. */
+const COAST = [
+  0, 0, 2000, 0, 2000, 900, 1500, 900, 1500, 1100, 2000, 1100, 2000, 2000, 1200, 2000, 1000, 2200,
+  800, 2000, 0, 2000,
+]
+const distanceTo = (r: number[], x: number, y: number) => {
+  let best = Infinity
+  const n = r.length / 2
+  for (let i = 0; i < n; i++) {
+    const a = i * 2
+    const b = ((i + 1) % n) * 2
+    const dx = r[b]! - r[a]!
+    const dy = r[b + 1]! - r[a + 1]!
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - r[a]!) * dx + (y - r[a + 1]!) * dy) / (dx * dx + dy * dy)),
+    )
+    best = Math.min(best, Math.hypot(x - r[a]! - t * dx, y - r[a + 1]! - t * dy))
+  }
+  return best
+}
+const reversed = (r: number[]) => {
+  const out: number[] = []
+  for (let i = r.length - 2; i >= 0; i -= 2) out.push(r[i]!, r[i + 1]!)
+  return out
+}
+
+describe('the smooth edge', () => {
+  it('resamples a ring evenly, every point on the segment it names', () => {
+    const { points, segment } = resampleRing([0, 0, 100, 0, 100, 100, 0, 100], 10)
+    expect(points.length / 2).toBe(40)
+    for (let k = 0; k < 40; k++) {
+      const s = segment[k]!
+      const x = points[k * 2]!
+      const y = points[k * 2 + 1]!
+      // Point k is k*10 along: on side s.
+      expect(s).toBe(Math.floor(k / 10))
+      expect(Math.hypot(x - [0, 100, 100, 0][s]!, y - [0, 0, 100, 100][s]!)).toBeCloseTo(
+        (k % 10) * 10,
+        9,
+      )
+    }
+  })
+
+  it('smooths a ring without moving a circle', () => {
+    const circle = new Float64Array(400)
+    for (let k = 0; k < 200; k++) {
+      circle[k * 2] = 1000 * Math.cos((2 * Math.PI * k) / 200)
+      circle[k * 2 + 1] = 1000 * Math.sin((2 * Math.PI * k) / 200)
+    }
+    const out = smoothRing(circle, 2)
+    for (let k = 0; k < 200; k++) {
+      expect(Math.hypot(out[k * 2]!, out[k * 2 + 1]!)).toBeGreaterThan(997)
+    }
+  })
+
+  it('knows which side of each ring the map is on, holes included', () => {
+    expect(mapOnLeft([COAST])).toEqual([true])
+    expect(mapOnLeft([reversed(COAST)])).toEqual([false])
+    const hole = [300, 300, 600, 300, 600, 600, 300, 600]
+    expect(mapOnLeft([COAST, hole])).toEqual([true, false])
+  })
+
+  it('stays inside the edge and close to it, and has no sharp turn', () => {
+    for (const ring of [COAST, reversed(COAST)]) {
+      const left = mapOnLeft([ring])[0]!
+      const { ring: soft, slip } = softenRing(ring, left, 0)
+      expect(slip).toBeGreaterThan(0)
+      expect(slip).toBeLessThan(EDGE_SHAPE.sigma)
+      const m = soft.length / 2
+      let outside = 0
+      let worstTurn = 0
+      for (let k = 0; k < m; k++) {
+        const x = soft[k * 2]!
+        const y = soft[k * 2 + 1]!
+        if (!insideRings([ring], x, y)) {
+          outside++
+          expect(distanceTo(ring, x, y)).toBeLessThan(3)
+        }
+        const a = ((k - 1 + m) % m) * 2
+        const b = ((k + 1) % m) * 2
+        const t1 = Math.atan2(y - soft[a + 1]!, x - soft[a]!)
+        const t2 = Math.atan2(soft[b + 1]! - y, soft[b]! - x)
+        let turn = Math.abs(t2 - t1)
+        if (turn > Math.PI) turn = 2 * Math.PI - turn
+        worstTurn = Math.max(worstTurn, turn)
+      }
+      // At most a point or two at the spike's tip pokes out, by under 3 units.
+      expect(outside / m).toBeLessThan(0.01)
+      // A polygon corner turns 90 degrees or more; the smooth edge turns a little per point.
+      expect(worstTurn).toBeLessThan(0.6)
+      // Within the slip and the wobble of the edge: the corner (2000, 0) is close by.
+      let nearest = Infinity
+      for (let k = 0; k < m; k++)
+        nearest = Math.min(nearest, Math.hypot(soft[k * 2]! - 2000, soft[k * 2 + 1]!))
+      expect(nearest).toBeLessThan(slip + 2 * EDGE_SHAPE.wobble + 2 * EDGE_SHAPE.sigma)
+    }
+  })
+
+  it('is the same every time', () => {
+    expect([...softEdge([COAST])[0]!]).toEqual([...softEdge([COAST])[0]!])
+  })
+
+  it('keeps points at most the gap apart when far out', () => {
+    expect(edgeStride(2, 2)).toBe(1)
+    expect(edgeStride(0.25, 2)).toBe(1)
+    expect(edgeStride(0.1, 2)).toBe(2)
+    expect(edgeStride(0.046, 2)).toBe(4)
+    expect(edgeStride(0.046, 6)).toBe(16)
+    expect(edgeStride(0.001, 2)).toBe(16)
+    expect(edgeStride(0, 2)).toBe(16)
+    for (const perUnit of [0.01, 0.05, 0.2, 1, 3]) {
+      const stride = edgeStride(perUnit, 3)
+      expect(EDGE_CHUNK % stride).toBe(0)
+      if (stride > 1 && stride < 16)
+        expect(stride * EDGE_SHAPE.spacing * perUnit).toBeLessThanOrEqual(3)
+    }
+  })
+
+  it('boxes every chunk of a ring with its neighbours', () => {
+    const m = 70
+    const ring = new Float64Array(m * 2)
+    for (let i = 0; i < m; i++) {
+      ring[i * 2] = i
+      ring[i * 2 + 1] = 100 - i
+    }
+    const boxes = ringChunks(ring)
+    expect(boxes.length).toBe(Math.ceil(m / EDGE_CHUNK) * 4)
+    // Chunk 1 holds points 32..63 and touches 31 and 64.
+    expect([...boxes.slice(4, 8)]).toEqual([31, 36, 64, 69])
+    // The last chunk (64..69) wraps to point 0 after it.
+    expect([...boxes.slice(8, 12)]).toEqual([0, 31, 69, 100])
   })
 })
 
@@ -144,10 +286,11 @@ describe('the fade', () => {
   it('takes one stroke per device px, within its bounds', () => {
     const { minSteps, maxSteps } = BORDER_LOOK.fade
     expect(fadeSteps(10, 1)).toBe(10)
-    expect(fadeSteps(10, 2)).toBe(20)
+    expect(fadeSteps(6, 2)).toBe(12)
     expect(fadeSteps(1, 1)).toBe(minSteps)
     expect(fadeSteps(BORDER_LOOK.fade.max, 3)).toBe(maxSteps)
-    expect(fadeSteps(BORDER_LOOK.fade.max, 2)).toBeGreaterThanOrEqual(BORDER_LOOK.fade.max * 2)
+    // One per `step` CSS px.
+    expect(fadeSteps(BORDER_LOOK.fade.max, 1 / BORDER_LOOK.fade.step)).toBe(16)
   })
   it('is fully dark on the edge, untouched at its far end, and only ever lighter inwards', () => {
     expect(fadeDarkness(0)).toBe(1)
@@ -155,6 +298,9 @@ describe('the fade', () => {
     for (let u = 0; u < 1; u += 0.01) {
       expect(fadeDarkness(u + 0.01)).toBeLessThanOrEqual(fadeDarkness(u))
     }
+    // Light over its inner half: a quarter dark at the middle.
+    expect(fadeDarkness(0.5)).toBeCloseTo(0.25, 9)
+    expect(fadeDarkness(0.75)).toBeLessThan(0.05)
   })
   it('gives stroke alphas that build up exactly the eased darkness, band by band', () => {
     for (const n of [6, 13, 36, 40]) {
@@ -172,20 +318,9 @@ describe('the fade', () => {
       }
       // No band steps by more than a few hundredths: no visible stair.
       for (let band = 1; band < n; band++) {
-        expect(fadeDarkness((band - 1) / n) - fadeDarkness(band / n)).toBeLessThan(1.6 / n)
+        expect(fadeDarkness((band - 1) / n) - fadeDarkness(band / n)).toBeLessThan(2.1 / n)
       }
     }
-  })
-})
-
-describe('bubbleScale', () => {
-  it('shrinks the bubbles at the narrowest fade and keeps them whole at the widest', () => {
-    const { min, max } = BORDER_LOOK.fade
-    expect(bubbleScale(min)).toBe(BORDER_LOOK.bubbles.far)
-    expect(bubbleScale(0)).toBe(BORDER_LOOK.bubbles.far)
-    expect(bubbleScale(max)).toBe(1)
-    expect(bubbleScale(1000)).toBe(1)
-    expect(bubbleScale((min + max) / 2)).toBeCloseTo((BORDER_LOOK.bubbles.far + 1) / 2)
   })
 })
 
@@ -218,30 +353,30 @@ describe('the stars', () => {
         const a = cellOf(cx, cy)
         expect(cellOf(cx, cy)).toEqual(a)
         expect(a.length % STAR_FIELDS).toBe(0)
-        expect(a.length / STAR_FIELDS).toBeLessThanOrEqual(2)
+        expect(a.length / STAR_FIELDS).toBeLessThanOrEqual(MAX_STARS_PER_CELL)
         for (let o = 0; o < a.length; o += STAR_FIELDS) {
           const [x, y, r, b, period, phase, depth] = a.slice(o, o + STAR_FIELDS) as number[]
           expect(x).toBeGreaterThanOrEqual(0)
           expect(x).toBeLessThan(cell)
           expect(y).toBeGreaterThanOrEqual(0)
           expect(y).toBeLessThan(cell)
-          expect(r).toBeGreaterThanOrEqual(0.5)
-          expect(r).toBeLessThanOrEqual(1.4)
-          expect(b).toBeGreaterThanOrEqual(0.3)
+          expect(r).toBeGreaterThanOrEqual(0.7)
+          expect(r).toBeLessThanOrEqual(2)
+          expect(b).toBeGreaterThanOrEqual(0.5)
           expect(b).toBeLessThanOrEqual(1)
-          expect(period).toBeGreaterThanOrEqual(2)
-          expect(period).toBeLessThanOrEqual(7)
+          expect(period).toBeGreaterThanOrEqual(2.5)
+          expect(period).toBeLessThanOrEqual(6)
           expect(phase).toBeGreaterThanOrEqual(0)
           expect(phase).toBeLessThan(1)
           expect(depth).toBeGreaterThanOrEqual(0)
-          expect(depth).toBeLessThanOrEqual(0.85)
+          expect(depth).toBeLessThanOrEqual(0.9)
         }
       }
     }
   })
 
   it('differ between neighbours and mix counts, sizes and twinkles', () => {
-    const counts = [0, 0, 0]
+    const counts = [0, 0, 0, 0]
     let clear = 0
     let stars = 0
     let same = 0
@@ -258,9 +393,9 @@ describe('the stars', () => {
     }
     expect(same).toBe(0)
     for (const c of counts) expect(c).toBeGreaterThan(300)
-    // About a third twinkle clearly.
-    expect(clear / stars).toBeGreaterThan(0.25)
-    expect(clear / stars).toBeLessThan(0.42)
+    // About half twinkle clearly.
+    expect(clear / stars).toBeGreaterThan(0.42)
+    expect(clear / stars).toBeLessThan(0.58)
   })
 
   it('never repeat with a period inside a large window', () => {
@@ -287,12 +422,40 @@ describe('the stars', () => {
     }
     expect(high).toBeCloseTo(0.8, 2)
     expect(low).toBeCloseTo(0.8 * 0.3, 2)
-    // Short peak, long dim: above half its range under a third of the time.
+    // A little shorter bright than dim: above half its range between a third and two fifths of the time.
     let bright = 0
     for (let t = 0; t < 4; t += 0.001) if (twinkle(1, 4, 0, 1, t) > 0.5) bright++
-    expect(bright / 4000).toBeLessThan(0.33)
+    expect(bright / 4000).toBeGreaterThan(0.3)
+    expect(bright / 4000).toBeLessThan(0.4)
     // Another phase is at another brightness at the same moment.
     expect(twinkle(1, 4, 0, 1, 0)).not.toBeCloseTo(twinkle(1, 4, 0.5, 1, 0), 2)
+  })
+})
+
+describe('the clouds', () => {
+  it('are a fixed picture with clear gaps and thick patches', () => {
+    const a = noiseTile(64, 8, 7)
+    expect(a).toEqual(noiseTile(64, 8, 7))
+    expect(a).not.toEqual(noiseTile(64, 8, 8))
+    expect(Math.min(...a)).toBe(0)
+    expect(Math.max(...a)).toBe(255)
+  })
+  it('tile with no seam: across the wrap no bigger a step than inside', () => {
+    const size = 64
+    const a = noiseTile(size, 8, 3)
+    let inside = 0
+    let wrap = 0
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x + 1 < size; x++)
+        inside = Math.max(inside, Math.abs(a[y * size + x + 1]! - a[y * size + x]!))
+      wrap = Math.max(wrap, Math.abs(a[y * size]! - a[y * size + size - 1]!))
+    }
+    expect(wrap).toBeLessThanOrEqual(inside)
+  })
+  it('grow with a wide fade and keep their size otherwise', () => {
+    const { feature, reach } = BORDER_LOOK.clouds
+    expect(cloudFeature(10)).toBe(feature)
+    expect(cloudFeature(1000)).toBe(1000 * reach)
   })
 })
 

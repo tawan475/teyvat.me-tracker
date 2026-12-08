@@ -120,7 +120,21 @@ import type {
   PointKind,
 } from '@/data/map-types'
 import { mapSea, type AreaLabel, type MapLine, type RegionLabel } from '@/data/map-page'
-import { BORDER_LOOK, borderGeometry, fadeWidth, starDots } from '@/data/map-border'
+import {
+  BORDER_BUBBLES,
+  BORDER_LOOK,
+  MAX_STARS_PER_CELL,
+  STAR_FIELDS,
+  borderGeometry,
+  fadeAlphas,
+  fadeSteps,
+  bubbleScale,
+  fadeWidth,
+  insideRings,
+  ringLengths,
+  starsInCell,
+  twinkle,
+} from '@/data/map-border'
 import { loadMapBorder } from '@/data/map-border-data'
 import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
@@ -498,26 +512,19 @@ function draw() {
   prune()
 }
 
-// ---- the border (design A: outside the open world dark and starry, a glowing edge) ----------
+// ---- the border (design A: outside the open world dark and starry, a soft bubbly edge) -------
 
-/** A map's border as paths in its picture px, built once per loaded file. */
+/** A map's border in its picture px, built once per loaded file. */
 interface BuiltBorder {
   /** The big rectangle plus the edge rings: filled even-odd, it is everything outside. */
   outside: Path2D
-  edge: Path2D
-  inner: Path2D | null
+  /** The edge rings (flat x, y) and the length along each at every point. */
+  rings: Float64Array[]
+  lengths: Float64Array[]
 }
 const borders = new Map<string, BuiltBorder>()
 /** The map whose border was last asked for (asked once its first tiles are). */
 let borderAsked: string | null = null
-
-function ringsPath(path: Path2D, rings: readonly Float64Array[]) {
-  for (const r of rings) {
-    path.moveTo(r[0]!, r[1]!)
-    for (let i = 2; i + 1 < r.length; i += 2) path.lineTo(r[i]!, r[i + 1]!)
-    path.closePath()
-  }
-}
 
 function askBorder(map: MapInfo) {
   borderAsked = map.id
@@ -527,105 +534,89 @@ function askBorder(map: MapInfo) {
     const geo = borderGeometry(map, file)
     const outside = new Path2D()
     outside.rect(geo.rect.x, geo.rect.y, geo.rect.w, geo.rect.h)
-    ringsPath(outside, geo.edge)
-    const edge = new Path2D()
-    ringsPath(edge, geo.edge)
-    let inner: Path2D | null = null
-    if (geo.inner.length) ringsPath((inner = new Path2D()), geo.inner)
-    borders.set(map.id, { outside, edge, inner })
+    for (const r of geo.edge) {
+      outside.moveTo(r[0]!, r[1]!)
+      for (let i = 2; i + 1 < r.length; i += 2) outside.lineTo(r[i]!, r[i + 1]!)
+      outside.closePath()
+    }
+    borders.set(map.id, { outside, rings: geo.edge, lengths: geo.edge.map(ringLengths) })
     dirty()
   })
 }
 
-/** A repeating tile of star dots at the pixel ratio it was painted for; `ground` paints the dark under them. */
-function starTile(
+/** Whether the border may move (stars twinkle, bubbles drift): off under reduced motion. */
+let motionQuery: MediaQueryList | null = null
+const motion = () => !motionQuery?.matches
+
+/** `fadeAlphas(n)` by n, made once each. */
+const fadeAlphaCache: Float64Array[] = []
+const alphasFor = (n: number) => (fadeAlphaCache[n] ??= fadeAlphas(n))
+const NO_DASH: number[] = []
+/** One reused dash array per bubble row ([0, spacing] in picture px). */
+const bubbleDash = BORDER_LOOK.bubbles.rows.map(() => [0, 1])
+const BUBBLE_REACH = Math.max(...BORDER_LOOK.bubbles.rows.map((r) => r.radius))
+
+/**
+ * The fade and the bubbles along one stretch of a ring (points `from` to
+ * `to + 1`, wrapping): `n` strokes of the outside colour, each reaching
+ * further in and fainter (`fadeAlphas`), then the same rims around each row
+ * of bubbles (round dots of a [0, spacing] dash, offset by the length along
+ * the ring so a dot keeps its place on the edge, drifting `speed` px a second).
+ * The transform is the view's (picture px); `width` is the fade in CSS px.
+ */
+function strokeStretch(
   g: CanvasRenderingContext2D,
-  look: { tile: number; color: string; count: number; seed?: number; size?: number },
-  ground: string | null,
-): CanvasPattern | null {
-  const c = document.createElement('canvas')
-  c.width = c.height = Math.round(look.tile * dpr)
-  const t = c.getContext('2d')
-  if (!t) return null
-  if (ground) {
-    t.fillStyle = ground
-    t.fillRect(0, 0, c.width, c.height)
-  }
-  t.fillStyle = look.color
-  const dots = starDots(look.tile, look.count, look.seed, look.size)
-  for (let i = 0; i < look.count; i++) {
-    t.beginPath()
-    t.arc(dots[i * 3]! * dpr, dots[i * 3 + 1]! * dpr, dots[i * 3 + 2]! * dpr, 0, Math.PI * 2)
-    t.fill()
-  }
-  return g.createPattern(c, 'repeat')
-}
-
-/** The star tiles (the dark one first, then one per twinkling layer), remade when the pixel ratio changes. */
-let tiles3: { dpr: number; patterns: (CanvasPattern | null)[] } | null = null
-function starTiles(g: CanvasRenderingContext2D): (CanvasPattern | null)[] {
-  if (tiles3?.dpr === dpr) return tiles3.patterns
-  const patterns = [
-    starTile(g, BORDER_LOOK.stars, BORDER_LOOK.outside),
-    ...BORDER_LOOK.twinkle.map((look) => starTile(g, look, null)),
-  ]
-  tiles3 = { dpr, patterns }
-  return patterns
-}
-/** The patterns' transform, one object reused every frame (it keeps the stars fixed to the screen). */
-let starMatrix: DOMMatrix | null = null
-
-const twinkleRefs = [
-  useTemplateRef<HTMLCanvasElement>('twinkleA'),
-  useTemplateRef<HTMLCanvasElement>('twinkleB'),
-]
-const twinkleStyle = BORDER_LOOK.twinkle.map((look, i) => ({
-  animationDuration: `${look.period}s`,
-  animationDelay: `${-i * 2.3}s`,
-}))
-/** Whether the twinkle layers hold a picture (so a map without a border clears them once). */
-let twinkleDrawn = false
-
-function sized(c: HTMLCanvasElement) {
-  const w = Math.round(W * dpr)
-  const h = Math.round(H * dpr)
-  if (c.width !== w || c.height !== h) {
-    c.width = w
-    c.height = h
-    return true
-  }
-  return false
-}
-
-/** Sets the view's transform on `t` and fills everything outside the edge with `pattern` (stars fixed to the screen). */
-function fillOutside(
-  t: CanvasRenderingContext2D,
   b: BuiltBorder,
-  pattern: CanvasPattern | string,
+  ring: number,
+  from: number,
+  to: number,
   k: number,
-  e: number,
-  f: number,
+  width: number,
+  n: number,
+  t: number,
 ) {
-  t.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
-  if (typeof pattern !== 'string') {
-    const m = (starMatrix ??= new DOMMatrix())
-    m.a = m.d = 1 / (dpr * k)
-    m.b = m.c = 0
-    m.e = -e / k
-    m.f = -f / k
-    pattern.setTransform(m)
+  const r = b.rings[ring]!
+  const count = r.length / 2
+  g.beginPath()
+  g.moveTo(r[from * 2]!, r[from * 2 + 1]!)
+  for (let s = from; s <= to; s++) {
+    const p = s + 1 === count ? 0 : s + 1
+    g.lineTo(r[p * 2]!, r[p * 2 + 1]!)
   }
-  t.fillStyle = pattern
-  t.fill(b.outside, 'evenodd')
+  const alphas = alphasFor(n)
+  g.setLineDash(NO_DASH)
+  for (let i = 0; i < n; i++) {
+    g.globalAlpha = alphas[i]!
+    g.lineWidth = (2 * width * (i + 1)) / n / k
+    g.stroke()
+  }
+  if (!BORDER_BUBBLES) return
+  const along = b.lengths[ring]![from]!
+  const rows = BORDER_LOOK.bubbles.rows
+  const size = bubbleScale(width)
+  for (let row = 0; row < rows.length; row++) {
+    const { spacing, speed } = rows[row]!
+    const radius = rows[row]!.radius * size
+    const dash = bubbleDash[row]!
+    const gap = (spacing * size) / k
+    dash[1] = gap
+    g.setLineDash(dash)
+    g.lineDashOffset = (along + (speed * size * t) / k) % gap
+    for (let i = 0; i < n; i++) {
+      g.globalAlpha = alphas[i]!
+      g.lineWidth = (2 * (radius + (width * (i + 1)) / n)) / k
+      g.stroke()
+    }
+  }
 }
 
 /**
- * Over the tiles and floor pictures, under everything else: the outside dark
- * with steady stars, and the map fading into it over a band inside the edge
- * (dark strokes along the edge, wider ones fainter; nothing outside the edge
- * is ever uncovered), then one faint line on the edge. The twinkling stars
- * are two canvases over the map whose opacity CSS animates, so an idle map
- * draws nothing. No shadows or filters.
+ * Over the tiles and floor pictures, under everything else: the map fading
+ * into the dark over a narrow band inside the edge and the edge's bubbles;
+ * then the outside is cut out of this canvas (nothing of the tiles shows past
+ * the edge), so the stars' canvas under it and the dark behind both show
+ * there, under the names and pins drawn after. Only the stretches of the edge
+ * near the view are stroked. No shadows or filters.
  */
 function drawBorder(g: CanvasRenderingContext2D, k: number) {
   const b =
@@ -633,50 +624,298 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
       ? undefined
       : borders.get(props.map.id)
   if (!b) {
-    if (twinkleDrawn) {
-      for (const ref of twinkleRefs) {
-        const c = ref.value
-        c?.getContext('2d')?.clearRect(0, 0, c.width, c.height)
-      }
-      twinkleDrawn = false
-    }
+    clearStars()
     return
   }
   const e = W / 2 - cx * k
   const f = H / 2 - cy * k
-  const patterns = starTiles(g)
-
-  g.globalAlpha = 1
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
   g.lineJoin = 'round'
   g.lineCap = 'round'
-  // The fade first, so the outside's stars are painted over it, not dimmed by it.
-  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
-  const { steps, color } = BORDER_LOOK.fade
-  const fade = fadeWidth(props.map.ppu * k) / k
-  g.strokeStyle = color
-  for (let i = 1; i <= steps; i++) {
-    g.lineWidth = (2 * fade * i) / steps
-    g.stroke(b.edge)
+  g.strokeStyle = BORDER_LOOK.outside
+  const width = fadeWidth(props.map.ppu * k)
+  const n = fadeSteps(width, dpr)
+  const t = motion() ? performance.now() / 1000 : 0
+  // The view in picture px, grown by what a stroke can reach.
+  const grow = (width + (BORDER_BUBBLES ? BUBBLE_REACH : 0) + 2) / k
+  const x0 = -e / k - grow
+  const x1 = (W - e) / k + grow
+  const y0 = -f / k - grow
+  const y1 = (H - f) / k + grow
+  let edgeNear = false
+  for (let ring = 0; ring < b.rings.length; ring++) {
+    const r = b.rings[ring]!
+    const count = r.length / 2
+    let from = -1
+    for (let s = 0; s <= count; s++) {
+      let near = false
+      if (s < count) {
+        const p = s + 1 === count ? 0 : s + 1
+        const ax = r[s * 2]!
+        const ay = r[s * 2 + 1]!
+        const bx = r[p * 2]!
+        const by = r[p * 2 + 1]!
+        near =
+          Math.max(ax, bx) >= x0 &&
+          Math.min(ax, bx) <= x1 &&
+          Math.max(ay, by) >= y0 &&
+          Math.min(ay, by) <= y1
+      }
+      if (near && from < 0) from = s
+      else if (!near && from >= 0) {
+        strokeStretch(g, b, ring, from, s - 1, k, width, n, t)
+        edgeNear = true
+        from = -1
+      }
+    }
   }
-  fillOutside(g, b, patterns[0] ?? BORDER_LOOK.outside, k, e, f)
-  g.strokeStyle = BORDER_LOOK.edge.color
-  g.lineWidth = BORDER_LOOK.edge.width / k
-  g.stroke(b.edge)
+  g.setLineDash(NO_DASH)
+  g.lineDashOffset = 0
+  g.globalAlpha = 1
+  g.globalCompositeOperation = 'destination-out'
+  g.fillStyle = '#000'
+  g.fill(b.outside, 'evenodd')
+  g.globalCompositeOperation = 'source-over'
   g.lineJoin = 'miter'
   g.lineCap = 'butt'
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  edgeInView = edgeNear
+  outsideInView = edgeNear || !insideRings(b.rings, cx, cy)
+  skyAfterDraw()
+}
 
-  for (let i = 0; i < twinkleRefs.length; i++) {
-    const c = twinkleRefs[i]!.value
-    const pattern = patterns[i + 1]
-    const t = c?.getContext('2d')
-    if (!c || !t || !pattern) continue
-    sized(c)
-    t.setTransform(1, 0, 0, 1, 0, 0)
-    t.clearRect(0, 0, c.width, c.height)
-    fillOutside(t, b, pattern, k, e, f)
-    twinkleDrawn = true
+// The stars: a canvas under the map's (which is cut away outside the edge),
+// on the dark of the box behind both, so they show only outside. Laid out
+// from `starsInCell` for the sky's cells in view plus a margin, and moved by a
+// CSS translate as the sky follows the pans (`parallax`), laid out again only
+// when it has moved past the margin. One loop of animation frames repaints
+// them (and redraws the map now and then for the bubbles' drift) only while
+// the outside is in view, the tab is visible and motion is allowed; under
+// reduced motion they are painted once per layout, steady.
+
+const starsRef = useTemplateRef<HTMLCanvasElement>('stars')
+/** The stars' canvas reaches this far (CSS px) past the view on every side. */
+const STAR_MARGIN = 64
+/** Whether the edge, and whether anything outside it, was in view at the last draw. */
+let edgeInView = false
+let outsideInView = false
+/** The map and size the stars were laid out for, and the sky's shift then. */
+let skyMap = ''
+let skyW = 0
+let skyH = 0
+let skyDpr = 0
+let laidX = 0
+let laidY = 0
+/** The view the sky's shift was last moved for. */
+let skyCx = 0
+let skyCy = 0
+/** The sky's shift (CSS px): `parallax` of every pan since the map opened. */
+let skyX = 0
+let skyY = 0
+let starsDrawn = false
+let starRaf = 0
+let lastStarT = Number.NEGATIVE_INFINITY
+let lastWobbleT = Number.NEGATIVE_INFINITY
+const starBuf = new Float64Array(STAR_FIELDS * MAX_STARS_PER_CELL)
+/** The laid-out stars, in the stars' canvas CSS px: x, y, radius and `starsInCell`'s twinkle numbers. */
+let starCap = 0
+let starN = 0
+let starX = new Float64Array(0)
+let starY = new Float64Array(0)
+let starR = new Float64Array(0)
+let starB = new Float64Array(0)
+let starP = new Float64Array(0)
+let starPh = new Float64Array(0)
+let starD = new Float64Array(0)
+let starLevel = new Uint8Array(0)
+/** Brightness is painted in this many steps, one filled path each (a draw call per star costs far more). */
+const STAR_LEVELS = 20
+
+function clearStars() {
+  edgeInView = outsideInView = false
+  skyMap = ''
+  starN = 0
+  if (!starsDrawn) return
+  const c = starsRef.value
+  c?.getContext('2d')?.clearRect(0, 0, c.width, c.height)
+  starsDrawn = false
+}
+
+/** After the map's border is drawn: follow the pan with the sky, lay it out again when needed, keep the loop going. */
+function skyAfterDraw() {
+  const c = starsRef.value
+  if (!c) return
+  const sameMap = skyMap === props.map.id
+  if (sameMap) {
+    const k = kNow()
+    skyX += (skyCx - cx) * k * BORDER_LOOK.stars.parallax
+    skyY += (skyCy - cy) * k * BORDER_LOOK.stars.parallax
+  } else {
+    skyX = skyY = 0
   }
+  skyCx = cx
+  skyCy = cy
+  const dx = skyX - laidX
+  const dy = skyY - laidY
+  if (
+    !sameMap ||
+    W !== skyW ||
+    H !== skyH ||
+    dpr !== skyDpr ||
+    Math.abs(dx) > STAR_MARGIN / 2 ||
+    Math.abs(dy) > STAR_MARGIN / 2
+  ) {
+    skyMap = props.map.id
+    skyW = W
+    skyH = H
+    skyDpr = dpr
+    laidX = skyX
+    laidY = skyY
+    layoutStars(c)
+    lastStarT = performance.now()
+    paintStars(motion() ? lastStarT / 1000 : null)
+    c.style.transform = ''
+  } else if (dx || dy) {
+    c.style.transform = `translate(${dx}px, ${dy}px)`
+  }
+  kickStars()
+}
+
+/** The stars of the sky's cells over the stars' canvas (the view plus STAR_MARGIN), sized here. */
+function layoutStars(c: HTMLCanvasElement) {
+  const cw = W + 2 * STAR_MARGIN
+  const ch = H + 2 * STAR_MARGIN
+  c.style.left = c.style.top = `${-STAR_MARGIN}px`
+  c.style.width = `${cw}px`
+  c.style.height = `${ch}px`
+  const w = Math.round(cw * dpr)
+  const h = Math.round(ch * dpr)
+  if (c.width !== w || c.height !== h) {
+    c.width = w
+    c.height = h
+    starsDrawn = false
+  }
+  // Canvas x = sky x + laidX + STAR_MARGIN.
+  const ox = laidX + STAR_MARGIN
+  const oy = laidY + STAR_MARGIN
+  const { cell } = BORDER_LOOK.stars
+  const gx0 = Math.floor(-ox / cell)
+  const gx1 = Math.floor((cw - ox) / cell)
+  const gy0 = Math.floor(-oy / cell)
+  const gy1 = Math.floor((ch - oy) / cell)
+  const most = (gx1 - gx0 + 1) * (gy1 - gy0 + 1) * MAX_STARS_PER_CELL
+  if (starCap < most) {
+    starCap = most
+    starX = new Float64Array(most)
+    starY = new Float64Array(most)
+    starR = new Float64Array(most)
+    starB = new Float64Array(most)
+    starP = new Float64Array(most)
+    starPh = new Float64Array(most)
+    starD = new Float64Array(most)
+    starLevel = new Uint8Array(most)
+  }
+  starN = 0
+  for (let gy = gy0; gy <= gy1; gy++) {
+    for (let gx = gx0; gx <= gx1; gx++) {
+      const count = starsInCell(gx, gy, cell, starBuf)
+      for (let i = 0; i < count; i++) {
+        const o = i * STAR_FIELDS
+        const x = gx * cell + starBuf[o]! + ox
+        const y = gy * cell + starBuf[o + 1]! + oy
+        if (x < 0 || y < 0 || x >= cw || y >= ch) continue
+        starX[starN] = x
+        starY[starN] = y
+        starR[starN] = starBuf[o + 2]!
+        starB[starN] = starBuf[o + 3]!
+        starP[starN] = starBuf[o + 4]!
+        starPh[starN] = starBuf[o + 5]!
+        starD[starN] = starBuf[o + 6]!
+        starN++
+      }
+    }
+  }
+}
+
+/** The laid-out stars at `t` seconds (null: steady, for reduced motion), one filled path per brightness step. */
+function paintStars(t: number | null) {
+  const c = starsRef.value
+  const s = c?.getContext('2d')
+  if (!c || !s) return
+  if (starsDrawn) {
+    s.setTransform(1, 0, 0, 1, 0, 0)
+    s.clearRect(0, 0, c.width, c.height)
+  }
+  starsDrawn = false
+  if (!starN) return
+  let top = 0
+  for (let i = 0; i < starN; i++) {
+    const v =
+      t === null
+        ? starB[i]! * (1 - starD[i]! * 0.5)
+        : twinkle(starB[i]!, starP[i]!, starPh[i]!, starD[i]!, t)
+    const level = Math.max(1, Math.round(v * STAR_LEVELS))
+    starLevel[i] = level
+    if (level > top) top = level
+  }
+  s.setTransform(dpr, 0, 0, dpr, 0, 0)
+  s.fillStyle = BORDER_LOOK.stars.color
+  for (let level = 1; level <= top; level++) {
+    let any = false
+    s.beginPath()
+    for (let i = 0; i < starN; i++) {
+      if (starLevel[i] !== level) continue
+      const x = starX[i]!
+      const y = starY[i]!
+      const r = starR[i]!
+      s.moveTo(x + r, y)
+      s.arc(x, y, r, 0, 2 * Math.PI)
+      any = true
+    }
+    if (!any) continue
+    s.globalAlpha = level / STAR_LEVELS
+    s.fill()
+  }
+  s.globalAlpha = 1
+  starsDrawn = true
+}
+
+/** Starts the animation loop when it may run: outside in view, tab visible, motion allowed. */
+function kickStars() {
+  if (starRaf || !outsideInView || !motion() || document.hidden || !ctx) return
+  starRaf = requestAnimationFrame(starTick)
+}
+
+function starTick(now: number) {
+  starRaf = 0
+  if (!outsideInView || !motion() || document.hidden || !ctx || !borders.has(props.map.id)) return
+  const { stars, bubbles } = BORDER_LOOK
+  if (now - lastStarT >= 1000 / stars.fps - 2) {
+    lastStarT = now
+    const t0 = import.meta.env.DEV ? performance.now() : 0
+    paintStars(now / 1000)
+    if (import.meta.env.DEV) {
+      // The perf scripts read the stars' tick times here, like `__mapDrawMs`.
+      ;(globalThis as { __mapStarMs?: number[] }).__mapStarMs?.push(performance.now() - t0)
+    }
+  }
+  // The bubbles drift: redraw the map now and then while the edge is in view.
+  if (BORDER_BUBBLES && edgeInView && now - lastWobbleT >= 1000 / bubbles.fps - 2) {
+    lastWobbleT = now
+    dirty()
+  }
+  starRaf = requestAnimationFrame(starTick)
+}
+
+function onVisibility() {
+  if (document.hidden) {
+    cancelAnimationFrame(starRaf)
+    starRaf = 0
+  } else kickStars()
+}
+function onMotionChange() {
+  skyMap = ''
+  dirty()
 }
 
 /** Name and % sizes (CSS px) of the region names and the smaller area names, wide and small boxes. */
@@ -1704,11 +1943,20 @@ onMounted(() => {
     attributeFilter: ['data-theme'],
   })
   // The start level is the parent's v-model, emitted back only if clamped.
+  motionQuery =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+  motionQuery?.addEventListener('change', onMotionChange)
+  document.addEventListener('visibilitychange', onVisibility)
   openMap()
 })
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
+  cancelAnimationFrame(starRaf)
+  starRaf = 0
+  motionQuery?.removeEventListener('change', onMotionChange)
+  motionQuery = null
+  document.removeEventListener('visibilitychange', onVisibility)
   stopPress()
   canvasRef.value?.removeEventListener('wheel', onWheel)
   dprQuery?.removeEventListener('change', onDprChange)
@@ -1732,7 +1980,17 @@ defineExpose({ centreOn })
 </script>
 
 <template>
-  <div ref="box" class="relative h-full w-full overflow-hidden">
+  <div
+    ref="box"
+    class="relative h-full w-full overflow-hidden"
+    :style="{ background: BORDER_LOOK.outside }"
+  >
+    <!-- The border's stars, under the map's canvas: they show where it is cut away outside the edge. -->
+    <canvas
+      ref="stars"
+      aria-hidden="true"
+      class="pointer-events-none absolute top-0 left-0 block"
+    />
     <canvas
       ref="canvas"
       role="img"
@@ -1747,37 +2005,5 @@ defineExpose({ centreOn })
       @contextmenu="onContextMenu"
       @keydown="onKey"
     />
-    <!-- The border's twinkling stars: drawn with the map, their opacity animated by CSS. -->
-    <canvas
-      ref="twinkleA"
-      aria-hidden="true"
-      class="map-twinkle pointer-events-none absolute inset-0 block h-full w-full"
-      :style="twinkleStyle[0]"
-    />
-    <canvas
-      ref="twinkleB"
-      aria-hidden="true"
-      class="map-twinkle pointer-events-none absolute inset-0 block h-full w-full"
-      :style="twinkleStyle[1]"
-    />
   </div>
 </template>
-
-<style scoped>
-.map-twinkle {
-  opacity: 0.55;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .map-twinkle {
-    animation: map-twinkle cubic-bezier(0.6, 0, 0.4, 1) infinite alternate;
-  }
-}
-@keyframes map-twinkle {
-  from {
-    opacity: 0.04;
-  }
-  to {
-    opacity: 1;
-  }
-}
-</style>

@@ -145,8 +145,9 @@ import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
-import MapDetail, { type ChestCapture, type ChestPool } from './MapDetail.vue'
+import MapDetail, { type ChestCapture, type ChestDrop, type ChestPool } from './MapDetail.vue'
 import { orderPoolItems, poolChestOf, poolItemsShown } from '@/data/map-pool'
+import { POOL_ARTIFACTS, poolItem } from '@gdt/shared/map-pool'
 import { useMapPool } from './use-map-pool'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapMarksImportDialog from './MapMarksImportDialog.vue'
@@ -1016,20 +1017,42 @@ function chestCapture(record: NonNullable<ReturnType<typeof storedChestOf>>): Ch
   return {
     seenAt: facts.seenAt,
     openedAt: facts.openedAt,
-    drops: table
-      ? orderDrops(facts.drops, rarity).map((row) => {
-          const item = row.known ? table.get(row.id) : undefined
-          if (!item) return { id: row.id, count: row.count, name: '', icon: '' }
-          return {
-            id: row.id,
-            count: row.count,
-            name: item.weapon ? itemName(item.key) : materialName(item.key),
-            icon: item.weapon ? weaponIcon(item.key) : materialIcon(item.key),
-            rarity: row.rarity || undefined,
-          }
-        })
-      : [],
+    drops: table ? shownDrops(orderDrops(facts.drops, rarity), table) : [],
   }
+}
+/**
+ * "You got" as tiles. Game data has no artifact piece ids, so the pieces are
+ * one tile, the site's word and the bag tab's icon with how many (as "From
+ * players" counts them); they were blank tiles until 1.21.14.
+ */
+function shownDrops(
+  rows: ReturnType<typeof orderDrops>,
+  table: ReadonlyMap<number, DropItem>,
+): ChestDrop[] {
+  const out: ChestDrop[] = []
+  let pieces = 0
+  for (const row of rows) {
+    if (poolItem(row.id) === POOL_ARTIFACTS) {
+      pieces += row.count
+      continue
+    }
+    const item = row.known ? table.get(row.id) : undefined
+    if (!item) {
+      out.push({ id: row.id, count: row.count, name: '', icon: '' })
+      continue
+    }
+    out.push({
+      id: row.id,
+      count: row.count,
+      name: item.weapon ? itemName(item.key) : materialName(item.key),
+      icon: item.weapon ? weaponIcon(item.key) : materialIcon(item.key),
+      rarity: row.rarity || undefined,
+    })
+  }
+  if (pieces) {
+    out.push({ id: POOL_ARTIFACTS, count: pieces, name: t('game.artifacts'), icon: '', glyph: 'artifacts' })
+  }
+  return out
 }
 
 /** The selected marker, when it is one and its group is in. */

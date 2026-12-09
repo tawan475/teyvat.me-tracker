@@ -30,6 +30,8 @@ export interface ChestDrop {
   name: string
   icon: string
   rarity?: number
+  /** Artifact pieces, counted as one tile: drawn with the bag tab's icon. */
+  glyph?: 'artifacts'
 }
 
 /** What the account's Capture said of a chest (T6): the card's rows. */
@@ -230,7 +232,15 @@ const stateIcon = computed(() =>
                 : $t('map.chest.unknownItem', { id: drop.id })
             "
           >
+            <span
+              v-if="drop.glyph"
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken ring-1 ring-border-strong"
+              aria-hidden="true"
+            >
+              <component :is="GLYPHS[drop.glyph]" class="size-4 text-text-secondary" />
+            </span>
             <GameIcon
+              v-else
               :src="drop.icon"
               :name="drop.name"
               :rarity="drop.rarity"

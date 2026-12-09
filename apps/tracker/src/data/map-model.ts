@@ -10,7 +10,12 @@
  * of the game.
  */
 import type { GiExploration } from '@gdt/shared'
-import { MAX_MAP_AREAS, MAX_MAP_KINDS, type SiteLanguage } from '@gdt/shared/settings'
+import {
+  MAX_MAP_AREAS,
+  MAX_MAP_HIDE_FOUND,
+  MAX_MAP_KINDS,
+  type SiteLanguage,
+} from '@gdt/shared/settings'
 import { FLOOR_REV, MAP_HOST } from './map-host'
 import type {
   FloorPicture,
@@ -736,7 +741,12 @@ export interface MapViewSettings {
   kinds: PointKind[]
   /** Marker kind ids switched on (saved as `m<id>` in `kinds`), in the order switched on; ids this build's kinds lack stay. */
   markers: number[]
-  hideFound: boolean
+  /**
+   * The categories Hide found is on in (the menu's group ids: 'teleports',
+   * 'chests', 'oculi'…, see MAP_CATEGORIES), in the order switched on; ids
+   * this build doesn't know stay (a newer build's) and hide nothing here.
+   */
+  hideFoundIn: string[]
   /** The region filter's level-1 area ids, in the order picked; empty = no filter. */
   areas: number[]
   /** The saved view's format: MAP_VIEW_FORMAT once the default marker kinds were added, else 0. */
@@ -759,19 +769,73 @@ function markerOfKey(key: unknown): number | null {
 
 /** Frozen all the way down: copy `kinds` before changing it. */
 export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<
-  Omit<MapViewSettings, 'kinds' | 'markers' | 'areas'> & {
+  Omit<MapViewSettings, 'kinds' | 'markers' | 'hideFoundIn' | 'areas'> & {
     kinds: readonly PointKind[]
     markers: readonly number[]
+    hideFoundIn: readonly string[]
     areas: readonly number[]
   }
 > = Object.freeze({
   map: 'teyvat',
   kinds: Object.freeze([...POINT_KINDS]),
   markers: Object.freeze([] as number[]),
-  hideFound: false,
+  hideFoundIn: Object.freeze([] as string[]),
   areas: Object.freeze([] as number[]),
   v: 0,
 })
+
+/**
+ * Every category Hide found can be on in, as this build knows them: the
+ * built-in points' group (map-page.ts MAP_GROUPS: 'teleports' = waypoints,
+ * statues, domains) and the marker groups (kinds.json's `group`, the words
+ * the locales have under `map.group`). The ids are names, not numbers, so
+ * they stay the same across marker data revisions. An older view's
+ * `hideFound: true` (no list) reads as all of these.
+ */
+export const MAP_CATEGORIES: readonly string[] = Object.freeze([
+  'teleports',
+  'chests',
+  'puzzles',
+  'oculi',
+  'collectibles',
+  'enemies',
+  'animals',
+  'specialties',
+  'ores',
+  'materials',
+  'wood',
+  'fishing',
+  'landmarks',
+  'other',
+])
+
+/** A category id the `mapView` setting takes (the server's own check, @gdt/shared api.ts). */
+const SAVED_CATEGORY = /^[a-z][a-zA-Z0-9]{0,31}$/
+
+/**
+ * The saved per-category Hide found: the list when there is one (each id
+ * once, in its order, at most MAX_MAP_HIDE_FOUND; ids this build doesn't
+ * know stay); without one, an older build's `hideFound` (true = every
+ * category in MAP_CATEGORIES, false = none).
+ */
+export function hideFoundCategories(value: Record<string, unknown>): string[] {
+  const list = value.hideFoundIn
+  if (Array.isArray(list)) {
+    const out: string[] = []
+    for (const id of list) {
+      if (typeof id !== 'string' || !SAVED_CATEGORY.test(id) || out.includes(id)) continue
+      out.push(id)
+      if (out.length >= MAX_MAP_HIDE_FOUND) break
+    }
+    return out
+  }
+  return value.hideFound === true ? [...MAP_CATEGORIES] : []
+}
+
+/** Hide found switched on or off in one category: added at the end, or taken out. */
+export function toggleHideFound(list: readonly string[], category: string): string[] {
+  return list.includes(category) ? list.filter((id) => id !== category) : [...list, category]
+}
 
 /**
  * The saved region filter's area ids: positive whole numbers, each once,
@@ -795,7 +859,8 @@ export function mapAreaIds(raw: unknown): number[] {
  * empty list stays empty: the visitor turned every kind off); marker kinds
  * (`m<id>`) go to `markers` in their order, each once, known to this
  * build's kinds or not; the region filter's areas through `mapAreaIds`
- * (none when absent); `v` a positive whole number, else 0.
+ * (none when absent); Hide found's categories through `hideFoundCategories`;
+ * `v` a positive whole number, else 0.
  */
 export function normalizeMapViewSettings(
   raw: unknown,
@@ -816,10 +881,9 @@ export function normalizeMapViewSettings(
       if (id !== null && !markers.includes(id)) markers.push(id)
     }
   }
-  const hideFound =
-    typeof value.hideFound === 'boolean' ? value.hideFound : DEFAULT_MAP_VIEW_SETTINGS.hideFound
+  const hideFoundIn = hideFoundCategories(value)
   const v = Number.isSafeInteger(value.v) && (value.v as number) > 0 ? (value.v as number) : 0
-  return { map, kinds, markers, hideFound, areas: mapAreaIds(value.areas), v }
+  return { map, kinds, markers, hideFoundIn, areas: mapAreaIds(value.areas), v }
 }
 
 /**
@@ -868,10 +932,14 @@ export function mapViewToSave(next: MapViewSettings, raw: unknown): SavedMapView
       kinds.push(kind)
     }
   }
+  const hideFoundIn = hideFoundCategories({ hideFoundIn: next.hideFoundIn })
   const out: SavedMapView = {
     map: next.map,
     kinds: kinds.slice(0, MAX_MAP_KINDS),
-    hideFound: next.hideFound,
+    // An older cached build reads only the flag: on while any category hides its found points.
+    hideFound: hideFoundIn.length > 0,
+    // Always sent, [] for none (merged key by key, like `areas`).
+    hideFoundIn,
     // Always sent, [] for none: the server merges settings objects key by key, so a key left
     // out would keep the filter stored before.
     areas: mapAreaIds(next.areas),
@@ -886,6 +954,7 @@ export interface SavedMapView {
   map: string
   kinds: string[]
   hideFound: boolean
+  hideFoundIn: string[]
   areas: number[]
   v?: number
 }

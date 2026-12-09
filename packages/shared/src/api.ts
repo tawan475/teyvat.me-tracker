@@ -11,6 +11,7 @@ import { MAP_MARK_LIMITS } from './map-marks'
 import {
   MAX_FAVORITE_CHARACTERS,
   MAX_MAP_AREAS,
+  MAX_MAP_HIDE_FOUND,
   MAX_MAP_KINDS,
   MAX_PROGRESSION_GRAPHS,
   SITE_LANGUAGES,
@@ -325,6 +326,11 @@ export const userSettingsPatch = z
           .max(MAX_MAP_KINDS)
           .refine((kinds) => new Set(kinds).size === kinds.length, 'Each kind once'),
         hideFound: z.boolean(),
+        hideFoundIn: z
+          .array(z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}$/))
+          .max(MAX_MAP_HIDE_FOUND)
+          .refine((ids) => new Set(ids).size === ids.length, 'Each category once')
+          .optional(),
         areas: z
           .array(z.number().int().positive())
           .max(MAX_MAP_AREAS)

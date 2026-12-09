@@ -161,7 +161,16 @@ export interface UserSettings {
 export interface MapViewPreference {
   map: string
   kinds: string[]
+  /** Hide found on any category (what builds before `hideFoundIn` read: true = every category). */
   hideFound: boolean
+  /**
+   * The categories Hide found is on in: the menu's group ids ('teleports',
+   * and the marker groups' 'chests', 'puzzles', 'oculi'…: kinds.json's group
+   * names, the same in every marker revision). Wins over `hideFound` when
+   * present; absent = an older build's view (`hideFound` for every category).
+   * Ids this build doesn't know are kept.
+   */
+  hideFoundIn?: string[]
   /** The region filter: WorldArea LEVEL_1 ids (`MapPoint.area`), in the order picked; absent = none. */
   areas?: number[]
   /** The view's format: 2 once the default marker kinds (`m<id>` in `kinds`) were added; absent before. */
@@ -173,6 +182,9 @@ export const MAX_MAP_KINDS = 1024
 
 /** Area ids the map view's region filter holds at most (Teyvat has about 70 at 7.2). */
 export const MAX_MAP_AREAS = 500
+
+/** Categories the map view's per-category Hide found holds at most (14 at 7.2). */
+export const MAX_MAP_HIDE_FOUND = 64
 
 /** Pages the phone tab bar holds besides "More". */
 export const TAB_BAR_MAX = 4

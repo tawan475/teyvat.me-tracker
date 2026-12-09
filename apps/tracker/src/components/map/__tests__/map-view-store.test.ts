@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick, reactive } from 'vue'
-import { MAP_VIEW_FORMAT } from '@/data/map-model'
+import { MAP_CATEGORIES, MAP_VIEW_FORMAT, toggleHideFound } from '@/data/map-model'
 import {
   createMapViewStore,
   LOCAL_SEEN_KEY,
@@ -83,6 +83,7 @@ describe('the map view’s one-time marker upgrade', () => {
           map: 'teyvat',
           kinds: ['domain', 'm1', 'm2', 'm3', 'm4', 'm5', 'm40', 'm41'],
           hideFound: true,
+          hideFoundIn: [...MAP_CATEGORIES],
           areas: [],
           v: MAP_VIEW_FORMAT,
         },
@@ -159,5 +160,55 @@ describe('the map view’s one-time marker upgrade', () => {
     expect(store.ready.value).toBe(false)
     expect(session.saves).toEqual([])
     expect(session.local[LOCAL_SEEN_KEY]).toBeUndefined()
+  })
+})
+
+describe('Hide found per category in the saved view', () => {
+  it('signed out: one category saved in this browser and read back after a reload', () => {
+    const session = fakeSession()
+    session.state.status = 'signed-out'
+    const store = createMapViewStore(session.source)
+    store.save({ ...store.settings.value, hideFoundIn: toggleHideFound([], 'chests') })
+    expect(session.local[LOCAL_VIEW_KEY]).toMatchObject({
+      hideFound: true,
+      hideFoundIn: ['chests'],
+    })
+    const again = fakeSession(session.local)
+    again.state.status = 'signed-out'
+    expect(createMapViewStore(again.source).settings.value.hideFoundIn).toEqual(['chests'])
+  })
+
+  it('reads an older build’s hideFound: true as every category hidden', () => {
+    const session = fakeSession({
+      [LOCAL_VIEW_KEY]: { map: 'teyvat', kinds: ['waypoint'], hideFound: true },
+    })
+    session.state.status = 'signed-out'
+    const store = createMapViewStore(session.source)
+    expect(store.settings.value.hideFoundIn).toEqual([...MAP_CATEGORIES])
+    // Turning it off in one category leaves the others on.
+    store.save({
+      ...store.settings.value,
+      hideFoundIn: toggleHideFound(store.settings.value.hideFoundIn, 'teleports'),
+    })
+    expect(store.settings.value.hideFoundIn).not.toContain('teleports')
+    expect(store.settings.value.hideFoundIn).toContain('chests')
+  })
+
+  it('signed in: the list goes to the user setting with the flag beside it', () => {
+    const session = fakeSession()
+    session.adopt({ mapView: { map: 'teyvat', kinds: ['waypoint'], hideFound: false } }, 'server')
+    const store = createMapViewStore(session.source)
+    store.save({ ...store.settings.value, hideFoundIn: ['oculi'] })
+    expect(session.saves).toEqual([
+      {
+        mapView: {
+          map: 'teyvat',
+          kinds: ['waypoint'],
+          hideFound: true,
+          hideFoundIn: ['oculi'],
+          areas: [],
+        },
+      },
+    ])
   })
 })

@@ -24,6 +24,7 @@ import {
   floorsShownAt,
   kindShownAt,
   levelForScale,
+  MAP_CATEGORIES,
   mapViewToSave,
   normalizeMapViewSettings,
   pointStates,
@@ -37,13 +38,21 @@ import {
   tileIndex,
   tileLevel,
   tileUrl,
+  toggleHideFound,
   screenUnit,
   uiUnit,
   visibleTiles,
   worldToPx,
   type MapView,
 } from '../map-model'
-import { MAX_MAP_AREAS, MAX_MAP_KINDS, SITE_LANGUAGES } from '@gdt/shared/settings'
+import {
+  MAX_MAP_AREAS,
+  MAX_MAP_HIDE_FOUND,
+  MAX_MAP_KINDS,
+  SITE_LANGUAGES,
+} from '@gdt/shared/settings'
+import { MAP_GROUPS } from '../map-page'
+import enMap from '../../i18n/locales/en/map.json'
 import type { LayerGroup, MapInfo, MapPoint, MapText } from '../map-types'
 import fixture from './fixtures/map-fixture.json'
 
@@ -524,7 +533,7 @@ describe('saved filters', () => {
       map: 'teyvat',
       kinds: ['waypoint', 'statue', 'domain'],
       markers: [],
-      hideFound: false,
+      hideFoundIn: [],
       areas: [],
       v: 0,
     })
@@ -550,7 +559,7 @@ describe('saved filters', () => {
       map: 'teyvat',
       kinds: ['waypoint', 'domain'],
       markers: [],
-      hideFound: true,
+      hideFoundIn: [...MAP_CATEGORIES],
       areas: [],
       v: 0,
     })
@@ -558,7 +567,7 @@ describe('saved filters', () => {
       map: 'frost-moon',
       kinds: [],
       markers: [],
-      hideFound: false,
+      hideFoundIn: [],
       areas: [],
       v: 0,
     })
@@ -572,14 +581,15 @@ describe('saved filters', () => {
     }
     const read = normalizeMapViewSettings(raw)
     expect(read.kinds).toEqual(['waypoint'])
-    expect(mapViewToSave({ ...read, kinds: ['waypoint', 'domain'], hideFound: true }, raw)).toEqual(
-      {
-        map: 'teyvat',
-        kinds: ['waypoint', 'domain', 'chest', 'oculus'],
-        hideFound: true,
-        areas: [],
-      },
-    )
+    expect(
+      mapViewToSave({ ...read, kinds: ['waypoint', 'domain'], hideFoundIn: ['chests'] }, raw),
+    ).toEqual({
+      map: 'teyvat',
+      kinds: ['waypoint', 'domain', 'chest', 'oculus'],
+      hideFound: true,
+      hideFoundIn: ['chests'],
+      areas: [],
+    })
     // Turning a known kind off still turns it off.
     expect(mapViewToSave({ ...read, kinds: [] }, raw).kinds).toEqual(['chest', 'oculus'])
     // Nothing stored, or nothing to keep.
@@ -587,6 +597,7 @@ describe('saved filters', () => {
       map: 'teyvat',
       kinds: ['waypoint'],
       hideFound: false,
+      hideFoundIn: [],
       areas: [],
     })
     expect(mapViewToSave(read, { kinds: 'x' }).kinds).toEqual(['waypoint'])
@@ -604,6 +615,7 @@ describe('saved filters', () => {
       map: 'teyvat',
       kinds: [],
       hideFound: false,
+      hideFoundIn: [],
       areas: [9, 3, 7],
     })
     // No filter: an empty list, sent so the server's key-by-key merge clears a stored one.
@@ -614,6 +626,71 @@ describe('saved filters', () => {
     const many = normalizeMapViewSettings({ areas: Array.from({ length: 600 }, (_, i) => i + 1) })
     expect(many.areas).toHaveLength(MAX_MAP_AREAS)
     expect(mapViewToSave(many, null).areas).toHaveLength(MAX_MAP_AREAS)
+  })
+
+  describe('Hide found per category', () => {
+    it('reads an older view: hideFound true = every category, false or absent = none', () => {
+      expect(normalizeMapViewSettings({ hideFound: true }).hideFoundIn).toEqual([...MAP_CATEGORIES])
+      expect(normalizeMapViewSettings({ hideFound: false }).hideFoundIn).toEqual([])
+      expect(normalizeMapViewSettings({ map: 'teyvat' }).hideFoundIn).toEqual([])
+      expect(normalizeMapViewSettings({ hideFound: 'yes' }).hideFoundIn).toEqual([])
+    })
+
+    it('lets the list win over the flag when present', () => {
+      expect(
+        normalizeMapViewSettings({ hideFound: true, hideFoundIn: ['chests'] }).hideFoundIn,
+      ).toEqual(['chests'])
+      expect(normalizeMapViewSettings({ hideFound: true, hideFoundIn: [] }).hideFoundIn).toEqual([])
+      expect(
+        normalizeMapViewSettings({ hideFound: false, hideFoundIn: ['oculi', 'teleports'] })
+          .hideFoundIn,
+      ).toEqual(['oculi', 'teleports'])
+      // A list that isn't one falls back to the flag.
+      expect(normalizeMapViewSettings({ hideFound: true, hideFoundIn: 'x' }).hideFoundIn).toEqual([
+        ...MAP_CATEGORIES,
+      ])
+    })
+
+    it("keeps ids this build doesn't know, drops bad ones and repeats, caps the list", () => {
+      const read = normalizeMapViewSettings({
+        hideFoundIn: ['chests', 'newGroup', 'Bad id', 7, 'chests', '', 'teleports'],
+      })
+      expect(read.hideFoundIn).toEqual(['chests', 'newGroup', 'teleports'])
+      expect(mapViewToSave(read, null).hideFoundIn).toEqual(['chests', 'newGroup', 'teleports'])
+      const many = Array.from({ length: MAX_MAP_HIDE_FOUND + 20 }, (_, i) => `g${i}`)
+      const capped = normalizeMapViewSettings({ hideFoundIn: many })
+      expect(capped.hideFoundIn).toHaveLength(MAX_MAP_HIDE_FOUND)
+      expect(mapViewToSave({ ...capped, hideFoundIn: many }, null).hideFoundIn).toHaveLength(
+        MAX_MAP_HIDE_FOUND,
+      )
+    })
+
+    it('always writes the list, and the flag as "any category hidden"', () => {
+      const read = normalizeMapViewSettings({ hideFound: true })
+      const saved = mapViewToSave({ ...read, hideFoundIn: ['chests'] }, { hideFound: true })
+      expect(saved.hideFoundIn).toEqual(['chests'])
+      expect(saved.hideFound).toBe(true)
+      const none = mapViewToSave({ ...read, hideFoundIn: [] }, { hideFound: true })
+      expect(none).toMatchObject({ hideFound: false, hideFoundIn: [] })
+      // An old view saved untouched keeps meaning every category.
+      expect(mapViewToSave(read, null)).toMatchObject({
+        hideFound: true,
+        hideFoundIn: [...MAP_CATEGORIES],
+      })
+      // What is written reads back the same.
+      expect(normalizeMapViewSettings(saved).hideFoundIn).toEqual(['chests'])
+    })
+
+    it('switches one category at a time', () => {
+      expect(toggleHideFound([], 'chests')).toEqual(['chests'])
+      expect(toggleHideFound(['teleports', 'chests'], 'chests')).toEqual(['teleports'])
+      expect(toggleHideFound(['teleports'], 'oculi')).toEqual(['teleports', 'oculi'])
+    })
+
+    it('knows every menu group and every worded marker group as a category', () => {
+      const marker = Object.keys((enMap as { group: Record<string, string> }).group)
+      expect([...MAP_CATEGORIES].sort()).toEqual([...MAP_GROUPS, ...marker].sort())
+    })
   })
 
   it('checks the map against the maps loaded', () => {

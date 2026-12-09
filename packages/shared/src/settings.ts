@@ -149,9 +149,10 @@ export interface UserSettings {
   mapMarkersSeen: number
   /**
    * Whether this user's accounts add to the map's shared chest figures
-   * ("From players" on a chest's card, @gdt/shared map-pool.ts): the chests
-   * their Capture saw and opened and what they gave, shown only as totals
-   * from at least POOL_MIN_PLAYERS players. On by default; a shared account
+   * ("This chest" and "Typical" on a chest's card, @gdt/shared map-pool.ts):
+   * the chests their Capture saw and opened and what they gave, never with a
+   * name; a chest's own figures from the first player, a chest type's from
+   * POOL_TYPE_MIN_OPENINGS openings by POOL_TYPE_MIN_PLAYERS players. On by default; a shared account
    * follows its owner's switch.
    */
   mapShare: boolean

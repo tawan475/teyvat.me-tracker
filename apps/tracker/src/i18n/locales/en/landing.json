@@ -219,7 +219,7 @@
       "local": "Guest mode, card art you add, map points you mark found while signed out, cached pages, preferences",
       "comments": "Your comments, votes and reports on map points, shown with your username",
       "chests": "Where Capture saw chests and when you opened them, with what they dropped. Sent only while its switch is on in Capture",
-      "mapPool": "Which chests your Capture saw and opened and what they gave, added to the map's totals. It counts accounts: each of your accounts is one player. Shown only as totals from at least {min} players, never with a name. A change can take up to two hours to show in the totals. The switch is in Settings › Map."
+      "mapPool": "Which chests your Capture saw and opened and what they gave, added to the map's figures. It counts accounts: each of your accounts is one player. Never shown with a name. A chest's card shows what was seen and got from it from the first player, so one player's drops can show; a chest type's figures show only from {openings} openings by at least {min} players. A change can take up to two hours to show. The switch is in Settings › Map."
     },
     "kept": {
       "forever": "Until you delete",

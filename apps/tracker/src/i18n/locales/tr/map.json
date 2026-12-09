@@ -112,12 +112,22 @@
     "unknownItem": "Bilinmeyen eşya ({id})"
   },
   "pool": {
-    "title": "Oyunculardan",
     "source": "Capture yüklemeleri",
     "saw": "burada gördü",
     "opened": "açtı",
     "got": "{n} kişinin aldıkları",
-    "share": "{n} / {total}"
+    "share": "{n} / {total}",
+    "thisChest": "Bu sandık",
+    "openedBy": "{n} kişi açtı",
+    "sawBy": "{n} kişi gördü",
+    "gotOne": "Çıkanlar",
+    "typical": "{chest}: genelde",
+    "openings": "{n} açılış",
+    "typicalTitle": "Bu türdeki sandıkların verdikleri: en az {players} oyuncudan {n} açılış",
+    "inShare": "{n} açılışın {pct} kadarında",
+    "other": "diğer",
+    "none": "yok",
+    "mean": "ort. {n}"
   },
   "bulk": {
     "button": "Gösterilenlerin hepsini işaretle…",
@@ -208,5 +218,9 @@
       "tooBig": "{mb} MB üstündeki dosyalar okunmaz.",
       "tooMany": "bir içe aktarmada en fazla {n} işaret."
     }
+  },
+  "route": {
+    "link": "Farm rotası",
+    "title": "{site} üzerinde bir farm rotası açar"
   }
 }

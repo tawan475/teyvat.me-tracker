@@ -112,12 +112,22 @@
     "unknownItem": "Objet inconnu ({id})"
   },
   "pool": {
-    "title": "Des joueurs",
     "source": "Envois de Capture",
     "saw": "l’ont vu ici",
     "opened": "l’ont ouvert",
     "got": "Ce que les {n} ont obtenu",
-    "share": "{n} sur {total}"
+    "share": "{n} sur {total}",
+    "thisChest": "Ce coffre",
+    "openedBy": "{n} l’ont ouvert",
+    "sawBy": "{n} l’ont vu",
+    "gotOne": "Ce qu’il a donné",
+    "typical": "Typique d’un {chest}",
+    "openings": "{n} ouvertures",
+    "typicalTitle": "Ce qu’ont donné les coffres de ce type : {n} ouvertures par au moins {players} joueurs",
+    "inShare": "Dans {pct} de {n} ouvertures",
+    "other": "reste",
+    "none": "aucun",
+    "mean": "moy. {n}"
   },
   "bulk": {
     "button": "Marquer tout ce qui est affiché…",
@@ -208,5 +218,9 @@
       "tooBig": "les fichiers de plus de {mb} Mo ne sont pas lus.",
       "tooMany": "{n} marques au plus par import."
     }
+  },
+  "route": {
+    "link": "Itinéraire de farm",
+    "title": "Ouvre un itinéraire de farm sur {site}"
   }
 }

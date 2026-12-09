@@ -12,7 +12,7 @@ import {
   PRIVACY_ROWS,
   visibleGroups,
 } from '../privacy-page'
-import { POOL_MIN_PLAYERS } from '@gdt/shared/map-pool'
+import { POOL_TYPE_MIN_OPENINGS, POOL_TYPE_MIN_PLAYERS } from '@gdt/shared/map-pool'
 
 /** Every English message as `namespace.path` -> text. */
 function flatten(value: unknown, prefix = '', out = new Map<string, string>()) {
@@ -125,18 +125,24 @@ const locales = import.meta.glob<{ default: unknown }>('../../i18n/locales/*/ind
 })
 
 describe('the map chest totals row', () => {
-  it('names the threshold and the switch from the code, and says what it counts', () => {
+  it('names the floors and the switch from the code, and says what it counts', () => {
     const P = 'landing.privacyPage'
     const row = PRIVACY_ROWS.find((r) => r.key === 'mapPool')!
     expect(row.keep.label).toBe(`${P}.kept.mapPool`)
     expect(text(row.what)).toContain('{min}')
-    expect(text(row.what)).not.toMatch(/\b3\b/)
+    expect(text(row.what)).toContain('{openings}')
+    expect(text(row.what)).not.toMatch(/\b(3|10)\b/)
+    // A chest's own card shows from the first player (T21): one player's drops can show.
+    expect(text(row.what)).toContain('from the first player')
     expect(text(row.what)).toContain('two hours')
     expect(text(row.what)).toContain('counts accounts')
     expect(text(row.keep.label)).toContain('{switch}')
     expect(text('settings.mapShare.tooltip')).toContain('{min}')
-    expect(view).toContain('min: POOL_MIN_PLAYERS')
+    expect(text('settings.mapShare.tooltip')).toContain('{openings}')
+    expect(view).toContain('min: POOL_TYPE_MIN_PLAYERS')
+    expect(view).toContain('openings: POOL_TYPE_MIN_OPENINGS')
     expect(view).toContain("switch: t('settings.mapShare.label')")
-    expect(POOL_MIN_PLAYERS).toBe(3)
+    expect(POOL_TYPE_MIN_PLAYERS).toBe(3)
+    expect(POOL_TYPE_MIN_OPENINGS).toBe(10)
   })
 })

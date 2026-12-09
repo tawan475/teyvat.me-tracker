@@ -219,7 +219,7 @@
       "local": "Modo convidado, artes de cartão que você adiciona, pontos do mapa que você marca como encontrados sem entrar, páginas em cache, preferências",
       "comments": "Seus comentários, votos e denúncias em pontos do mapa, mostrados com seu nome de usuário",
       "chests": "Onde o Capture viu baús e quando você os abriu, com o que deram. Enviado só enquanto o interruptor estiver ligado no Capture",
-      "mapPool": "Quais baús seu Capture viu e abriu e o que deram, somados aos totais do mapa. Contam-se contas: cada uma das suas contas é um jogador. Mostrados só como totais de pelo menos {min} jogadores, nunca com um nome. Uma mudança pode levar até duas horas para aparecer nos totais. O interruptor fica em Ajustes › Mapa."
+      "mapPool": "Quais baús seu Capture viu e abriu e o que deram, somados aos números do mapa. Contam-se contas: cada uma das suas contas é um jogador. Nunca mostrados com um nome. O cartão de um baú mostra o que foi visto e obtido nele desde o primeiro jogador, então o saque de um só jogador pode aparecer; os números de um tipo de baú só a partir de {openings} aberturas de pelo menos {min} jogadores. Uma mudança pode levar até duas horas para aparecer. O interruptor fica em Ajustes › Mapa."
     },
     "kept": {
       "forever": "Até você excluir",

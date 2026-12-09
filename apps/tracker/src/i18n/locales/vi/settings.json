@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Thêm rương của tôi vào tổng số trên bản đồ",
-    "tooltip": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được sẽ được tính vào tổng số của bản đồ, chỉ hiển thị khi có từ {min} người chơi và không bao giờ kèm tên bạn.",
+    "tooltip": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được sẽ hiển thị trên bản đồ, không bao giờ kèm tên bạn: số liệu của một rương từ người chơi đầu tiên, số liệu của một loại rương từ {openings} lần mở của ít nhất {min} người chơi. Tắt để rút phần của bạn ra.",
     "notSaved": "Chưa lưu được cài đặt chia sẻ bản đồ."
   }
 }

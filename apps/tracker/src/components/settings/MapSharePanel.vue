@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { POOL_MIN_PLAYERS } from '@gdt/shared/map-pool'
+import { POOL_TYPE_MIN_OPENINGS, POOL_TYPE_MIN_PLAYERS } from '@gdt/shared/map-pool'
 import { computed } from 'vue'
 import UiPanel from '@/components/ui/UiPanel.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
@@ -35,7 +35,14 @@ async function save(value: boolean) {
 
 <template>
   <UiPanel :title="$t('shell.page.map')">
-    <div :title="$t('settings.mapShare.tooltip', { min: POOL_MIN_PLAYERS })">
+    <div
+      :title="
+        $t('settings.mapShare.tooltip', {
+          min: POOL_TYPE_MIN_PLAYERS,
+          openings: POOL_TYPE_MIN_OPENINGS,
+        })
+      "
+    >
       <UiSwitch v-model="share" :label="$t('settings.mapShare.label')" />
     </div>
   </UiPanel>

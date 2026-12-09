@@ -112,12 +112,22 @@
     "unknownItem": "Item tidak dikenal ({id})"
   },
   "pool": {
-    "title": "Dari pemain",
     "source": "Unggahan Capture",
     "saw": "melihatnya di sini",
     "opened": "membukanya",
     "got": "Yang didapat {n} pemain",
-    "share": "{n} dari {total}"
+    "share": "{n} dari {total}",
+    "thisChest": "Peti ini",
+    "openedBy": "{n} membukanya",
+    "sawBy": "{n} melihatnya",
+    "gotOne": "Yang didapat",
+    "typical": "Isi biasa {chest}",
+    "openings": "{n} pembukaan",
+    "typicalTitle": "Isi peti jenis ini: {n} pembukaan oleh minimal {players} pemain",
+    "inShare": "Di {pct} dari {n} pembukaan",
+    "other": "lainnya",
+    "none": "tidak ada",
+    "mean": "rata-rata {n}"
   },
   "bulk": {
     "button": "Tandai semua yang tampil…",
@@ -208,5 +218,9 @@
       "tooBig": "berkas di atas {mb} MB tidak dibaca.",
       "tooMany": "paling banyak {n} tanda per impor."
     }
+  },
+  "route": {
+    "link": "Rute farming",
+    "title": "Buka rute farming untuk ini di {site}"
   }
 }

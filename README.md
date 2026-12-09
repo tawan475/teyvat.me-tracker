@@ -1045,9 +1045,19 @@ Both, and the import id table below, live in the `gdt-map` database
   the part `chests`.
 
 **The players' chest figures (the pool, tracker 1.21.3).** A chest's card on
-the map shows "From players": how many players' Capture saw it and opened
-it, and what the openers got (each item with its least–most amount and how
-many openers had it). Two tables in `gdt-map`, both WITHOUT ROWID:
+the map shows "This chest" (was "From players"): how many players' Capture saw it and opened
+it, and what the openers got (one opening: its items as tiles, exact; more:
+each item with its least–most amount and how many openers had it). Under it
+"Typical <chest>" (the chest types below, design A of the 2026-12-09 mockups):
+per item its share of the type's openings and a stacked bar of its amounts,
+segments told apart by lightness with every share written (the three
+commonest exact amounts, or for bucketed amounts like Mora the two
+commonest buckets holding 15% or more, else the whole range with the mean;
+the rest as one striped "other" segment; `typicalRow` in
+`apps/tracker/src/data/map-pool.ts`). The figure is the chest's gadget's when
+known and past the floors, else its look's, else none (`typicalFigure`).
+Both boxes fold to a one-line header (folded until opened once, remembered
+per device: `map:pool-chest-open`, `map:pool-typical-open`). Two tables in `gdt-map`, both WITHOUT ROWID:
 `map_pool_chests` (scene, chest key `group:config` → place, gadget, `seen`,
 `opened`) and `map_pool_items` (scene, chest, item → `n` openers, total, least,
 most); every weapon counts as one item `-2` and every artifact as `-1`
@@ -1085,9 +1095,10 @@ opened, gadget][]}`, every chest a counted Capture saw: `POOL_LIST_MIN_SEEN`
 = 1; `gadget` appended with the chest types) and
 `GET /api/map/pool/:scene/:chest` (`{seen, opened, items: [item, n, lo,
 hi][], gadget}`, items from the first opening: `POOL_ITEMS_MIN_OPENED` = 1,
-so one player's drops show; the user's pick "Both", 2026-12-09). The Settings
-and privacy texts still say "from {min} players" (`POOL_MIN_PLAYERS` = 3) and
-the browser's card still applies 3 until the card's new design changes both;
+so one player's drops show; the user's pick "Both", 2026-12-09; the Settings
+tooltip and the privacy page say so: a chest's own figures from the first
+player, a chest type's from `{openings}` openings by `{min}` players, filled
+from `POOL_TYPE_MIN_OPENINGS` / `POOL_TYPE_MIN_PLAYERS`);
 public, no names or accounts, one query / one batch of two, kept an hour in the Worker's `caches.default`
 and ten minutes by browsers (`Cache-Control: public, max-age=600`, set on
 every answer: the zone rewrites a stored copy's header on a hit), `RL_60` per IP, 503 `map_unavailable` without
@@ -1114,6 +1125,14 @@ different scenes cannot be told apart), and a type is answered only from
 Cached like the other two (an hour in `caches.default`, ten minutes in
 browsers), `RL_60` per IP, 503 without `gdt-map`; its rows grow with scenes ×
 gadgets × items × buckets, never with players.
+**Farming routes.** A resource point's card (a marker of a kind listed in
+`apps/tracker/src/data/map-routes.json`) links one route on Qiqi's Notebook
+(`https://qiqis-notebook.com/route/<id>`, credited by name, opens in a new
+tab). The file is kept by hand: marker kind id → `{route}` (the 24-hex id
+only, never titles or authors), first picked from the 2026-12-09 survey (per
+kind the verified or featured route with the most views, else the most
+viewed; routes naming more than six resources skipped); change a pick by
+editing the id. It loads with the map's page only.
 **Repair: `pnpm --filter @gdt/tracker admin:pool`** (`scripts/pool.ts`,
 `worker/services/map-pool-admin.ts`; run here, not on Cloudflare, like
 `admin:repack`, through wrangler's remote bindings to gdt and gdt-map, or

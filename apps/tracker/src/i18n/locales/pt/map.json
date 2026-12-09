@@ -112,12 +112,22 @@
     "unknownItem": "Item desconhecido ({id})"
   },
   "pool": {
-    "title": "Dos jogadores",
     "source": "Envios do Capture",
     "saw": "viram aqui",
     "opened": "abriram",
     "got": "O que os {n} ganharam",
-    "share": "{n} de {total}"
+    "share": "{n} de {total}",
+    "thisChest": "Este baú",
+    "openedBy": "{n} abriram",
+    "sawBy": "{n} viram",
+    "gotOne": "O que deu",
+    "typical": "Típico de um {chest}",
+    "openings": "{n} aberturas",
+    "typicalTitle": "O que os baús deste tipo deram: {n} aberturas de pelo menos {players} jogadores",
+    "inShare": "Em {pct} de {n} aberturas",
+    "other": "resto",
+    "none": "nada",
+    "mean": "média {n}"
   },
   "bulk": {
     "button": "Marcar tudo o que aparece…",
@@ -208,5 +218,9 @@
       "tooBig": "arquivos acima de {mb} MB não são lidos.",
       "tooMany": "no máximo {n} marcas por importação."
     }
+  },
+  "route": {
+    "link": "Rota de farm",
+    "title": "Abre uma rota de farm no {site}"
   }
 }

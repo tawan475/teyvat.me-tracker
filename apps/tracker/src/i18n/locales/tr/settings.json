@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Sandıklarımı harita toplamlarına ekle",
-    "tooltip": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri harita toplamlarına sayılır; yalnızca {min} oyuncudan itibaren gösterilir, adın asla görünmez.",
+    "tooltip": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri haritada gösterilir, adın asla görünmez: bir sandığın sayıları ilk oyuncudan itibaren, bir sandık türünün sayıları en az {min} oyuncudan {openings} açılıştan itibaren. Kendi payını çıkarmak için kapat.",
     "notSaved": "Harita paylaşımı kaydedilmedi."
   }
 }

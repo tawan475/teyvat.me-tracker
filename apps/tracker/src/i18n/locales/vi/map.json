@@ -112,12 +112,22 @@
     "unknownItem": "Vật phẩm không rõ ({id})"
   },
   "pool": {
-    "title": "Từ người chơi",
     "source": "Dữ liệu tải lên từ Capture",
     "saw": "đã thấy ở đây",
     "opened": "đã mở",
     "got": "{n} người đã nhận được",
-    "share": "{n} / {total}"
+    "share": "{n} / {total}",
+    "thisChest": "Rương này",
+    "openedBy": "{n} người đã mở",
+    "sawBy": "{n} người đã thấy",
+    "gotOne": "Đã nhận được",
+    "typical": "Thường có trong {chest}",
+    "openings": "{n} lần mở",
+    "typicalTitle": "Những gì rương loại này cho: {n} lần mở từ ít nhất {players} người chơi",
+    "inShare": "Trong {pct} của {n} lần mở",
+    "other": "khác",
+    "none": "không có",
+    "mean": "TB {n}"
   },
   "bulk": {
     "button": "Đánh dấu tất cả đang hiện…",
@@ -208,5 +218,9 @@
       "tooBig": "tệp trên {mb} MB không được đọc.",
       "tooMany": "tối đa {n} đánh dấu mỗi lần nhập."
     }
+  },
+  "route": {
+    "link": "Lộ trình farm",
+    "title": "Mở lộ trình farm trên {site}"
   }
 }

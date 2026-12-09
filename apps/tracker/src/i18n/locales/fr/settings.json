@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Ajouter mes coffres aux totaux de la carte",
-    "tooltip": "Les coffres que ton Capture a vus et ouverts, et ce qu’ils ont donné, comptent dans les totaux de la carte, affichés seulement à partir de {min} joueurs et jamais avec ton nom.",
+    "tooltip": "Les coffres que ton Capture a vus et ouverts, et ce qu’ils ont donné, s’affichent sur la carte, jamais avec ton nom : les chiffres d’un coffre dès le premier joueur, ceux d’un type de coffre à partir de {openings} ouvertures par au moins {min} joueurs. Désactive-le pour retirer ta part.",
     "notSaved": "Le partage de la carte n’a pas été enregistré."
   }
 }

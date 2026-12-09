@@ -112,12 +112,22 @@
     "unknownItem": "未知道具（{id}）"
   },
   "pool": {
-    "title": "來自玩家",
     "source": "Capture 上傳",
     "saw": "人在此看到",
     "opened": "人開啟過",
     "got": "這 {n} 人獲得了",
-    "share": "{total} 人中 {n} 人"
+    "share": "{total} 人中 {n} 人",
+    "thisChest": "此寶箱",
+    "openedBy": "{n} 人開啟過",
+    "sawBy": "{n} 人看到",
+    "gotOne": "獲得了",
+    "typical": "{chest}的常見內容",
+    "openings": "開啟 {n} 次",
+    "typicalTitle": "此類寶箱開出的物品：開啟 {n} 次，至少 {players} 名玩家",
+    "inShare": "{n} 次開啟中佔 {pct}",
+    "other": "其他",
+    "none": "無",
+    "mean": "平均 {n}"
   },
   "bulk": {
     "button": "標記全部顯示的…",
@@ -208,5 +218,9 @@
       "tooBig": "超過 {mb} MB 的檔案不會讀取。",
       "tooMany": "一次最多匯入 {n} 個標記。"
     }
+  },
+  "route": {
+    "link": "刷取路線",
+    "title": "在 {site} 開啟刷取路線"
   }
 }

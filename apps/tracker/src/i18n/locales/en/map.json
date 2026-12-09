@@ -112,12 +112,22 @@
     "unknownItem": "Unknown item ({id})"
   },
   "pool": {
-    "title": "From players",
     "source": "Capture uploads",
     "saw": "saw it here",
     "opened": "opened it",
     "got": "What the {n} got",
-    "share": "{n} of {total}"
+    "share": "{n} of {total}",
+    "thisChest": "This chest",
+    "openedBy": "{n} opened it",
+    "sawBy": "{n} saw it",
+    "gotOne": "What they got",
+    "typical": "Typical {chest}",
+    "openings": "{n} openings",
+    "typicalTitle": "What chests of this type gave: {n} openings by at least {players} players",
+    "inShare": "In {pct} of {n} openings",
+    "other": "other",
+    "none": "none",
+    "mean": "avg {n}"
   },
   "bulk": {
     "button": "Mark all shown…",
@@ -208,5 +218,9 @@
       "tooBig": "files over {mb} MB are not read.",
       "tooMany": "at most {n} marks in one import."
     }
+  },
+  "route": {
+    "link": "Farming route",
+    "title": "Opens a farming route for it on {site}"
   }
 }

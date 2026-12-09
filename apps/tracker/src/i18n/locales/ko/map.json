@@ -112,12 +112,22 @@
     "unknownItem": "알 수 없는 아이템 ({id})"
   },
   "pool": {
-    "title": "플레이어 집계",
     "source": "Capture 업로드",
     "saw": "명이 여기서 확인",
     "opened": "명이 열어 봄",
     "got": "연 {n}명이 얻은 것",
-    "share": "{total}명 중 {n}명"
+    "share": "{total}명 중 {n}명",
+    "thisChest": "이 보물상자",
+    "openedBy": "{n}명이 열어 봄",
+    "sawBy": "{n}명이 확인",
+    "gotOne": "얻은 것",
+    "typical": "{chest} 일반 구성",
+    "openings": "{n}회 열림",
+    "typicalTitle": "이 종류의 보물상자에서 나온 것: {players}명 이상, {n}회 열림",
+    "inShare": "{n}회 중 {pct}",
+    "other": "기타",
+    "none": "없음",
+    "mean": "평균 {n}"
   },
   "bulk": {
     "button": "표시된 것 모두 표시…",
@@ -208,5 +218,9 @@
       "tooBig": "{mb}MB가 넘는 파일은 읽지 않습니다.",
       "tooMany": "한 번에 최대 {n}개까지 가져올 수 있습니다."
     }
+  },
+  "route": {
+    "link": "파밍 루트",
+    "title": "{site}에서 파밍 루트 열기"
   }
 }

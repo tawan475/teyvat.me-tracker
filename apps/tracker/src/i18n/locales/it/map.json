@@ -112,12 +112,22 @@
     "unknownItem": "Oggetto sconosciuto ({id})"
   },
   "pool": {
-    "title": "Dai giocatori",
     "source": "Caricamenti di Capture",
     "saw": "l’hanno visto qui",
     "opened": "l’hanno aperto",
     "got": "Cosa hanno ottenuto i {n}",
-    "share": "{n} su {total}"
+    "share": "{n} su {total}",
+    "thisChest": "Questo baule",
+    "openedBy": "{n} l’hanno aperto",
+    "sawBy": "{n} l’hanno visto",
+    "gotOne": "Cosa ha dato",
+    "typical": "Tipico di un {chest}",
+    "openings": "{n} aperture",
+    "typicalTitle": "Cosa hanno dato i bauli di questo tipo: {n} aperture di almeno {players} giocatori",
+    "inShare": "In {pct} di {n} aperture",
+    "other": "resto",
+    "none": "nessuno",
+    "mean": "media {n}"
   },
   "bulk": {
     "button": "Segna tutto ciò che è mostrato…",
@@ -208,5 +218,9 @@
       "tooBig": "i file oltre {mb} MB non vengono letti.",
       "tooMany": "al massimo {n} segni per importazione."
     }
+  },
+  "route": {
+    "link": "Percorso di farm",
+    "title": "Apre un percorso di farm su {site}"
   }
 }

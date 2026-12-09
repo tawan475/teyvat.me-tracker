@@ -112,12 +112,22 @@
     "unknownItem": "不明なアイテム ({id})"
   },
   "pool": {
-    "title": "プレイヤーから",
     "source": "Captureのアップロード",
     "saw": "人がここで確認",
     "opened": "人が開封",
     "got": "開封した{n}人が得たもの",
-    "share": "{total}人中{n}人"
+    "share": "{total}人中{n}人",
+    "thisChest": "この宝箱",
+    "openedBy": "{n}人が開封",
+    "sawBy": "{n}人が確認",
+    "gotOne": "得たもの",
+    "typical": "{chest}の傾向",
+    "openings": "{n}回開封",
+    "typicalTitle": "この種類の宝箱の中身：{n}回の開封、{players}人以上",
+    "inShare": "{n}回中{pct}",
+    "other": "その他",
+    "none": "なし",
+    "mean": "平均{n}"
   },
   "bulk": {
     "button": "表示中をすべてマーク…",
@@ -208,5 +218,9 @@
       "tooBig": "{mb} MB を超えるファイルは読み込みません。",
       "tooMany": "1回のインポートは最大 {n} 件です。"
     }
+  },
+  "route": {
+    "link": "周回ルート",
+    "title": "{site}で周回ルートを開く"
   }
 }

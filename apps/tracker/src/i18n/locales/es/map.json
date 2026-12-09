@@ -112,12 +112,22 @@
     "unknownItem": "Objeto desconocido ({id})"
   },
   "pool": {
-    "title": "De jugadores",
     "source": "Subidas de Capture",
     "saw": "lo vieron aquí",
     "opened": "lo abrieron",
     "got": "Lo que obtuvieron los {n}",
-    "share": "{n} de {total}"
+    "share": "{n} de {total}",
+    "thisChest": "Este cofre",
+    "openedBy": "{n} lo abrieron",
+    "sawBy": "{n} lo vieron",
+    "gotOne": "Lo que obtuvo",
+    "typical": "Lo típico de un {chest}",
+    "openings": "{n} aperturas",
+    "typicalTitle": "Lo que dieron los cofres de este tipo: {n} aperturas de al menos {players} jugadores",
+    "inShare": "En el {pct} de {n} aperturas",
+    "other": "resto",
+    "none": "nada",
+    "mean": "media {n}"
   },
   "bulk": {
     "button": "Marcar todo lo mostrado…",
@@ -208,5 +218,9 @@
       "tooBig": "los archivos de más de {mb} MB no se leen.",
       "tooMany": "como máximo {n} marcas por importación."
     }
+  },
+  "route": {
+    "link": "Ruta de recolección",
+    "title": "Abre una ruta de recolección en {site}"
   }
 }

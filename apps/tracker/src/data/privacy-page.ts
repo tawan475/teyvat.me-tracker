@@ -116,9 +116,11 @@ export const PRIVACY_ROWS: readonly PrivacyRow[] = [
     or: [`${P}.paths.orDeleteAccount`],
   },
   {
-    // The map's chest totals (T10): every account's Capture chests count,
-    // shown only as totals from POOL_MIN_PLAYERS players (`{min}`); the user's
-    // switch (`{switch}`, Settings › Map) takes them out. The page fills both.
+    // The map's chest figures (T10, T21): every account's Capture chests
+    // count, never with a name; a chest's own from the first player, a chest
+    // type's from POOL_TYPE_MIN_OPENINGS openings (`{openings}`) by
+    // POOL_TYPE_MIN_PLAYERS players (`{min}`); the user's switch (`{switch}`,
+    // Settings › Map) takes them out. The page fills all three.
     key: 'mapPool',
     group: 'data',
     name: `${P}.names.mapPool`,

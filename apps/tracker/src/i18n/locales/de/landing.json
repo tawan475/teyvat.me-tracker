@@ -219,7 +219,7 @@
       "local": "Gastmodus, eigene Kartenbilder, auf der Karte als gefunden markierte Punkte (abgemeldet), zwischengespeicherte Seiten, Einstellungen",
       "comments": "Deine Kommentare, Stimmen und Meldungen zu Kartenpunkten, mit deinem Benutzernamen gezeigt",
       "chests": "Wo Capture Truhen gesehen hat und wann du sie geöffnet hast, mit ihrer Beute. Nur gesendet, solange der Schalter in Capture an ist",
-      "mapPool": "Welche Truhen dein Capture gesehen und geöffnet hat und was sie gaben, in den Summen der Karte. Gezählt werden Konten: Jedes deiner Konten ist ein Spieler. Nur als Summen ab {min} Spielern gezeigt, nie mit einem Namen. Eine Änderung kann bis zu zwei Stunden brauchen, bis die Summen sie zeigen. Der Schalter ist unter Einstellungen › Karte."
+      "mapPool": "Welche Truhen dein Capture gesehen und geöffnet hat und was sie gaben, in den Zahlen der Karte. Gezählt werden Konten: Jedes deiner Konten ist ein Spieler. Nie mit einem Namen gezeigt. Die Karte einer Truhe zeigt ab dem ersten Spieler, was dort gesehen und erhalten wurde, also auch die Beute eines einzelnen Spielers; die Zahlen einer Truhenart erst ab {openings} Öffnungen von mindestens {min} Spielern. Eine Änderung kann bis zu zwei Stunden brauchen, bis sie sichtbar wird. Der Schalter ist unter Einstellungen › Karte."
     },
     "kept": {
       "forever": "Bis du löschst",

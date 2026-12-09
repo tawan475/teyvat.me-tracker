@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Aggiungi i miei bauli ai totali della mappa",
-    "tooltip": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato contano nei totali della mappa, mostrati solo da {min} giocatori in su e mai con il tuo nome.",
+    "tooltip": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato compaiono sulla mappa, mai con il tuo nome: i dati di un baule dal primo giocatore, quelli di un tipo di baule da {openings} aperture di almeno {min} giocatori. Disattivalo per togliere la tua parte.",
     "notSaved": "La condivisione della mappa non è stata salvata."
   }
 }

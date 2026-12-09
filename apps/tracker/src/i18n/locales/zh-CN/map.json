@@ -112,12 +112,22 @@
     "unknownItem": "未知道具（{id}）"
   },
   "pool": {
-    "title": "来自玩家",
     "source": "Capture 上传",
     "saw": "人在此看到",
     "opened": "人开启过",
     "got": "这 {n} 人获得了",
-    "share": "{total} 人中 {n} 人"
+    "share": "{total} 人中 {n} 人",
+    "thisChest": "此宝箱",
+    "openedBy": "{n} 人开启过",
+    "sawBy": "{n} 人看到",
+    "gotOne": "获得了",
+    "typical": "{chest}的常见内容",
+    "openings": "开启 {n} 次",
+    "typicalTitle": "此类宝箱开出的物品：开启 {n} 次，至少 {players} 名玩家",
+    "inShare": "{n} 次开启中占 {pct}",
+    "other": "其他",
+    "none": "无",
+    "mean": "平均 {n}"
   },
   "bulk": {
     "button": "标记全部显示的…",
@@ -208,5 +218,9 @@
       "tooBig": "超过 {mb} MB 的文件不会读取。",
       "tooMany": "一次最多导入 {n} 个标记。"
     }
+  },
+  "route": {
+    "link": "刷取路线",
+    "title": "在 {site} 打开刷取路线"
   }
 }

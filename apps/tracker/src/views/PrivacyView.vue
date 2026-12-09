@@ -44,7 +44,7 @@ import {
   type PrivacyRowKey,
 } from '@/data/privacy-page'
 import { t } from '@/i18n'
-import { POOL_MIN_PLAYERS } from '@gdt/shared/map-pool'
+import { POOL_TYPE_MIN_OPENINGS, POOL_TYPE_MIN_PLAYERS } from '@gdt/shared/map-pool'
 import { DISCORD_URL } from '@/lib/links'
 import { vStickyHead } from '@/lib/sticky-head'
 import { lastAccountId } from '@/stores/accounts'
@@ -76,9 +76,10 @@ const chips = computed(() =>
   })),
 )
 const groups = computed(() => visibleGroups(filter.value))
-/** Figures the rows' text names: the map's threshold and the switch's own label. */
+/** Figures the rows' text names: the chest types' floors and the switch's own label. */
 const rowParams = computed(() => ({
-  min: POOL_MIN_PLAYERS,
+  min: POOL_TYPE_MIN_PLAYERS,
+  openings: POOL_TYPE_MIN_OPENINGS,
   switch: t('settings.mapShare.label'),
 }))
 

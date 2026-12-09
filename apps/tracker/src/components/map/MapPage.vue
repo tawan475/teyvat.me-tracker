@@ -47,6 +47,7 @@ import {
   defaultMarkerKinds,
   findLoadedMarker,
   findMarkerOnMap,
+  fillAreas,
   groupCounts,
   groupsToLoad,
   linkStillWanted,
@@ -60,6 +61,7 @@ import {
   tierRows,
   type FoundMarker,
 } from '@/data/map-marker-view'
+import { countByKind } from '@/data/map-markers'
 import {
   isMarkerId,
   markerId,
@@ -584,9 +586,29 @@ const mapMarkers = computed(() => {
     const [m, group] = key.split('\n') as [string, string]
     if (m === id) out.set(group, file)
   }
+  // Points that came without an area take their nearest neighbour's, once per file.
+  const fresh = [...out.values()].filter((file) => !areasFilled.has(file))
+  if (fresh.length) {
+    fillAreas(fresh, [...out.values()])
+    for (const file of fresh) areasFilled.add(file)
+  }
   return out
 })
+const areasFilled = new WeakSet<MarkerGroup>()
 const markerCounts = computed(() => groupCounts(mapMarkers.value))
+/** A group's file under the region filter, for the flyout's counts (the rail lists groups by the whole map). */
+const inFilter = new WeakMap<MarkerGroup, { key: string; group: MarkerGroup }>()
+function fileInFilter(file: MarkerGroup): MarkerGroup {
+  const filter = areaFilter.value
+  if (!filter) return file
+  const key = areasHere.value.join(',')
+  let held = inFilter.get(file)
+  if (!held || held.key !== key) {
+    held = { key, group: markersInAreas(file, filter, null) }
+    inFilter.set(file, held)
+  }
+  return held.group
+}
 /** A group the locales have no word for (a newer kinds.json's) is left out everywhere. */
 const groupWorded = (group: string) => te(`map.group.${group}`, 'en')
 /** The rail's marker groups on this map. */
@@ -667,10 +689,19 @@ const railMarkers = computed<RailMarkerGroup[]>(() =>
 function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
   const base = markerBase.value
   if (!base || !pick || !markerRail.value.some((g) => g.id === pick)) return null
-  const counts = markerCounts.value.get(pick)
-  const rows = counts ? markerKindRows(base.kinds, pick, counts, base.names) : null
+  // Counted inside the region filter; the tiles stay those of the whole map (a kind with none here reads 0).
+  const whole = mapMarkers.value.get(pick)
+  const file = whole ? fileInFilter(whole) : undefined
+  const all = markerCounts.value.get(pick)
+  const here = file ? countByKind(file) : null
+  const rows =
+    all && here
+      ? markerKindRows(base.kinds, pick, all, base.names).map((row) => ({
+          ...row,
+          total: here.get(row.kind.id) ?? 0,
+        }))
+      : null
   // Found / total once any of the group's markers is marked, plain totals before.
-  const file = mapMarkers.value.get(pick)
   const foundKinds = file ? foundByKind(file, shownMarks.value) : new Map<number, number>()
   const marked = foundKinds.size > 0
   return {
@@ -848,9 +879,11 @@ const ownKinds = computed(() =>
   markerBase.value ? ownChestKinds(markerBase.value.kinds) : { kinds: [], seedOf: new Map() },
 )
 /** The chests no marker took, drawn as pins of their own at their exact spot. */
-const ownGroup = computed(() =>
-  ownChestGroup(matchedChests.value, chestMatch.value.own, ownKinds.value.kinds),
-)
+const ownGroup = computed(() => {
+  const group = ownChestGroup(matchedChests.value, chestMatch.value.own, ownKinds.value.kinds)
+  if (group.length) fillAreas([group], [...mapMarkers.value.values()])
+  return group
+})
 /** Found as the map shows it: the hand marks, the store deciding for its chests (D27). */
 const shownMarks = computed(() =>
   shownFound(marks.found.value, matchedChests.value, chestMatch.value),
@@ -1109,9 +1142,12 @@ const canvasEntries = computed<{ category: string; group: MarkerGroup }[]>(() =>
     }
     out.push({ category: id, group: held.group })
   }
-  // The own chests (no area: a region filter keeps them).
+  // The own chests, under the filter by the area of the nearest marker.
   if (chestsOn.value && ownGroup.value.length) {
-    out.push({ category: 'chests', group: ownGroup.value })
+    const own = ownGroup.value
+    const selN = selected.value === null ? null : markerNumber(selected.value)
+    const ownKeep = isOwnChest(selN) ? selN : null
+    out.push({ category: 'chests', group: markersInAreas(own, filter, ownKeep) })
   }
   return out
 })

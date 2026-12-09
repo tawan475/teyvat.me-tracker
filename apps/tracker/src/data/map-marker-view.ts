@@ -314,3 +314,71 @@ export function markerFloorToShow(
 ): number | null {
   return floor > 0 && floors.some((f) => f.id === floor) ? floor : null
 }
+
+// ---- areas for points that have none ------------------------------------------------------
+
+/** Side of the cells `fillAreas` sorts its reference points into, in map units. */
+const AREA_CELL = 256
+/** How many rings of cells around a point are searched before giving up (about 2,000 units). */
+const AREA_RINGS = 8
+
+/**
+ * Gives every point of `targets` that has no area (0) the area of the nearest
+ * point that has one, among `references` (in place). About one marker in
+ * eight comes without an area, and Capture's own chests have none: left at 0
+ * they stayed on the map under every region filter and in every count (the
+ * user's report of 2026-12-09). A point with no reference within
+ * `AREA_RINGS` cells keeps 0 (a map whose markers have no areas at all).
+ * References are read before anything is written, so a filled point never
+ * passes its guess on.
+ */
+export function fillAreas(
+  targets: readonly MarkerGroup[],
+  references: readonly MarkerGroup[] = targets,
+): void {
+  const cells = new Map<number, number[]>()
+  const key = (cx: number, cz: number) => cx * 65536 + cz
+  for (const g of references) {
+    for (let i = 0; i < g.length; i++) {
+      const area = g.area[i]!
+      if (area === 0) continue
+      const k = key(Math.floor(g.x[i]! / AREA_CELL), Math.floor(g.z[i]! / AREA_CELL))
+      let cell = cells.get(k)
+      if (!cell) cells.set(k, (cell = []))
+      cell.push(g.x[i]!, g.z[i]!, area)
+    }
+  }
+  if (!cells.size) return
+  const fills: [MarkerGroup, number, number][] = []
+  for (const g of targets) {
+    for (let i = 0; i < g.length; i++) {
+      if (g.area[i] !== 0) continue
+      const x = g.x[i]!
+      const z = g.z[i]!
+      const cx = Math.floor(x / AREA_CELL)
+      const cz = Math.floor(z / AREA_CELL)
+      let best = Infinity
+      let area = 0
+      for (let ring = 0; ring <= AREA_RINGS; ring++) {
+        // A nearer point can only be in a further ring while the best is past this ring's inner edge.
+        if (best <= ((ring - 1) * AREA_CELL) ** 2 && ring > 0) break
+        for (let dx = -ring; dx <= ring; dx++) {
+          for (let dz = -ring; dz <= ring; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue
+            const cell = cells.get(key(cx + dx, cz + dz))
+            if (!cell) continue
+            for (let j = 0; j < cell.length; j += 3) {
+              const d = (cell[j]! - x) ** 2 + (cell[j + 1]! - z) ** 2
+              if (d < best) {
+                best = d
+                area = cell[j + 2]!
+              }
+            }
+          }
+        }
+      }
+      if (area) fills.push([g, i, area])
+    }
+  }
+  for (const [g, i, area] of fills) g.area[i] = area
+}

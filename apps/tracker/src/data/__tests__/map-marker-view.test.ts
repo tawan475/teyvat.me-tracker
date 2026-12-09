@@ -28,6 +28,7 @@ import {
 } from '../map-markers'
 import {
   MAP_VIEW_FORMAT,
+  MAP_CATEGORIES,
   mapViewToSave,
   normalizeMapViewSettings,
   upgradeMapView,
@@ -108,6 +109,7 @@ describe('the saved view (v)', () => {
       map: 'chasm',
       kinds: ['statue', 'm7', 'm1', 'm2', 'm3', 'm4', 'm5', 'm40', 'm41'],
       hideFound: true,
+      hideFoundIn: [...MAP_CATEGORIES],
       areas: [],
       v: 2,
     })

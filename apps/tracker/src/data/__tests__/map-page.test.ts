@@ -35,11 +35,14 @@ import {
   regionCentre,
   regionExploration,
   regionFiltered,
+  hideFoundByCategory,
   shownPoints,
   teyvatGroup,
   toggleAreas,
   railLabelSize,
 } from '../map-page'
+import { markerGroup } from '../map-markers'
+import { markersNotFound } from '../map-marks'
 import type {
   LayerFloor,
   LayerGroup,
@@ -135,11 +138,40 @@ describe('the menu', () => {
       [300001, 'unlocked'],
       [300003, 'unlocked'],
     ])
-    expect(shownPoints(points, states, false, null)).toBe(points)
-    const ids = shownPoints(points, states, true, 300003).map((p) => p.id)
+    expect(shownPoints(points, states, [], null)).toBe(points)
+    const ids = shownPoints(points, states, ['teleports'], 300003).map((p) => p.id)
     expect(ids).not.toContain(300001)
     expect(ids).toContain(300003)
     expect(ids).toHaveLength(points.length - 1)
+  })
+
+  it('hides found points only in the categories Hide found is on in', () => {
+    const states = new Map<number, PointState>([[300001, 'unlocked']])
+    // Chests hidden: unlocked waypoints stay.
+    expect(shownPoints(points, states, ['chests'], null)).toBe(points)
+    expect(shownPoints(points, states, ['chests', 'newGroup'], null)).toBe(points)
+    expect(
+      shownPoints(points, states, ['chests', 'teleports'], null).map((p) => p.id),
+    ).not.toContain(300001)
+  })
+
+  it('hides found markers only in the categories Hide found is on in', () => {
+    const chests = markerGroup(2, { n: Int32Array.from([1, 2]) })
+    const oculi = markerGroup(2, { n: Int32Array.from([3, 4]) })
+    const found = new Set([1, 3])
+    const hide = (g: typeof chests) => markersNotFound(g, found, null)
+    const entries = [
+      { category: 'chests', group: chests },
+      { category: 'oculi', group: oculi },
+    ]
+    const shown = hideFoundByCategory(entries, ['chests'], hide)
+    expect(Array.from(shown[0]!.n)).toEqual([2])
+    expect(shown[1]).toBe(oculi)
+    // Hide found on only in another category: every marker group as it is.
+    expect(hideFoundByCategory(entries, ['teleports'], hide)).toEqual([chests, oculi])
+    // A found chest hidden while a found waypoint stays (the user's ask).
+    const states = new Map<number, PointState>([[300001, 'unlocked']])
+    expect(shownPoints(points, states, ['chests'], null).map((p) => p.id)).toContain(300001)
   })
 
   it('says when a kind that is on is hidden by the zoom', () => {

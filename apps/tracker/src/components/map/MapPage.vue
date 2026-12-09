@@ -31,6 +31,7 @@ import {
   pointStates,
   searchPoints,
   stepLevel,
+  toggleHideFound,
   type PointState,
   type TileIndex,
 } from '@/data/map-model'
@@ -109,6 +110,7 @@ import {
   floorChoices,
   hiddenByZoom,
   hideFoundBlock,
+  hideFoundByCategory,
   keepInAreas,
   mapOfPoint,
   mapSea,
@@ -447,14 +449,21 @@ function toggleKind(kind: PointKind) {
     kinds: on ? settings.value.kinds.filter((k) => k !== kind) : [...settings.value.kinds, kind],
   })
 }
-function toggleHide() {
-  save({ ...settings.value, hideFound: !settings.value.hideFound })
+/** A flyout's category for Hide found (its group id); none for the search. */
+const categoryOf = (pick: RailPick | null) => (pick && pick !== 'search' ? pick : null)
+/** Whether Hide found is on in a category (its flyout's button shows pressed). */
+const hidesFound = (category: string | null) =>
+  !!category && settings.value.hideFoundIn.includes(category)
+/** Hide found on or off in one category only: the flyout's own group. */
+function toggleHide(category: string | null) {
+  if (!category) return
+  save({ ...settings.value, hideFoundIn: toggleHideFound(settings.value.hideFoundIn, category) })
 }
 const points = computed(() =>
   shownPoints(
     keepInAreas(data.value?.points ?? [], areaFilter.value, selected.value),
     states.value,
-    settings.value.hideFound,
+    settings.value.hideFoundIn,
     selected.value,
   ),
 )
@@ -1025,13 +1034,14 @@ const poolShown = computed<ChestPool | null>(() => {
 
 /** Which groups the canvas draws: those with a kind on, each under the region filter. */
 const filtered = new WeakMap<MarkerGroup, { key: string; group: MarkerGroup }>()
-const canvasMarkers = computed<MarkerGroup[]>(() => {
+/** The groups the canvas draws, each with its category (the own chests are the chests'). */
+const canvasEntries = computed<{ category: string; group: MarkerGroup }[]>(() => {
   const filter = areaFilter.value
   const sel = selectedMarker.value
   // The selected marker stays under a filter (as points do); only then is it part of the key.
   const keepN = filter && sel && sel.area !== 0 && !filter.has(sel.area) ? sel.n : null
   const key = `${areasHere.value.join(',')}|${keepN ?? ''}`
-  const out: MarkerGroup[] = []
+  const out: { category: string; group: MarkerGroup }[] = []
   for (const id of groupsToLoad(markerRail.value, markersOn.value)) {
     const file = mapMarkers.value.get(id)
     if (!file) continue
@@ -1040,23 +1050,28 @@ const canvasMarkers = computed<MarkerGroup[]>(() => {
       held = { key, group: markersInAreas(file, filter, keepN) }
       filtered.set(file, held)
     }
-    out.push(held.group)
+    out.push({ category: id, group: held.group })
   }
   // The own chests (no area: a region filter keeps them).
-  if (chestsOn.value && ownGroup.value.length) out.push(ownGroup.value)
+  if (chestsOn.value && ownGroup.value.length) {
+    out.push({ category: 'chests', group: ownGroup.value })
+  }
   return out
 })
-/** Hide found leaves the found markers out too (the selected one stays). */
+const canvasMarkers = computed<MarkerGroup[]>(() => canvasEntries.value.map((e) => e.group))
+/** Hide found leaves the found markers out too, in the categories it is on in (the selected one stays). */
 const hidden = new WeakMap<
   MarkerGroup,
   { found: ReadonlySet<number>; keep: number | null; group: MarkerGroup }
 >()
 const drawnMarkers = computed<MarkerGroup[]>(() => {
   const shown = shownMarks.value
-  if (!settings.value.hideFound || !shown.size) return canvasMarkers.value
+  const hideIn = settings.value.hideFoundIn
+  const entries = canvasEntries.value
+  if (!shown.size || !entries.some((e) => hideIn.includes(e.category))) return canvasMarkers.value
   const sel = selected.value === null ? null : markerNumber(selected.value)
   const keep = selectedMarker.value?.n ?? (isOwnChest(sel) ? sel : null)
-  return canvasMarkers.value.map((group) => {
+  return hideFoundByCategory(entries, hideIn, (group) => {
     let held = hidden.get(group)
     if (!held || held.found !== shown || held.keep !== keep) {
       held = { found: shown, keep, group: markersNotFound(group, shown, keep) }
@@ -1536,7 +1551,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :group="railGroup"
                 :kinds="settings.kinds"
                 :kind-name="kindName"
-                :hide-found="settings.hideFound"
+                :hide-found="hidesFound(categoryOf(flyout))"
                 :block="railMarker ? null : hideBlock"
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
@@ -1556,7 +1571,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 @kind-pick="pickKind"
                 @retry="retryMarkers"
                 @import="importOpen = true"
-                @hide="toggleHide"
+                @hide="toggleHide(categoryOf(flyout))"
                 @pick="pickResult"
                 @close="flyout = null"
                 @clear="saveAreas([])"
@@ -1701,7 +1716,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :group="sheetGroup"
         :kinds="settings.kinds"
         :kind-name="kindName"
-        :hide-found="settings.hideFound"
+        :hide-found="hidesFound(categoryOf(sheetPick))"
         :block="sheetMarker ? null : hideBlock"
         :results="results"
         :more="Math.max(0, found.length - results.length)"
@@ -1720,7 +1735,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         @kind-pick="pickKind"
         @retry="retryMarkers"
         @import="importOpen = true"
-        @hide="toggleHide"
+        @hide="toggleHide(categoryOf(sheetPick))"
         @pick="pickResult"
         @clear="saveAreas([])"
       />

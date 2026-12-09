@@ -1,4 +1,4 @@
-import { MAX_MAP_KINDS } from '@gdt/shared/settings'
+import { MAX_MAP_HIDE_FOUND, MAX_MAP_KINDS } from '@gdt/shared/settings'
 import {
   USER_SETTINGS_DEFAULTS,
   deepMerge,
@@ -258,6 +258,34 @@ describe('the map view setting', () => {
     const bad = [[3, 3], [0], [-1], [1.5], ['3'], 'x', Array.from({ length: 501 }, (_, i) => i + 1)]
     for (const areas of bad) {
       expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, areas } }).success).toBe(false)
+    }
+  })
+
+  it('takes an optional per-category Hide found list beside the flag', () => {
+    const ok = [
+      [],
+      ['chests'],
+      ['teleports', 'chests', 'aNewerGroup'],
+      Array.from({ length: MAX_MAP_HIDE_FOUND }, (_, i) => `g${i}`),
+    ]
+    for (const hideFoundIn of ok) {
+      expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, hideFoundIn } }).success).toBe(
+        true,
+      )
+    }
+    const bad = [
+      ['chests', 'chests'],
+      ['Chests'],
+      ['not a group'],
+      [''],
+      [7],
+      'chests',
+      Array.from({ length: MAX_MAP_HIDE_FOUND + 1 }, (_, i) => `g${i}`),
+    ]
+    for (const hideFoundIn of bad) {
+      expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, hideFoundIn } }).success).toBe(
+        false,
+      )
     }
   })
 })

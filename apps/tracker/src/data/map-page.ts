@@ -77,18 +77,35 @@ export function menuGroups(
 }
 
 /**
- * The points the canvas gets: Hide found leaves out the unlocked ones (a
- * teleport is "found" once unlocked), except the selected point, which
+ * The points the canvas gets: Hide found, where it is on for a kind's
+ * group (`hideIn`, the view's `hideFoundIn`), leaves out the unlocked ones
+ * (a teleport is "found" once unlocked), except the selected point, which
  * always stays. Kinds turned off are the canvas's own `kinds` (it fades them).
  */
 export function shownPoints(
   points: readonly MapPoint[],
   states: ReadonlyMap<number, PointState>,
-  hideFound: boolean,
+  hideIn: readonly string[],
   selected: number | null,
 ): readonly MapPoint[] {
-  if (!hideFound) return points
-  return points.filter((p) => p.id === selected || states.get(p.id) !== 'unlocked')
+  const hides = (kind: PointKind) => hideIn.includes(KIND_GROUP[kind])
+  if (!POINT_KINDS.some(hides)) return points
+  return points.filter(
+    (p) => p.id === selected || !hides(p.kind) || states.get(p.id) !== 'unlocked',
+  )
+}
+
+/**
+ * The marker groups the canvas gets, each in its category (its rail group;
+ * the own chests are 'chests'): `hide` (Hide found's filter) only on the
+ * groups of a category Hide found is on in (`hideIn`), the rest as they are.
+ */
+export function hideFoundByCategory<G>(
+  entries: readonly { category: string; group: G }[],
+  hideIn: readonly string[],
+  hide: (group: G) => G,
+): G[] {
+  return entries.map((e) => (hideIn.includes(e.category) ? hide(e.group) : e.group))
 }
 
 /** How many of a group's kinds are on (the rail's badge). */

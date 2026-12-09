@@ -71,6 +71,26 @@ const KEEP = [IMAGES, ASSETS, MAP, MARKERS]
 
 const isAsset = (path) => path.startsWith('/assets/')
 
+/**
+ * The site answers a path it has no file for with the app's HTML page, status
+ * 200. While a deploy rolls out, a hashed file of the new build can get that
+ * answer for a moment; kept, it would stand in for the script for good (the
+ * blank page of 2026-12-09). A hashed file is never HTML: such an answer is
+ * never kept and never used.
+ */
+const isPage = (response) => (response.headers.get('content-type') ?? '').includes('text/html')
+
+/** Fetches hashed files into the cache; any that is missing or answered by the page fails the install, which the browser tries again later. */
+async function addAssets(cache, paths) {
+  await Promise.all(
+    paths.map(async (path) => {
+      const response = await fetch(path, { cache: 'no-cache' })
+      if (!response.ok || isPage(response)) throw new Error(`not a file yet: ${path}`)
+      await cache.put(path, response)
+    }),
+  )
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -80,9 +100,10 @@ self.addEventListener('install', (event) => {
       // Only what this device doesn't hold yet: after a deploy, the changed files.
       const missing = []
       for (const path of PRECACHE.filter(isAsset)) {
-        if (!(await assets.match(path, { ignoreVary: true }))) missing.push(path)
+        const held = await assets.match(path, { ignoreVary: true })
+        if (!held || isPage(held)) missing.push(path)
       }
-      await assets.addAll(missing)
+      await addAssets(assets, missing)
     })(),
   )
 })
@@ -99,7 +120,13 @@ self.addEventListener('activate', (event) => {
       // Files of older builds this one no longer has.
       const assets = await caches.open(ASSETS)
       for (const request of await assets.keys()) {
-        if (!BUILT.has(new URL(request.url).pathname)) await assets.delete(request)
+        if (!BUILT.has(new URL(request.url).pathname)) {
+          await assets.delete(request)
+          continue
+        }
+        // The page kept under a file's name by an older worker.
+        const held = await assets.match(request, { ignoreVary: true })
+        if (held && isPage(held)) await assets.delete(request)
       }
       // Map tiles an older worker kept in IMAGES (gi-cdn is an image host too): they live in MAP now.
       const images = await caches.open(IMAGES)
@@ -176,8 +203,14 @@ async function cacheFirst(request, cacheName) {
   // A hashed file's name is its content: a Vary header (a module script's
   // Origin) never makes another copy of it.
   const hit = await cache.match(request, { ignoreVary: true })
-  if (hit) return hit
-  const response = await fetch(request)
+  const hashed = cacheName === ASSETS
+  if (hit && !(hashed && isPage(hit))) return hit
+  if (hit) await cache.delete(request, { ignoreVary: true })
+  const response = await fetch(request, hit ? { cache: 'reload' } : undefined)
+  if (hashed && isPage(response)) {
+    // Not deployed yet (or gone): an error the page can retry, never the HTML page as a script.
+    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+  }
   if (response.ok) await cache.put(request, response.clone())
   return response
 }

@@ -2053,6 +2053,9 @@ function trackedId(j: number): number | null {
 
 /** The page's panels over the map (`data-map-obstacle`), measured when they change, not per frame. */
 let free: Rect = { x0: 0, y0: 0, x1: 0, y1: 0 }
+/** The canvas less its margin, and the panels measured with `free`: the edge follows their outline. */
+let freeView: Rect = { x0: 0, y0: 0, x1: 0, y1: 0 }
+let freeObstacles: Rect[] = []
 let freeStale = true
 let freeFor = { w: 0, h: 0 }
 const observed = new Set<Element>()
@@ -2075,8 +2078,15 @@ function freeNow(): Rect {
   if (el && parent) {
     const b = el.getBoundingClientRect()
     const now = new Set<Element>()
+    const found: Element[] = []
     for (const o of parent.querySelectorAll('[data-map-obstacle]')) {
       if (el.contains(o)) continue
+      // A column of panels ("group") is as tall as the map: its panels are the obstacles, so the
+      // edge runs on past a short one (below the kinds panel, out to the rail).
+      if (o.getAttribute('data-map-obstacle') === 'group') found.push(...o.children)
+      else found.push(o)
+    }
+    for (const o of found) {
       now.add(o)
       const r = o.getBoundingClientRect()
       if (r.width > 0 && r.height > 0) {
@@ -2093,6 +2103,8 @@ function freeNow(): Rect {
     for (const o of now) if (!observed.has(o)) (obstacleSizes?.observe(o), observed.add(o))
   }
   free = freeRect(W, H, rects)
+  freeView = { x0: 8, y0: 8, x1: W - 8, y1: H - 8 }
+  freeObstacles = rects
   return free
 }
 
@@ -2147,7 +2159,8 @@ function drawEdge(g: CanvasRenderingContext2D) {
     return
   }
   const t0 = import.meta.env.DEV ? performance.now() : 0
-  layoutEdge(trackSx, trackSy, trackN, freeNow(), EDGE_SIZES, edgeScr, edge)
+  const freeBox = freeNow()
+  layoutEdge(trackSx, trackSy, trackN, freeBox, EDGE_SIZES, edgeScr, edge, freeView, freeObstacles)
   if (import.meta.env.DEV) {
     // The perf scripts read the edge's layout (the nearest-N choice, clamping, grouping) here.
     ;(globalThis as { __mapEdgeLayoutMs?: number[] }).__mapEdgeLayoutMs?.push(
@@ -2758,7 +2771,15 @@ function resize() {
   readFarthest()
   // A smaller box can't go out as far: the level follows.
   if (level > farthest) setLevel(farthest)
-  dirty()
+  // Setting the size cleared the canvas, and a frame asked for now would be drawn only after this
+  // one is shown: while the sidebar slides, every frame would be an empty map. Draw it at once.
+  if (ctx && W && H) {
+    if (needs) cancelAnimationFrame(raf)
+    needs = false
+    frame(performance.now())
+  } else {
+    dirty()
+  }
 }
 useResizeObserver(box, resize)
 

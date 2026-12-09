@@ -290,6 +290,54 @@ export function clampToEdge(
 
 const spot = new Float64Array(2)
 
+/** The space kept between an edge pin or chip and a panel (CSS px), as `freeRect`'s margin. */
+const EDGE_CLEAR = 8
+
+/** Whether a spot can be seen: inside `view` and under none of the panels. */
+function seen(x: number, y: number, view: Rect, obstacles: readonly Rect[]): boolean {
+  if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) return false
+  for (let k = 0; k < obstacles.length; k++) {
+    const o = obstacles[k]!
+    if (x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1) return false
+  }
+  return true
+}
+
+/**
+ * A pin or chip on side `s` (0 top, 1 right, 2 bottom, 3 left) of the free
+ * rectangle, at `a` along that side and `c` across it, slid outwards as far
+ * as the view and the panels beside it let it go: the free rectangle is the
+ * largest plain box, but a panel shorter than the side leaves map beside it
+ * (below the kinds panel, the map runs on to the rail), and the edge follows
+ * that outline. `half` is its size across the side, `reach` along it.
+ */
+function slideOut(
+  s: number,
+  a: number,
+  c: number,
+  half: number,
+  reach: number,
+  view: Rect,
+  obstacles: readonly Rect[],
+): number {
+  let lim =
+    s === 0 ? view.y0 + half : s === 1 ? view.x1 - half : s === 2 ? view.y1 - half : view.x0 + half
+  for (let k = 0; k < obstacles.length; k++) {
+    const o = obstacles[k]!
+    if (s % 2 === 0) {
+      if (a + reach <= o.x0 || a - reach >= o.x1) continue
+      const at = s === 0 ? o.y1 + EDGE_CLEAR + half : o.y0 - EDGE_CLEAR - half
+      if (s === 0 ? at <= c + 0.5 && at > lim : at >= c - 0.5 && at < lim) lim = at
+    } else {
+      if (a + reach <= o.y0 || a - reach >= o.y1) continue
+      const at = s === 3 ? o.x1 + EDGE_CLEAR + half : o.x0 - EDGE_CLEAR - half
+      if (s === 3 ? at <= c + 0.5 && at > lim : at >= c - 0.5 && at < lim) lim = at
+    }
+  }
+  // Never inwards of where the free rectangle put it.
+  return s === 0 || s === 3 ? Math.min(lim, c) : Math.max(lim, c)
+}
+
 /**
  * The frame's edge: of the tracked points at screen (sx[i], sy[i]) for i in
  * 0 .. count − 1, those outside `free`; the nearest `out.index.length` to
@@ -298,6 +346,12 @@ const spot = new Float64Array(2)
  * a side with more than fit keeps its nearest), the rest are counted in
  * their quarter's chip, whose target is the nearest of them. Walks the
  * points twice and allocates nothing.
+ *
+ * With `view` (the canvas less its margin) and `obstacles` (the panels), a
+ * point counts as off screen only when it is outside the view or under a
+ * panel, and each pin and chip is then slid outwards from the free
+ * rectangle's edge to the view's edge or the panel beside it (`slideOut`),
+ * so the edge follows the panels' outline.
  */
 export function layoutEdge(
   sx: ArrayLike<number>,
@@ -307,7 +361,10 @@ export function layoutEdge(
   sizes: EdgeSizes,
   scratch: EdgeScratch,
   out: EdgeLayout,
+  view?: Rect,
+  obstacles?: readonly Rect[],
 ): EdgeLayout {
+  const outline = view !== undefined && obstacles !== undefined
   const cx = (free.x0 + free.x1) / 2
   const cy = (free.y0 + free.y1) / 2
   const cap = Math.min(out.index.length, scratch.pick.length)
@@ -321,7 +378,7 @@ export function layoutEdge(
   for (let i = 0; i < count; i++) {
     const x = sx[i]!
     const y = sy[i]!
-    if (x >= free.x0 && x <= free.x1 && y >= free.y0 && y <= free.y1) continue
+    if (outline ? seen(x, y, view, obstacles) : inRect(free, x, y)) continue
     out.offscreen++
     const dx = x - cx
     const dy = y - cy
@@ -400,8 +457,11 @@ export function layoutEdge(
     const k = out.count++
     const s = side[j]!
     out.index[k] = i
-    out.x[k] = s % 2 === 0 ? along[j]! : across(s)
-    out.y[k] = s % 2 === 0 ? across(s) : along[j]!
+    const c = outline
+      ? slideOut(s, along[j]!, across(s), sizes.pad, sizes.pad, view, obstacles)
+      : across(s)
+    out.x[k] = s % 2 === 0 ? along[j]! : c
+    out.y[k] = s % 2 === 0 ? c : along[j]!
     out.angle[k] = Math.atan2(sy[i]! - cy, sx[i]! - cx)
   }
   const toChip = (i: number) => {
@@ -421,7 +481,7 @@ export function layoutEdge(
       if (chosen[i]) continue
       const x = sx[i]!
       const y = sy[i]!
-      if (x >= free.x0 && x <= free.x1 && y >= free.y0 && y <= free.y1) continue
+      if (outline ? seen(x, y, view, obstacles) : inRect(free, x, y)) continue
       toChip(i)
     }
   }
@@ -430,6 +490,17 @@ export function layoutEdge(
   for (let q = 0; q < 4; q++) {
     out.chipX[q] = q === 0 || q === 1 ? free.x1 - sizes.chipHalfW : free.x0 + sizes.chipHalfW
     out.chipY[q] = q === 0 || q === 3 ? free.y0 + sizes.chipHalfH : free.y1 - sizes.chipHalfH
+    if (outline) {
+      out.chipX[q] = slideOut(
+        q === 0 || q === 1 ? 1 : 3,
+        out.chipY[q]!,
+        out.chipX[q]!,
+        sizes.chipHalfW,
+        sizes.chipHalfH,
+        view,
+        obstacles,
+      )
+    }
   }
   return out
 }

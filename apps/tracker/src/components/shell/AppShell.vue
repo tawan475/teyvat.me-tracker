@@ -43,7 +43,14 @@ import DiscordButton from './DiscordButton.vue'
 import KofiButton from './KofiButton.vue'
 import LastSync from './LastSync.vue'
 import { t } from '@/i18n'
-import { ACCOUNT_SECTIONS, NAV_PARENT, STAFF_SECTIONS, isFunRoute, pageTitle } from './nav'
+import {
+  ACCOUNT_SECTIONS,
+  MAP_SECTION,
+  NAV_PARENT,
+  STAFF_SECTIONS,
+  isFunRoute,
+  pageTitle,
+} from './nav'
 import { tabBarPages } from '@gdt/shared/settings'
 import { NAV_COLLAPSED_KEY, useNavCollapse } from './nav-collapse'
 import SectionLabel from './SectionLabel.vue'
@@ -222,20 +229,22 @@ const sections = computed(() => {
     return ACCOUNT_SECTIONS.filter((s) => s.name !== 'account-settings').map((s) => ({
       ...s,
       key: s.label,
-      name: demoName(s.name),
+      name: s.name === MAP_SECTION ? s.name : demoName(s.name),
       label: t(`shell.nav.${s.label}`),
       to: (s.name === 'account-fun'
         ? { name: 'fun-public' }
-        : { name: demoName(s.name) }) as RouteLocationRaw,
+        : s.name === MAP_SECTION
+          ? { name: MAP_SECTION }
+          : { name: demoName(s.name) }) as RouteLocationRaw,
     }))
   }
   if (guestMode.value) {
     return ACCOUNT_SECTIONS.map((s) => ({
       ...s,
       key: s.label,
-      name: guestName(s.name),
+      name: s.name === MAP_SECTION ? s.name : guestName(s.name),
       label: t(`shell.nav.${s.label}`),
-      to: { name: guestName(s.name) } as RouteLocationRaw,
+      to: { name: s.name === MAP_SECTION ? s.name : guestName(s.name) } as RouteLocationRaw,
     }))
   }
   return currentId.value
@@ -246,7 +255,9 @@ const sections = computed(() => {
         // Fun has one address for everyone (views/FunPublicView.vue).
         to: (s.name === 'account-fun'
           ? { name: 'fun-public' }
-          : { name: s.name, params: { accountId: currentId.value } }) as RouteLocationRaw,
+          : s.name === MAP_SECTION
+            ? { name: MAP_SECTION }
+            : { name: s.name, params: { accountId: currentId.value } }) as RouteLocationRaw,
       }))
     : []
 })

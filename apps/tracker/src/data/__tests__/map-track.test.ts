@@ -286,3 +286,56 @@ describe('hover', () => {
     expect(keepsHover(10 * HOVER_SCALE + 0.1, 0, 10)).toBe(false)
   })
 })
+
+describe('the edge along the panels’ outline', () => {
+  // A 1000 × 800 canvas: a rail down the left (0-80), a panel beside it (90-400 wide, 10-350 tall).
+  const view = { x0: 8, y0: 8, x1: 992, y1: 792 }
+  const rail = { x0: 10, y0: 10, x1: 80, y1: 790 }
+  const panel = { x0: 90, y0: 10, x1: 400, y1: 350 }
+  const obstacles = [rail, panel]
+  const free = freeRect(1000, 800, obstacles)
+  const run = (points: [number, number][]) => {
+    const sx = Float64Array.from(points.map((p) => p[0]))
+    const sy = Float64Array.from(points.map((p) => p[1]))
+    const out = edgeLayout()
+    layoutEdge(
+      sx,
+      sy,
+      points.length,
+      free,
+      EDGE_SIZES,
+      edgeScratch(points.length),
+      out,
+      view,
+      obstacles,
+    )
+    return out
+  }
+
+  it('keeps a pin beside the panel at the panel’s height and beside the rail below it', () => {
+    expect(free.x0).toBe(408)
+    const out = run([
+      [-500, 200],
+      [-500, 600],
+    ])
+    expect(out.count).toBe(2)
+    const at = (i: number) => {
+      const k = Array.from(out.index.slice(0, out.count)).indexOf(i)
+      return [out.x[k]!, out.y[k]!]
+    }
+    expect(at(0)[0]).toBe(panel.x1 + 8 + EDGE_SIZES.pad)
+    expect(at(1)[0]).toBe(rail.x1 + 8 + EDGE_SIZES.pad)
+  })
+
+  it('counts a point on the map below the panel as seen, and one under the panel as not', () => {
+    expect(run([[200, 600]]).offscreen).toBe(0)
+    const under = run([[200, 200]])
+    expect(under.offscreen).toBe(1)
+    expect(under.count).toBe(1)
+  })
+
+  it('slides to the view’s edge where no panel is', () => {
+    const out = run([[5000, 400]])
+    expect(out.x[0]).toBe(view.x1 - EDGE_SIZES.pad)
+  })
+})

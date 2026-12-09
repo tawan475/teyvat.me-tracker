@@ -85,7 +85,9 @@ provideAccount(
 
 /** The owner's sidebar, but Manage (their settings, keys and sharing). */
 const tabs = computed(() =>
-  ACCOUNT_SECTIONS.filter((s) => s.name !== 'account-settings').map((s) => ({
+  ACCOUNT_SECTIONS.filter(
+    (s) => s.name !== 'account-settings' && s.name.startsWith('account-'),
+  ).map((s) => ({
     value: s.name.slice('account-'.length) as InspectView,
     label: t(`shell.nav.${s.label}`),
   })),

@@ -3,6 +3,8 @@ import { encodeChestStore, handChest, toBase64, type ChestRecord } from '@gdt/sh
 import { MarkQueue, type MarkTimers } from '../map-marks'
 import {
   CHEST_MATCH_DISTANCE,
+  REMARKABLE_LOOK,
+  chestLook,
   OWN_CHEST_BASE,
   OWN_KIND_BASE,
   afterFailedChange,
@@ -296,8 +298,22 @@ describe('what the map shows', () => {
     expect([...closedByCapture(records, match)]).toEqual([2])
   })
 
-  it('draws own chests at their spot with the kind of their tier (5: the Luxurious look)', () => {
-    const seed: MarkerKind[] = [1, 2, 3, 4].map((tier) => ({
+  it('names an own chest as the game does, not by its model level', () => {
+    // An older level-4 model is a Precious Chest (the user's Dadaupa Gorge chest), level 5 Luxurious.
+    expect(chestLook({ tier: 4, gadget: 70211121 })).toBe(3)
+    expect(chestLook({ tier: 5, gadget: 70211031 })).toBe(4)
+    expect(chestLook({ tier: 4, gadget: 70211150 })).toBe(REMARKABLE_LOOK)
+    // The 7.0 models: level 4 is Luxurious or Remarkable, level 3 Precious.
+    expect(chestLook({ tier: 4, gadget: 73174104 })).toBe(4)
+    expect(chestLook({ tier: 4, gadget: 73174106 })).toBe(REMARKABLE_LOOK)
+    expect(chestLook({ tier: 3, gadget: 73174102 })).toBe(3)
+    // No gadget id sent: the older models' rule.
+    expect(chestLook({ tier: 4, gadget: 0 })).toBe(3)
+    expect(chestLook({ tier: 1, gadget: 0 })).toBe(1)
+  })
+
+  it('draws own chests at their spot with the kind of their look', () => {
+    const tiered: MarkerKind[] = [1, 2, 3, 4].map((tier) => ({
       id: tier,
       group: 'chests',
       ref: `chest.t${tier}`,
@@ -308,20 +324,22 @@ describe('what the map shows', () => {
       round: false,
       n: 1,
     }))
+    const { tier: _tier, ...plain } = tiered[0]!
+    const seed: MarkerKind[] = [...tiered, { ...plain, id: 9, ref: 'chest.remarkable' }]
     const { kinds, seedOf } = ownChestKinds({ kinds: seed })
     expect(kinds.map((k) => [k.id, k.tier])).toEqual([
       [OWN_KIND_BASE + 1, 1],
       [OWN_KIND_BASE + 2, 2],
       [OWN_KIND_BASE + 3, 3],
       [OWN_KIND_BASE + 4, 4],
-      [OWN_KIND_BASE + 5, 4],
+      [OWN_KIND_BASE + 5, undefined],
     ])
-    expect(seedOf.get(OWN_KIND_BASE + 5)?.id).toBe(4)
+    expect(seedOf.get(OWN_KIND_BASE + 5)?.id).toBe(9)
     expect(kinds.every((k) => k.ref.startsWith('chest.'))).toBe(true)
     const own = [record(5, 6, { tier: 5 }), record(7, 8, { tier: 2 })]
     const g = ownChestGroup(own, [0, 1], kinds)
     expect([...g.n]).toEqual([OWN_CHEST_BASE, OWN_CHEST_BASE + 1])
-    expect([...g.kind]).toEqual([OWN_KIND_BASE + 5, OWN_KIND_BASE + 2])
+    expect([...g.kind]).toEqual([OWN_KIND_BASE + 4, OWN_KIND_BASE + 2])
     expect([g.x[0], g.z[0], g.area[0]]).toEqual([5, 6, 0])
     expect(isOwnChest(OWN_CHEST_BASE + 1)).toBe(true)
     expect(isOwnChest(42)).toBe(false)

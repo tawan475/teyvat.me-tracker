@@ -70,7 +70,7 @@ function prefetch() {
   const name = String(route.name ?? '').replace(/^demo-/, 'account-')
   const index = ACCOUNT_SECTIONS.findIndex((s) => s.name === name)
   for (const section of [ACCOUNT_SECTIONS[index - 1], ACCOUNT_SECTIONS[index + 1]]) {
-    if (index >= 0 && section) {
+    if (index >= 0 && section?.name.startsWith('account-')) {
       prefetchRoute(router, { name: section.name.replace(/^account-/, 'demo-') })
     }
   }

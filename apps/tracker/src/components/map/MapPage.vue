@@ -73,6 +73,7 @@ import { foundByKind, markersNotFound } from '@/data/map-marks'
 import {
   CHEST_GROUPS,
   OWN_KIND_BASE,
+  chestLook,
   bulkBlock,
   bulkPick,
   chestCandidates,
@@ -1385,14 +1386,14 @@ const markerDetail = computed(() => {
 })
 
 /**
- * An own chest's card: its tier's look and name, its map, no comments and
+ * An own chest's card: its look and name (`chestLook`), its map, no comments and
  * no Share (it has no public id).
  */
 const ownDetail = computed(() => {
   const record = selectedOwn.value
   const on = map.value
   if (!record || !on) return null
-  const kind = canvasKinds.value?.byId.get(OWN_KIND_BASE + record.tier)
+  const kind = canvasKinds.value?.byId.get(OWN_KIND_BASE + chestLook(record))
   if (!kind) return null
   const tile = markerTile(kind)
   const seed = ownKinds.value.seedOf.get(kind.id)
@@ -1580,7 +1581,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           <!-- data-map-obstacle: Track left's edge keeps clear of what is marked so (MapCanvas measures it). -->
           <div
             v-if="wide"
-            data-map-obstacle
+            data-map-obstacle="group"
             class="pointer-events-none absolute top-4 bottom-4 left-4 z-10 flex items-start gap-2"
           >
             <!-- The rail scrolls when its groups pass the map's height (13 marker groups). -->
@@ -1654,7 +1655,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
 
           <!-- Right edge: the region panel (desktop), zoom, then the floor picker while a layer group is in view. -->
           <div
-            data-map-obstacle
+            data-map-obstacle="group"
             class="pointer-events-none absolute top-3 right-3 bottom-3 z-10 flex flex-col items-end gap-1.5 lg:top-4 lg:bottom-4"
             :class="wide && detail ? 'lg:right-[24.75rem]' : 'lg:right-4'"
           >

@@ -253,7 +253,8 @@ function target(entry: SearchEntry): RouteLocationRaw {
     case 'page':
       if (entry.key.startsWith('tab:'))
         return { name: 'account-collections', params: { ...params, tab: entry.key.slice(4) } }
-      if (entry.key === 'home' || entry.key.startsWith('settings')) return { name: entry.key }
+      if (entry.key === 'home' || entry.key === 'map-public' || entry.key.startsWith('settings'))
+        return { name: entry.key }
       return { name: entry.key, params }
   }
 }

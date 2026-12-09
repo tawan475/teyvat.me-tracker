@@ -82,7 +82,7 @@ function prefetch() {
   if (savingData()) return
   const index = ACCOUNT_SECTIONS.findIndex((s) => s.name === route.name)
   for (const section of [ACCOUNT_SECTIONS[index - 1], ACCOUNT_SECTIONS[index + 1]]) {
-    if (index >= 0 && section) {
+    if (index >= 0 && section?.name.startsWith('account-')) {
       prefetchRoute(router, { name: section.name, params: { accountId: accountId.value } })
     }
   }

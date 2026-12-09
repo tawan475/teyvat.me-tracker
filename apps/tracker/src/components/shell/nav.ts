@@ -11,6 +11,7 @@ import {
   History,
   LayoutDashboard,
   Library,
+  Map,
   MessageSquare,
   Package,
   ScrollText,
@@ -44,6 +45,9 @@ export interface AccountSection {
   primary?: boolean
 }
 
+/** The map's entry among the sections: the public route itself. */
+export const MAP_SECTION = 'map-public'
+
 /** The sections of one Genshin account, in navigation order. */
 export const ACCOUNT_SECTIONS: AccountSection[] = [
   { name: 'account-overview', label: 'overview', icon: LayoutDashboard, primary: true },
@@ -53,6 +57,8 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
   { name: 'account-materials', label: 'materials', icon: Package, primary: true },
   { name: 'account-planner', label: 'planner', icon: ClipboardList, primary: true },
   { name: 'account-collections', label: 'collections', icon: Library },
+  // The map is `/map` for everyone (views/MapPublicView.vue): the one entry that is no `account-` route.
+  { name: MAP_SECTION, label: 'map', icon: Map },
   { name: 'account-endgame', label: 'endgame', icon: Castle },
   { name: 'account-fun', label: 'fun', icon: Dices },
   { name: 'account-wishes', label: 'wishes', icon: Sparkles },
@@ -68,7 +74,7 @@ export const NAV_PARENT: Readonly<Record<string, string>> = {
   'fun-public-boss-randomizer': 'account-fun',
   'fun-public-challenge-cards': 'account-fun',
   'fun-public-wheel': 'account-fun',
-  // The map is `/map` for everyone (views/MapPublicView.vue); no section of its own, so none lit.
+  // The map is `/map` for everyone (views/MapPublicView.vue), lit as its own entry.
   'map-public': 'map-public',
 }
 

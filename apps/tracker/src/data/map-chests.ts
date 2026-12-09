@@ -200,17 +200,44 @@ export const isOwnChest = (n: number | null): n is number =>
 
 const MAX_OWN = 1_147_483_647
 
-/** The own chests' kinds: ids from here (kinds.json's ids stay far below), one per stored tier 1..5. */
+/** The own chests' kinds: ids from here (kinds.json's ids stay far below), one per look 1..5. */
 export const OWN_KIND_BASE = 0xff00
 
-/** The seed tiered kind an own chest of Capture tier `tier` looks like: 5 (`_Lv5`) takes the Luxurious look. */
-const lookTier = (tier: number) => Math.min(Math.max(tier, 1), 4)
+/** An own chest's looks: the seed's four tiers, then Remarkable. */
+export const REMARKABLE_LOOK = 5
 
 /**
- * One drawable kind per stored tier (1..5), each a copy of the seed chest
- * kind of that look (its icon, host and fit; group `chests`, a `chest.` ref
- * so an opened one draws the open chest), and which seed kind it copies (its
- * name). Empty when the seed has no tiered chest kinds.
+ * Gadget ids whose level-4 model the game calls something other than
+ * Precious (GadgetExcelConfigData's interact name, 7.2): the two older
+ * Remarkable models and the 7.0 models, where level 4 is Luxurious or
+ * Remarkable. A later version's new models are not here until added: the
+ * lasting fix is a gadget → kind table in the game data.
+ */
+const REMARKABLE_GADGETS: ReadonlySet<number> = new Set([
+  70211150, 70211151, 73174106, 73174107, 73174133, 73174134,
+])
+const LUXURIOUS_LV4_GADGETS: ReadonlySet<number> = new Set([73174104, 73174105, 73174131, 73174132])
+
+/**
+ * What the game calls an own chest: 1 Common, 2 Exquisite, 3 Precious,
+ * 4 Luxurious, 5 Remarkable. Capture's `tier` is only the model's level, and
+ * the game's names do not follow it: on every model but the 7.0 ones level 4
+ * is a Precious Chest and level 5 the Luxurious one (a level-4 chest used to
+ * be shown as Luxurious: the user's report of 2026-12-09).
+ */
+export function chestLook(record: Pick<ChestRecord, 'tier' | 'gadget'>): number {
+  if (REMARKABLE_GADGETS.has(record.gadget)) return REMARKABLE_LOOK
+  if (record.tier >= 5) return 4
+  if (record.tier === 4) return LUXURIOUS_LV4_GADGETS.has(record.gadget) ? 4 : 3
+  return Math.max(record.tier, 1)
+}
+
+/**
+ * One drawable kind per look (1..5, `chestLook`), each a copy of the seed
+ * chest kind of that look (its icon, host and fit; group `chests`, a
+ * `chest.` ref so an opened one draws the open chest; Remarkable copies the
+ * seed's `chest.remarkable`), and which seed kind it copies (its name).
+ * Empty when the seed has no such chest kinds.
  */
 export function ownChestKinds(kinds: Pick<MarkerKinds, 'kinds'>): {
   kinds: MarkerKind[]
@@ -218,11 +245,14 @@ export function ownChestKinds(kinds: Pick<MarkerKinds, 'kinds'>): {
 } {
   const out: MarkerKind[] = []
   const seedOf = new Map<number, MarkerKind>()
-  for (let tier = 1; tier <= 5; tier++) {
-    const seed = kinds.kinds.find((k) => k.group === 'chests' && k.tier === lookTier(tier))
+  for (let look = 1; look <= REMARKABLE_LOOK; look++) {
+    const seed =
+      look === REMARKABLE_LOOK
+        ? kinds.kinds.find((k) => k.ref === 'chest.remarkable')
+        : kinds.kinds.find((k) => k.group === 'chests' && k.tier === look)
     if (!seed) continue
-    const id = OWN_KIND_BASE + tier
-    out.push({ ...seed, id, ref: `chest.own-${tier}`, tier: lookTier(tier), n: 0 })
+    const id = OWN_KIND_BASE + look
+    out.push({ ...seed, id, ref: `chest.own-${look}`, n: 0 })
     seedOf.set(id, seed)
   }
   return { kinds: out, seedOf }
@@ -230,9 +260,9 @@ export function ownChestKinds(kinds: Pick<MarkerKinds, 'kinds'>): {
 
 /**
  * The own chests as a marker group the canvas draws like the others:
- * numbers OWN_CHEST_BASE + i (i into `own`), the kind of their tier, their
+ * numbers OWN_CHEST_BASE + i (i into `own`), the kind of their look, their
  * exact position, the surface, no area (so a region filter keeps them).
- * Records of a tier with no kind are left out.
+ * Records of a look with no kind are left out.
  */
 export function ownChestGroup(
   records: readonly ChestRecord[],
@@ -240,15 +270,15 @@ export function ownChestGroup(
   kinds: readonly MarkerKind[],
 ): MarkerGroup {
   const has = new Set(kinds.map((k) => k.id))
-  const keep = own.filter((c) => has.has(OWN_KIND_BASE + records[c]!.tier))
+  const keep = own.filter((c) => has.has(OWN_KIND_BASE + chestLook(records[c]!)))
   const group = markerGroup(keep.length)
   // Numbers by position in `own`, so they ascend (findMarker searches by halves).
   let at = 0
   for (let i = 0; i < own.length; i++) {
     const r = records[own[i]!]!
-    if (!has.has(OWN_KIND_BASE + r.tier)) continue
+    if (!has.has(OWN_KIND_BASE + chestLook(r))) continue
     group.n[at] = OWN_CHEST_BASE + i
-    group.kind[at] = OWN_KIND_BASE + r.tier
+    group.kind[at] = OWN_KIND_BASE + chestLook(r)
     group.x[at] = r.x
     group.z[at] = r.z
     at++

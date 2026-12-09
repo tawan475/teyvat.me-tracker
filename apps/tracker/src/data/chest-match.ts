@@ -4,8 +4,14 @@
  * runs it as well as the page: no imports, nothing but numbers in and out.
  */
 
-/** A chest and a marker are one when they are at most this far apart (game units, x/z). */
-export const CHEST_MATCH_DISTANCE = 12
+/**
+ * A chest and a marker are one when they are at most this far apart (game
+ * units, x/z). 12 until 2026-12-09: on a real account 9 chests then sat
+ * 12-14.4 units from their marker of the same kind and were shown as chests
+ * of their own (one of them the user's report); nothing more matched between
+ * 16 and 20, and the nearest-by-far and mutual rules still decide.
+ */
+export const CHEST_MATCH_DISTANCE = 16
 
 /** The grid's cell: twice the match distance, so the 3×3 cells around a spot hold all within it twice over. */
 const CELL = CHEST_MATCH_DISTANCE * 2

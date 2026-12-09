@@ -6,8 +6,9 @@
 //                                                          differs from the owner's switch
 //   pnpm --filter @gdt/tracker admin:pool --apply         bring them to it (the switch's reconcile)
 //   pnpm --filter @gdt/tracker admin:pool --rebuild [--scene <id> ...] [--apply]
-//        recompute both pool tables from every pooled row and write only the differences
-//        (after a rollback to a Worker older than 1.21.3, or a vandal's rows taken out)
+//        recompute the pool tables (per chest and per chest type) from every pooled row
+//        and write only the differences (after a rollback to a Worker older than 1.21.3,
+//        or than the version that ships the chest types, or a vandal's rows taken out)
 //   ... --local                                           the dev databases instead
 //
 // Needs wrangler signed in (`wrangler login`), or on a server
@@ -83,6 +84,8 @@ try {
     )
     console.log(`Pool chest rows that differed: ${report.chests}`)
     console.log(`Pool item rows that differed: ${report.items}`)
+    console.log(`Chest type rows that differed: ${report.types}`)
+    console.log(`Chest type amount rows that differed: ${report.amounts}`)
     if (report.skipped.length) {
       console.log(`Scenes left as they are (unreadable row or busy): ${report.skipped.join(', ')}`)
     }

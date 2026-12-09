@@ -6,11 +6,14 @@
  *   owner's switch goes through the switch's own row reconcile
  *   (reconcileRow). This counts the rows 1.21.1 / 1.21.2 wrote (`pooled`
  *   0 while their owners share) and finishes a switch whose reconcile died.
- * - rebuildPool: what both pool tables should hold, computed scene by scene
- *   from every `pooled = 1` row, and only the differences written (counts,
- *   `lo` / `hi`, position and gadget). Repair after a rollback to a Worker
- *   older than 1.21.3 (which writes and deletes chest rows without the pool)
- *   or after a vandal's rows were taken out.
+ * - rebuildPool: what the four pool tables should hold (per chest:
+ *   `map_pool_chests`, `map_pool_items`; per chest type: `map_pool_types`,
+ *   `map_pool_amounts`), computed scene by scene from every `pooled = 1`
+ *   row, and only the differences written (counts, `lo` / `hi`, position and
+ *   gadget). Repair after a rollback to a Worker older than 1.21.3 (which
+ *   writes and deletes chest rows without the pool) or than the version that
+ *   ships the chest types (which writes them without the type figures), or
+ *   after a vandal's rows were taken out.
  *
  * Both are dry runs unless `apply`. A scene's rebuild is written in one batch
  * guarded on the scene's pooled rows being what was read (a write meanwhile
@@ -18,7 +21,7 @@
  * traffic. Prints nothing per player: counts only.
  */
 
-import { decodeChestStore, sceneContribution } from '@gdt/shared'
+import { decodeChestStore, sceneContribution, typeSums } from '@gdt/shared'
 import { blobBytes } from '../lib/blob-bytes'
 import { isPoolConflict, jsonPieces, reconcileRow } from './map-pool'
 
@@ -94,6 +97,10 @@ export interface RebuildReport {
   chests: number
   /** Pool item rows that differ. */
   items: number
+  /** Chest type rows (`map_pool_types`) that differ. */
+  types: number
+  /** Chest type amount rows (`map_pool_amounts`) that differ. */
+  amounts: number
   /** Scenes left as they are: a pooled row this code cannot read, or busy three times. */
   skipped: number[]
 }
@@ -139,12 +146,20 @@ export async function rebuildPool(
     const { results } = await map
       .prepare(
         `SELECT scene FROM map_chests WHERE pooled = 1 UNION SELECT scene FROM map_pool_chests
-         UNION SELECT scene FROM map_pool_items ORDER BY 1`,
+         UNION SELECT scene FROM map_pool_items UNION SELECT scene FROM map_pool_types
+         UNION SELECT scene FROM map_pool_amounts ORDER BY 1`,
       )
       .all<{ scene: number }>()
     scenes = results.map((r) => Number(r.scene))
   }
-  const report: RebuildReport = { scenes: scenes.length, chests: 0, items: 0, skipped: [] }
+  const report: RebuildReport = {
+    scenes: scenes.length,
+    chests: 0,
+    items: 0,
+    types: 0,
+    amounts: 0,
+    skipped: [],
+  }
   for (const scene of scenes) {
     let done = false
     for (let attempt = 0; attempt < TRIES && !done; attempt++) {
@@ -153,6 +168,8 @@ export async function rebuildPool(
       if (outcome === 'busy') continue
       report.chests += outcome.chests
       report.items += outcome.items
+      report.types += outcome.types
+      report.amounts += outcome.amounts
       done = true
     }
     if (!done) report.skipped.push(scene)
@@ -164,9 +181,13 @@ async function rebuildScene(
   map: D1Database,
   scene: number,
   apply: boolean,
-): Promise<{ chests: number; items: number } | 'unreadable' | 'busy'> {
+): Promise<RebuildCounts | 'unreadable' | 'busy'> {
   const chests = new Map<string, ChestWant>()
   const items = new Map<string, ItemWant>()
+  /** `gadget:look` → [openings, players]. */
+  const types = new Map<string, [number, number]>()
+  /** `gadget:look:item:bucket` → [n, total]. */
+  const amounts = new Map<string, [number, number]>()
   const print: Fingerprint = { count: 0, ids: 0, bytes: 0, times: 0 }
   let after = 0
   for (;;) {
@@ -190,7 +211,16 @@ async function rebuildScene(
         console.warn('pool_rebuild_unreadable', JSON.stringify({ scene }))
         return 'unreadable'
       }
-      for (const [chest, part] of sceneContribution(scene, records)) {
+      const parts = sceneContribution(scene, records)
+      for (const [key, sum] of typeSums(parts)) {
+        const want = types.get(key) ?? [0, 0]
+        types.set(key, [want[0] + sum.openings, want[1] + 1])
+        for (const [k, [n, total]] of sum.amounts) {
+          const got = amounts.get(`${key}:${k}`) ?? [0, 0]
+          amounts.set(`${key}:${k}`, [got[0] + n, got[1] + total])
+        }
+      }
+      for (const [chest, part] of parts) {
         const want = chests.get(chest) ?? { seen: 0, opened: 0, places: [] }
         want.seen += part.seen
         want.opened += part.opened
@@ -209,12 +239,18 @@ async function rebuildScene(
       }
     }
   }
-  const [heldChests, heldItems] = await map.batch<Record<string, unknown>>([
+  const [heldChests, heldItems, heldTypes, heldAmounts] = await map.batch<Record<string, unknown>>([
     map
       .prepare('SELECT chest, x, y, z, gadget, seen, opened FROM map_pool_chests WHERE scene = ?1')
       .bind(scene),
     map
       .prepare('SELECT chest, item, n, total, lo, hi FROM map_pool_items WHERE scene = ?1')
+      .bind(scene),
+    map
+      .prepare('SELECT gadget, look, openings, players FROM map_pool_types WHERE scene = ?1')
+      .bind(scene),
+    map
+      .prepare('SELECT gadget, look, item, bucket, n, total FROM map_pool_amounts WHERE scene = ?1')
       .bind(scene),
   ])
   const chestUpserts: unknown[][] = []
@@ -264,11 +300,35 @@ async function rebuildScene(
     if (!heldItemKeys.has(key)) itemUpserts.push(itemRow(scene, key, want))
   }
 
-  const outcome = {
+  const typeRows = diffRows(
+    scene,
+    types,
+    heldTypes!.results.map((r) => [
+      `${r.gadget}:${r.look}`,
+      [Number(r.openings), Number(r.players)],
+    ]),
+  )
+  const amountRows = diffRows(
+    scene,
+    amounts,
+    heldAmounts!.results.map((r) => [
+      `${r.gadget}:${r.look}:${r.item}:${r.bucket}`,
+      [Number(r.n), Number(r.total)],
+    ]),
+  )
+
+  const outcome: RebuildCounts = {
     chests: chestUpserts.length + chestDeletes.length,
     items: itemUpserts.length + itemDeletes.length,
+    types: typeRows.upserts.length + typeRows.deletes.length,
+    amounts: amountRows.upserts.length + amountRows.deletes.length,
   }
-  if (!apply || (outcome.chests === 0 && outcome.items === 0)) return outcome
+  if (
+    !apply ||
+    (outcome.chests === 0 && outcome.items === 0 && outcome.types === 0 && outcome.amounts === 0)
+  ) {
+    return outcome
+  }
   const statements: D1PreparedStatement[] = [
     // The guard: a pooled row written meanwhile fails this insert (no key), and the batch.
     map
@@ -328,6 +388,54 @@ async function rebuildScene(
         .bind(piece),
     )
   }
+  for (const piece of typeRows.upserts.length ? jsonPieces(typeRows.upserts) : []) {
+    statements.push(
+      map
+        .prepare(
+          `INSERT INTO map_pool_types (scene, gadget, look, openings, players)
+           SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4
+             FROM json_each(?1) AS j WHERE true
+           ON CONFLICT (scene, gadget, look) DO UPDATE SET openings = excluded.openings,
+             players = excluded.players`,
+        )
+        .bind(piece),
+    )
+  }
+  for (const piece of typeRows.deletes.length ? jsonPieces(typeRows.deletes) : []) {
+    statements.push(
+      map
+        .prepare(
+          `DELETE FROM map_pool_types WHERE (scene, gadget, look) IN
+             (SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2 FROM json_each(?1) AS j)`,
+        )
+        .bind(piece),
+    )
+  }
+  for (const piece of amountRows.upserts.length ? jsonPieces(amountRows.upserts) : []) {
+    statements.push(
+      map
+        .prepare(
+          `INSERT INTO map_pool_amounts (scene, gadget, look, item, bucket, n, total)
+           SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4,
+                  j.value ->> 5, j.value ->> 6
+             FROM json_each(?1) AS j WHERE true
+           ON CONFLICT (scene, gadget, look, item, bucket) DO UPDATE SET n = excluded.n,
+             total = excluded.total`,
+        )
+        .bind(piece),
+    )
+  }
+  for (const piece of amountRows.deletes.length ? jsonPieces(amountRows.deletes) : []) {
+    statements.push(
+      map
+        .prepare(
+          `DELETE FROM map_pool_amounts WHERE (scene, gadget, look, item, bucket) IN
+             (SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4
+                FROM json_each(?1) AS j)`,
+        )
+        .bind(piece),
+    )
+  }
   try {
     await map.batch(statements)
   } catch (error) {
@@ -335,6 +443,37 @@ async function rebuildScene(
     throw error
   }
   return outcome
+}
+
+interface RebuildCounts {
+  chests: number
+  items: number
+  types: number
+  amounts: number
+}
+
+/**
+ * Rows keyed by `a:b:…` (numbers) whose two counts differ from the held
+ * ones: the upserts ([scene, …key, first, second]) and the held keys no
+ * pooled row gives any more (deletes: [scene, …key]).
+ */
+function diffRows(
+  scene: number,
+  want: ReadonlyMap<string, [number, number]>,
+  held: [string, [number, number]][],
+): { upserts: unknown[][]; deletes: unknown[][] } {
+  const upserts: unknown[][] = []
+  const deletes: unknown[][] = []
+  const keyOf = (key: string) => key.split(':').map(Number)
+  const seen = new Set<string>()
+  for (const [key, [a, b]] of held) {
+    seen.add(key)
+    const w = want.get(key)
+    if (!w) deletes.push([scene, ...keyOf(key)])
+    else if (w[0] !== a || w[1] !== b) upserts.push([scene, ...keyOf(key), ...w])
+  }
+  for (const [key, w] of want) if (!seen.has(key)) upserts.push([scene, ...keyOf(key), ...w])
+  return { upserts, deletes }
 }
 
 function itemRow(scene: number, key: string, want: ItemWant): unknown[] {

@@ -1,5 +1,6 @@
 /**
- * The chests' shared figures in gdt-map (`map_pool_chests`, `map_pool_items`;
+ * The chests' shared figures in gdt-map (`map_pool_chests`, `map_pool_items`
+ * per chest; `map_pool_types`, `map_pool_amounts` per chest type and scene;
  * `@gdt/shared` map-pool.ts; README "Map marks and chests"): totals over
  * every `map_chests` row whose owner shares (user setting `mapShare`).
  *
@@ -129,8 +130,9 @@ export function jsonPieces(rows: readonly unknown[][], max = POOL_PIECE_BYTES): 
  * `delta` (one or several rows of `accountId`) as statements, guarded on
  * `guards`. Nothing when the delta is empty (the rows' writes then carry
  * only `pooled`, and their own guard on it). Counts as one statement per pool
- * table, plus one DELETE per table only when a chest's or an item's part
- * left; more only when a table's difference is past POOL_PIECE_BYTES (one
+ * table with a difference (the chests one always: it carries the guard),
+ * plus one DELETE per table only when a chest's, an item's, a type's or an
+ * amount bucket's part left; more only when a table's difference is past POOL_PIECE_BYTES (one
  * statement per piece). The first chests statement carries the guard.
  */
 export function poolStatements(
@@ -186,7 +188,67 @@ export function poolStatements(
       )
     }
   }
+  if (delta.types.length) {
+    const rows = delta.types.map((d) => [d.s, d.g, d.l, d.o, d.p])
+    for (const piece of jsonPieces(rows)) {
+      head.push(
+        map
+          .prepare(
+            `INSERT INTO map_pool_types (scene, gadget, look, openings, players)
+             SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4
+               FROM json_each(?1) AS j WHERE true
+             ON CONFLICT (scene, gadget, look) DO UPDATE SET openings = openings + excluded.openings,
+               players = players + excluded.players`,
+          )
+          .bind(piece),
+      )
+    }
+  }
+  if (delta.amounts.length) {
+    const rows = delta.amounts.map((d) => [d.s, d.g, d.l, d.i, d.b, d.n, d.t])
+    for (const piece of jsonPieces(rows)) {
+      head.push(
+        map
+          .prepare(
+            `INSERT INTO map_pool_amounts (scene, gadget, look, item, bucket, n, total)
+             SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4,
+                    j.value ->> 5, j.value ->> 6
+               FROM json_each(?1) AS j WHERE true
+             ON CONFLICT (scene, gadget, look, item, bucket) DO UPDATE SET n = n + excluded.n,
+               total = total + excluded.total`,
+          )
+          .bind(piece),
+      )
+    }
+  }
   const tail: D1PreparedStatement[] = []
+  if (delta.typeLeaves) {
+    const keys = delta.types.filter((d) => d.p < 0).map((d) => [d.s, d.g, d.l])
+    for (const piece of jsonPieces(keys)) {
+      tail.push(
+        map
+          .prepare(
+            `DELETE FROM map_pool_types WHERE openings <= 0 AND (scene, gadget, look) IN
+               (SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2 FROM json_each(?1) AS j)`,
+          )
+          .bind(piece),
+      )
+    }
+  }
+  if (delta.amountLeaves) {
+    const keys = delta.amounts.filter((d) => d.n < 0).map((d) => [d.s, d.g, d.l, d.i, d.b])
+    for (const piece of jsonPieces(keys)) {
+      tail.push(
+        map
+          .prepare(
+            `DELETE FROM map_pool_amounts WHERE n <= 0 AND (scene, gadget, look, item, bucket) IN
+               (SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4
+                  FROM json_each(?1) AS j)`,
+          )
+          .bind(piece),
+      )
+    }
+  }
   if (delta.itemLeaves) {
     const keys = delta.items.filter((d) => d.n < 0).map((d) => [d.s, d.c, d.i])
     for (const piece of jsonPieces(keys)) {
@@ -442,11 +504,18 @@ export async function reconcileUserPool(
 // ------------------------------------------------------------------ reads
 
 /** The scene's chests seen by at least `min` players (GET /api/map/pool/:scene). */
-export const POOL_LIST_SQL = `SELECT chest, x, y, z, seen, opened FROM map_pool_chests
+export const POOL_LIST_SQL = `SELECT chest, x, y, z, seen, opened, gadget FROM map_pool_chests
   WHERE scene = ?1 AND seen >= ?2 ORDER BY chest`
 
 /** One chest's figures and items (GET /api/map/pool/:scene/:chest). */
 export const POOL_CHEST_SQL =
-  'SELECT seen, opened FROM map_pool_chests WHERE scene = ?1 AND chest = ?2'
+  'SELECT seen, opened, gadget FROM map_pool_chests WHERE scene = ?1 AND chest = ?2'
 export const POOL_ITEMS_SQL = `SELECT item, n, lo, hi FROM map_pool_items
   WHERE scene = ?1 AND chest = ?2 AND n > 0 ORDER BY n DESC, item`
+
+/** Every scene's part of every chest type (GET /api/map/pool/types; one row per scene and type). */
+export const POOL_TYPES_SQL =
+  'SELECT scene, gadget, look, openings, players FROM map_pool_types WHERE openings > 0'
+/** The chest types' amount buckets summed over the scenes. */
+export const POOL_AMOUNTS_SQL = `SELECT gadget, look, item, bucket, sum(n) AS n, sum(total) AS total
+  FROM map_pool_amounts GROUP BY gadget, look, item, bucket HAVING sum(n) > 0`

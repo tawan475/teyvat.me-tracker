@@ -1065,8 +1065,10 @@ equal the sum of the stores that count; `map_chests.pooled` says whether a
 row's part is in; every statement that writes or deletes a `map_chests` row
 also carries `AND pooled = <as read>`, so a switch reconcile that lands between
 a write's read and its batch makes the write miss and read again. An upload
-that changes no chest adds no statement; an ordinary one that does adds 3 (4
-when a chest's part leaves entirely); a difference past 400 KB of JSON
+that changes no chest adds no statement; an ordinary one that does takes 3
+(the row's write, chests, items), 5 when an opening changes (the chest types'
+two tables below), plus one delete per table whose rows may reach zero when a
+part leaves; a difference past 400 KB of JSON
 (`POOL_PIECE_BYTES`, a row of thousands of openings leaving) is cut into
 pieces, one statement each, in the same batch. One opening counts at most
 `POOL_MAX_ITEMS` = 16 pooled items (the lowest ids) and no item above
@@ -1079,15 +1081,39 @@ back, row by row in `waitUntil` after the settings answer; a row that fails
 keeps `pooled` true to what was applied (the next upload or toggle finishes
 it). A shared account follows its owner's switch.
 **Reading:** `GET /api/map/pool/:scene` (`{chests: [chest, x, y, z, seen,
-opened][]}`, only chests seen by at least `POOL_MIN_PLAYERS` = 3) and
+opened, gadget][]}`, every chest a counted Capture saw: `POOL_LIST_MIN_SEEN`
+= 1; `gadget` appended with the chest types) and
 `GET /api/map/pool/:scene/:chest` (`{seen, opened, items: [item, n, lo,
-hi][]}`, items only once 3 opened it); public, no names or accounts, one
-query / one batch of two, kept an hour in the Worker's `caches.default`
+hi][], gadget}`, items from the first opening: `POOL_ITEMS_MIN_OPENED` = 1,
+so one player's drops show; the user's pick "Both", 2026-12-09). The Settings
+and privacy texts still say "from {min} players" (`POOL_MIN_PLAYERS` = 3) and
+the browser's card still applies 3 until the card's new design changes both;
+public, no names or accounts, one query / one batch of two, kept an hour in the Worker's `caches.default`
 and ten minutes by browsers (`Cache-Control: public, max-age=600`, set on
 every answer: the zone rewrites a stored copy's header on a hit), `RL_60` per IP, 503 `map_unavailable` without
 `gdt-map`. The page asks for a scene's list when the first chest card of
 that scene opens and ties its chests to the markers by position like the
 account's own (`chest-match.ts`).
+**Chest types (what a chest of a kind usually gives).** Two more tables in
+`gdt-map`, WITHOUT ROWID, kept by the same difference in the same batch:
+`map_pool_types` (scene, gadget, look → `openings`, `players`) and
+`map_pool_amounts` (scene, gadget, look, item, bucket → `n` openings, `total`).
+A type is the chest's gadget id with its look (`chestLook` in
+`packages/shared/src/map-pool.ts`: 1 Common … 4 Luxurious, 5 Remarkable, the
+names the map uses); only Capture openings with drops count (`typeSums`), a
+row counts as one player of a type when it has at least one; an amount is
+kept in a bucket (`poolBucket`: exact under 100, else by its first two digits:
+Mora 1,700–1,799 is 1,700). Mora (202) and Adventure EXP (102) are items as
+stored; a converted figure for AR 60 can be appended later as its own item or
+field. `GET /api/map/pool/types` answers `{gadgets: PoolType[], looks:
+PoolType[]}` over every scene, a `PoolType` being `{gadget, look, openings,
+players, items: [{item, n, total, amounts: [bucket, n][]}]}` (`gadget` 0 in
+`looks`); `players` is the most of any one scene (a lower bound: accounts of
+different scenes cannot be told apart), and a type is answered only from
+`POOL_TYPE_MIN_OPENINGS` = 10 openings and `POOL_TYPE_MIN_PLAYERS` = 3 players.
+Cached like the other two (an hour in `caches.default`, ten minutes in
+browsers), `RL_60` per IP, 503 without `gdt-map`; its rows grow with scenes ×
+gadgets × items × buckets, never with players.
 **Repair: `pnpm --filter @gdt/tracker admin:pool`** (`scripts/pool.ts`,
 `worker/services/map-pool-admin.ts`; run here, not on Cloudflare, like
 `admin:repack`, through wrangler's remote bindings to gdt and gdt-map, or
@@ -1096,14 +1122,17 @@ reconciles: every `map_chests` row whose `pooled` differs from its owner's
 switch goes through the switch's own row reconcile and the rows changed are
 printed. Run it once after 1.21.3 is deployed (the rows 1.21.1 and 1.21.2
 wrote have `pooled` 0 while their owners share) and whenever a switch's
-reconcile may have died. `--rebuild [--scene <id> …]` computes both pool
+reconcile may have died. `--rebuild [--scene <id> …]` computes the four pool
 tables from every `pooled = 1` row, scene by scene, and writes only the
-differences (counts, `lo` / `hi`, position and gadget), printing how many
-chest and item rows differed; each scene's write is guarded on its pooled rows
+differences (counts, `lo` / `hi`, position and gadget, the types' counts and
+amounts), printing how many chest, item, type and amount rows differed; each scene's write is guarded on its pooled rows
 being what was read, so it can run beside live traffic. Use it after a
 rollback or after a vandal's rows were taken out. **Never deploy a Worker
 older than 1.21.3 once this is live: older code rewrites and deletes chest
-rows without the pool (run `admin:pool --rebuild` after any such rollback).**
+rows without the pool (run `admin:pool --rebuild` after any such rollback).
+Likewise never deploy a Worker older than the version that ships the chest
+types again once that version is live: older code rewrites chest rows without
+the type figures (run `admin:pool --rebuild` after such a rollback).**
 
 **Importing a player's HoYoLAB marks.** The bulk mark's confirm box links a
 dialog (`components/map/MapMarksImportDialog.vue`): the player, signed in at

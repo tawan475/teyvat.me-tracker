@@ -1,17 +1,24 @@
 import {
   POOL_ARTIFACTS,
+  POOL_ITEMS_MIN_OPENED,
+  POOL_LIST_MIN_SEEN,
   POOL_MIN_PLAYERS,
   POOL_WEAPONS,
   type AccountCreatedResponse,
   type Good,
   type MapPoolChestResponse,
   type MapPoolResponse,
+  type MapPoolTypesResponse,
   type PartsResponse,
   POOL_MAX_AMOUNT,
   addPoolDelta,
   decodeChestStore,
   emptyPoolDelta,
+  poolTypesAnswer,
   sceneContribution,
+  typeSums,
+  type PoolAmountRow,
+  type PoolTypeRow,
 } from '@gdt/shared'
 import { env } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -96,18 +103,32 @@ async function send(key: string, chests: unknown, at = T, mora = ++uploads): Pro
   expect(response.status, await response.clone().text()).toBeLessThan(300)
 }
 
-/** The scene's pool tables as stored. */
+/** The scene's pool tables as stored (per chest and per chest type). */
 async function pool(scene: number) {
-  const [chests, items] = await env.MAP_DB.batch<Record<string, unknown>>([
+  const [chests, items, types, amounts] = await env.MAP_DB.batch<Record<string, unknown>>([
     env.MAP_DB.prepare(
       'SELECT chest, x, y, z, gadget, seen, opened FROM map_pool_chests WHERE scene = ?1 ORDER BY chest',
     ).bind(scene),
     env.MAP_DB.prepare(
       'SELECT chest, item, n, total, lo, hi FROM map_pool_items WHERE scene = ?1 ORDER BY chest, item',
     ).bind(scene),
+    env.MAP_DB.prepare(
+      'SELECT gadget, look, openings, players FROM map_pool_types WHERE scene = ?1 ORDER BY gadget, look',
+    ).bind(scene),
+    env.MAP_DB.prepare(
+      `SELECT gadget, look, item, bucket, n, total FROM map_pool_amounts WHERE scene = ?1
+        ORDER BY gadget, look, item, bucket`,
+    ).bind(scene),
   ])
-  return { chests: chests!.results, items: items!.results }
+  return {
+    chests: chests!.results,
+    items: items!.results,
+    types: types!.results,
+    amounts: amounts!.results,
+  }
 }
+
+const EMPTY = { chests: [], items: [], types: [], amounts: [] }
 
 async function pooledFlags(accountId: number): Promise<number[]> {
   const { results } = await env.MAP_DB.prepare(
@@ -187,14 +208,31 @@ describe('the shared chest figures', () => {
         { chest: chestKey(1), item: 201, n: 3, total: 30, lo: 10, hi: 10 },
         { chest: chestKey(1), item: 202, n: 3, total: 13_900, lo: 4200, hi: 5100 },
       ],
+      // One type (gadget 70210011, look 2): three openings, three players.
+      types: [{ gadget: 70210011, look: 2, openings: 3, players: 3 }],
+      amounts: [
+        { gadget: 70210011, look: 2, item: POOL_WEAPONS, bucket: 1, n: 1, total: 1 },
+        { gadget: 70210011, look: 2, item: POOL_ARTIFACTS, bucket: 1, n: 1, total: 1 },
+        { gadget: 70210011, look: 2, item: POOL_ARTIFACTS, bucket: 2, n: 1, total: 2 },
+        { gadget: 70210011, look: 2, item: 201, bucket: 10, n: 3, total: 30 },
+        { gadget: 70210011, look: 2, item: 202, bucket: 4200, n: 1, total: 4200 },
+        { gadget: 70210011, look: 2, item: 202, bucket: 4600, n: 1, total: 4600 },
+        { gadget: 70210011, look: 2, item: 202, bucket: 5100, n: 1, total: 5100 },
+      ],
     })
-    expect(POOL_MIN_PLAYERS).toBe(3)
+    // The texts' promise stays until the card's new design; the answers use their own floors.
+    expect([POOL_MIN_PLAYERS, POOL_LIST_MIN_SEEN, POOL_ITEMS_MIN_OPENED]).toEqual([3, 1, 1])
 
     const list = await publicRead<MapPoolResponse>(`/api/map/pool/${scene}`)
     expect(list.status).toBe(200)
     expect(list.cache).toBe('public, max-age=600')
-    // Chest 2 (two players) is not listed.
-    expect(list.body).toEqual({ chests: [[chestKey(1), 101, 20, -30, 4, 3]] })
+    // Every chest a shared Capture saw, with its gadget appended.
+    expect(list.body).toEqual({
+      chests: [
+        [chestKey(1), 101, 20, -30, 4, 3, 70210011],
+        [chestKey(2), 101, 20, -30, 2, 0, 70210011],
+      ],
+    })
     const one = await publicRead<MapPoolChestResponse>(`/api/map/pool/${scene}/${chestKey(1)}`)
     expect(one.cache).toBe('public, max-age=600')
     expect(one.body).toEqual({
@@ -206,12 +244,13 @@ describe('the shared chest figures', () => {
         [POOL_ARTIFACTS, 2, 1, 2],
         [POOL_WEAPONS, 1, 1, 1],
       ],
+      gadget: 70210011,
     })
-    // Under three players: nothing at all.
+    // Seen by two, opened by none: its figures, no items.
     const two = await publicRead<MapPoolChestResponse>(`/api/map/pool/${scene}/${chestKey(2)}`)
-    expect(two.body).toEqual({ seen: 0, opened: 0, items: [] })
+    expect(two.body).toEqual({ seen: 2, opened: 0, items: [], gadget: 70210011 })
     const none = await publicRead<MapPoolChestResponse>(`/api/map/pool/${scene}/${chestKey(9)}`)
-    expect(none.body).toEqual({ seen: 0, opened: 0, items: [] })
+    expect(none.body).toEqual({ seen: 0, opened: 0, items: [], gadget: 0 })
     // Nothing in the answers but totals: no account, user or time.
     const text = JSON.stringify([list.body, one.body])
     expect(text).not.toMatch(/account|user|time|812345678/i)
@@ -220,14 +259,22 @@ describe('the shared chest figures', () => {
     expect((await publicRead(`/api/map/pool/${scene}/1:x`)).status).toBe(404)
   })
 
-  it('answers the items only once three players opened the chest', async () => {
+  it('answers a chest seen and opened by one player, with its items, from the first opening', async () => {
     const scene = freshScene()
-    const players = [await player(), await player(), await player()]
-    await send(players[0]!.importKey, { opened: [opened(scene, 1, s(T), [201, 5])] })
-    await send(players[1]!.importKey, { opened: [opened(scene, 1, s(T), [201, 5])] })
-    await send(players[2]!.importKey, { seen: [seen(scene, 1)] })
+    const only = await player()
+    await send(only.importKey, { opened: [opened(scene, 1, s(T), [201, 5, 202, 1712])] })
+    const list = await publicRead<MapPoolResponse>(`/api/map/pool/${scene}`)
+    expect(list.body).toEqual({ chests: [[chestKey(1), 101, 20, -30, 1, 1, 70210011]] })
     const one = await publicRead<MapPoolChestResponse>(`/api/map/pool/${scene}/${chestKey(1)}`)
-    expect(one.body).toEqual({ seen: 3, opened: 2, items: [] })
+    expect(one.body).toEqual({
+      seen: 1,
+      opened: 1,
+      items: [
+        [201, 1, 5, 5],
+        [202, 1, 1712, 1712],
+      ],
+      gadget: 70210011,
+    })
   })
 
   it('takes a player out at once when the switch goes off, and back when it goes on', async () => {
@@ -260,8 +307,8 @@ describe('the shared chest figures', () => {
     const scene = freshScene()
     const owner = await player()
     await setShare(owner, false)
-    await send(owner.importKey, { seen: [seen(scene, 1)] })
-    expect(await pool(scene)).toEqual({ chests: [], items: [] })
+    await send(owner.importKey, { opened: [opened(scene, 1, s(T), [201, 5])] })
+    expect(await pool(scene)).toEqual(EMPTY)
     expect(await pooledFlags(owner.accountId)).toEqual([0])
   })
 
@@ -376,7 +423,7 @@ describe('the shared chest figures', () => {
     expect(await pool(scene)).toEqual(before)
   })
 
-  it('adds no statement to an upload that changes no chest, and at most 3 to one that does', async () => {
+  it('adds no statement to an upload that changes no chest, and at most 5 to one that does', async () => {
     const scene = freshScene()
     const p = await player()
     const batches: number[] = []
@@ -388,10 +435,10 @@ describe('the shared chest figures', () => {
         return original(statements)
       })
     const file = { seen: [seen(scene, 1)], opened: [opened(scene, 2, s(T), [201, 10, 202, 4000])] }
-    // A new row: its insert + the chests statement + the items statement: 3 for an
+    // A new row: its insert + the chests, items, types and amounts statements: 5 for an
     // ordinary upload (more only when a difference is past POOL_PIECE_BYTES).
     await send(p.importKey, file)
-    expect(batches).toEqual([3])
+    expect(batches).toEqual([5])
     batches.length = 0
     // The same file again (the same capture time): no batch at all.
     await send(p.importKey, file, T, uploads)
@@ -401,9 +448,9 @@ describe('the shared chest figures', () => {
     expect(batches).toEqual([1])
     batches.length = 0
     // A chest seen closed after its opening: its drops leave (the row's update,
-    // the two upserts, the items' DELETE).
+    // the four upserts, the items', types' and amounts' DELETEs).
     await send(p.importKey, { seen: [seen(scene, 2)] }, T + 2 * MIN)
-    expect(batches).toEqual([1 + 3])
+    expect(batches).toEqual([1 + 4 + 3])
     spy.mockRestore()
   })
 
@@ -426,7 +473,10 @@ describe('the shared chest figures', () => {
       scene,
       null,
       new Map([
-        [chestKey(5), { x: 1, y: 2, z: 3, gadget: 0, seen: 1, opened: 1, items: [[201, 5]] }],
+        [
+          chestKey(5),
+          { x: 1, y: 2, z: 3, gadget: 0, look: 1, seen: 1, opened: 1, items: [[201, 5]] },
+        ],
       ]),
     )
     const statements = poolStatements(
@@ -452,12 +502,12 @@ describe('the shared chest figures', () => {
     const scene = freshScene()
     await fourPlayers(scene)
     const first = await publicRead<MapPoolResponse>(`/api/map/pool/${scene}`)
-    expect(first.body.chests).toHaveLength(1)
+    expect(first.body.chests).toHaveLength(2)
     // A fifth player: the cached answer stands until it expires.
     const fifth = await player()
-    await send(fifth.importKey, { seen: [seen(scene, 2)] })
-    expect((await pool(scene)).chests.find((c) => c.chest === chestKey(2))).toMatchObject({
-      seen: 3,
+    await send(fifth.importKey, { seen: [seen(scene, 3)] })
+    expect((await pool(scene)).chests.find((c) => c.chest === chestKey(3))).toMatchObject({
+      seen: 1,
     })
     const second = await publicRead<MapPoolResponse>(`/api/map/pool/${scene}`)
     expect(second.body).toEqual(first.body)
@@ -473,6 +523,214 @@ describe('the shared chest figures', () => {
   })
 })
 
+/** A Capture opening of a chest of `gadget` at model level `tier`. */
+const openedAs = (
+  scene: number,
+  config: number,
+  gadget: number,
+  tier: number,
+  drops: number[],
+): unknown[] => [scene, G, config, tier, 100.5, 20, -30.25, s(T) - 60, gadget, drops]
+
+describe('the chest types', () => {
+  it('answers a type past both floors, per gadget and per look, cached, players as a lower bound', async () => {
+    // Look 1 (model level 1) is used by no other test of this file: its figures are these.
+    const X = 7_100_001
+    const Y = 7_100_002
+    const a = freshScene()
+    const b = freshScene()
+    // Gadget X: three players of scene a, four openings each: 12 openings, 3 players.
+    const xs = [await player(), await player(), await player()]
+    for (const [i, p] of xs.entries()) {
+      const list = [1, 2, 3, 4].map((c) =>
+        openedAs(a, c, X, 1, [
+          201,
+          2,
+          202,
+          1500 + i * 100 + c,
+          81_524,
+          1,
+          ...(c === 4 ? [81_534, 1] : []),
+        ]),
+      )
+      await send(p.importKey, { opened: list }, T + i * MIN)
+    }
+    // Gadget Y: two players of scene a and two of scene b, three openings each: 12
+    // openings by four players, but at most two in one scene: not answered.
+    const ys = [await player(), await player(), await player(), await player()]
+    for (const [i, p] of ys.entries()) {
+      const scene = i < 2 ? a : b
+      const list = [11, 12, 13].map((c) => openedAs(scene, c, Y, 1, [201, 2, 202, 900]))
+      await send(p.importKey, { opened: list }, T + i * MIN)
+    }
+    expect(await outOfSync(a)).toEqual([])
+    expect(await outOfSync(b)).toEqual([])
+
+    const first = await publicRead<MapPoolTypesResponse>('/api/map/pool/types')
+    expect(first.status).toBe(200)
+    expect(first.cache).toBe('public, max-age=600')
+    const xType = first.body.gadgets.find((t) => t.gadget === X)
+    expect(xType).toEqual({
+      gadget: X,
+      look: 1,
+      openings: 12,
+      players: 3,
+      items: [
+        {
+          item: POOL_ARTIFACTS,
+          n: 12,
+          total: 15,
+          amounts: [
+            [1, 9],
+            [2, 3],
+          ],
+        },
+        { item: 201, n: 12, total: 24, amounts: [[2, 12]] },
+        {
+          item: 202,
+          n: 12,
+          // 1500 + 100 x player + chest, over three players and chests 1-4.
+          total: 19_230,
+          amounts: [
+            [1500, 4],
+            [1600, 4],
+            [1700, 4],
+          ],
+        },
+      ],
+    })
+    expect(first.body.gadgets.find((t) => t.gadget === Y)).toBeUndefined()
+    // The look: both gadgets, 24 openings, players the most of one scene's (3 of X).
+    expect(first.body.looks.find((t) => t.look === 1)).toMatchObject({
+      gadget: 0,
+      look: 1,
+      openings: 24,
+      players: 3,
+    })
+    const look1 = first.body.looks.find((t) => t.look === 1)!
+    expect(look1.items.find((i) => i.item === 202)).toEqual({
+      item: 202,
+      n: 24,
+      total: xType!.items[2]!.total + 12 * 900,
+      amounts: [
+        [900, 12],
+        [1500, 4],
+        [1600, 4],
+        [1700, 4],
+      ],
+    })
+    // Nothing but totals.
+    expect(JSON.stringify(first.body)).not.toMatch(/account|user|time|scene|812345678/i)
+
+    // A player switches off: the tables lose their part at once; the answer stays cached.
+    await setShare(xs[0]!, false)
+    expect((await pool(a)).types.find((t) => t.gadget === X)).toEqual({
+      gadget: X,
+      look: 1,
+      openings: 8,
+      players: 2,
+    })
+    expect(await outOfSync(a)).toEqual([])
+    const second = await publicRead<MapPoolTypesResponse>('/api/map/pool/types')
+    expect(second.body).toEqual(first.body)
+    // Recomputed now, gadget X is under the players' floor.
+    const { results: types } = await env.MAP_DB.prepare(
+      'SELECT scene, gadget, look, openings, players FROM map_pool_types',
+    ).all<PoolTypeRow>()
+    const { results: amounts } = await env.MAP_DB.prepare(
+      `SELECT gadget, look, item, bucket, sum(n) AS n, sum(total) AS total
+         FROM map_pool_amounts GROUP BY gadget, look, item, bucket`,
+    ).all<PoolAmountRow>()
+    expect(poolTypesAnswer(types, amounts).gadgets.find((t) => t.gadget === X)).toBeUndefined()
+
+    const without = withEnv({ MAP_DB: undefined })
+    const response = await without(`${ORIGIN}/api/map/pool/types`, {
+      headers: { 'cf-connecting-ip': '2001:db8:6::2' },
+    })
+    expect(response.status).toBe(503)
+  })
+
+  it(
+    'any sequence of merges, re-uploads, hand marks, switches and deletes leaves the types equal to a rebuild',
+    { timeout: 300_000 },
+    async () => {
+      const scene = freshScene()
+      // A small seeded generator: the same sequence on every run.
+      let seed = 0x5eed1234
+      const rand = (n: number) => {
+        seed = (seed + 0x6d2b79f5) | 0
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((((t ^ (t >>> 14)) >>> 0) % n) + n) % n
+      }
+      const gadgets = [7_200_001, 7_200_002]
+      const players: Player[] = [await player(), await player(), await player()]
+      const files = new Map<number, unknown>()
+      let clock = T
+      let counted = 0
+      const ops = new Set<number>()
+      for (let step = 0; step < 30; step++) {
+        const at = rand(players.length)
+        const p = players[at]!
+        const op = rand(6)
+        ops.add(op)
+        clock += MIN
+        if (op <= 1) {
+          // A merge: a few chests opened (or seen) with drops that vary.
+          const opened: unknown[] = []
+          const seenList: unknown[] = []
+          for (let k = 0; k < 3; k++) {
+            const config = 1 + rand(6)
+            const gadget = gadgets[rand(2)]!
+            if (rand(3) === 0) {
+              seenList.push([scene, G, config, 3, 100.5, 20, -30.25, 0, gadget])
+            } else {
+              const drops = [201, 2 + rand(2) * 3, 202, 800 + rand(1500), 81_524 + rand(3), 1]
+              if (rand(2)) drops.push(81_600, 1)
+              if (rand(4) === 0) drops.push(11_301, 1)
+              opened.push([scene, G, config, 3, 100.5, 20, -30.25, s(clock) - 30, gadget, drops])
+            }
+          }
+          const file = { ...(seenList.length ? { seen: seenList } : {}), opened }
+          files.set(at, file)
+          await send(p.importKey, file, clock)
+        } else if (op === 2 && files.has(at)) {
+          // The same file again, later (a re-upload).
+          await send(p.importKey, files.get(at), clock)
+        } else if (op === 3) {
+          // A hand mark: open or close a chest by hand (404 when the row has no such chest).
+          await p.client.fetch(`/api/accounts/${p.accountId}/map-chests`, {
+            method: 'PATCH',
+            json: { scene, group: G, config: 1 + rand(6), opened: rand(2) === 0 },
+          })
+        } else if (op === 4) {
+          await setShare(p, rand(2) === 0)
+        } else {
+          // The account deleted; a new player takes its place.
+          expect(
+            (await p.client.fetch(`/api/accounts/${p.accountId}`, { method: 'DELETE' })).status,
+          ).toBe(204)
+          files.delete(at)
+          players[at] = await player()
+        }
+        expect(await outOfSync(scene), `step ${step} op ${op}`).toEqual([])
+        // A rebuild finds nothing to change in the counts (an item's lo / hi may be wider
+        // than the rows' after a report left, by design: outOfSync allows that).
+        const dry = await rebuildPool(env.MAP_DB, { scenes: [scene] })
+        expect(dry, `step ${step} op ${op}`).toMatchObject({ chests: 0, types: 0, amounts: 0 })
+        counted = Math.max(counted, (await pool(scene)).amounts.length)
+      }
+      expect(counted).toBeGreaterThan(0)
+      expect([...ops].sort()).toEqual([0, 1, 2, 3, 4, 5])
+      // Something was counted along the way, and it all leaves with the players.
+      for (const p of players) {
+        await p.client.fetch(`/api/accounts/${p.accountId}`, { method: 'DELETE' })
+      }
+      expect(await pool(scene)).toEqual(EMPTY)
+    },
+  )
+})
+
 /**
  * The pool of `scene` recomputed from its `pooled = 1` rows, against the
  * tables: the differences (counts and totals exactly; a stored range may be
@@ -486,10 +744,21 @@ async function outOfSync(scene: number): Promise<string[]> {
     .all<{ data: ArrayBuffer }>()
   const want = new Map<string, [number, number]>()
   const items = new Map<string, [number, number, number, number]>()
+  const types = new Map<string, [number, number]>()
+  const amounts = new Map<string, [number, number]>()
   for (const row of rows) {
     const records = decodeChestStore(new Uint8Array(row.data))
     if (!records) return ['unreadable row']
-    for (const [chest, part] of sceneContribution(scene, records)) {
+    const parts = sceneContribution(scene, records)
+    for (const [key, sum] of typeSums(parts)) {
+      const t = types.get(key) ?? [0, 0]
+      types.set(key, [t[0] + sum.openings, t[1] + 1])
+      for (const [k, [n, total]] of sum.amounts) {
+        const a = amounts.get(`${key}:${k}`) ?? [0, 0]
+        amounts.set(`${key}:${k}`, [a[0] + n, a[1] + total])
+      }
+    }
+    for (const [chest, part] of parts) {
       const w = want.get(chest) ?? [0, 0]
       want.set(chest, [w[0] + part.seen, w[1] + part.opened])
       for (const [item, amount] of part.items) {
@@ -518,6 +787,24 @@ async function outOfSync(scene: number): Promise<string[]> {
     items.delete(k)
   }
   for (const k of items.keys()) out.push(`item ${k} missing`)
+  for (const t of table.types) {
+    const k = `${t.gadget}:${t.look}`
+    const w = types.get(k)
+    if (!w) out.push(`type ${k} extra`)
+    else if (Number(t.openings) !== w[0] || Number(t.players) !== w[1]) {
+      out.push(`type ${k} ${t.openings}/${t.players} rows ${w[0]}/${w[1]}`)
+    }
+    types.delete(k)
+  }
+  for (const k of types.keys()) out.push(`type ${k} missing`)
+  for (const a of table.amounts) {
+    const k = `${a.gadget}:${a.look}:${a.item}:${a.bucket}`
+    const w = amounts.get(k)
+    if (!w) out.push(`amount ${k} extra`)
+    else if (Number(a.n) !== w[0] || Number(a.total) !== w[1]) out.push(`amount ${k} differs`)
+    amounts.delete(k)
+  }
+  for (const k of amounts.keys()) out.push(`amount ${k} missing`)
   return out
 }
 
@@ -590,7 +877,7 @@ describe('the shared chest figures under races', () => {
     expect(
       (await p.client.fetch(`/api/accounts/${p.accountId}`, { method: 'DELETE' })).status,
     ).toBe(204)
-    expect(await pool(scene)).toEqual({ chests: [], items: [] })
+    expect(await pool(scene)).toEqual(EMPTY)
   })
 })
 
@@ -639,7 +926,7 @@ describe('the shared chest figures at size', () => {
     { timeout: 300_000 },
     async () => {
       const scene = freshScene()
-      const empty = { chests: [], items: [] }
+      const empty = EMPTY
       const grow = async (p: Player) => {
         for (let k = 0; k < 4; k++) {
           await send(p.importKey, { opened: bigOpenings(scene, k * 2000, 2000) }, T + k * MIN)
@@ -730,7 +1017,7 @@ describe('the shared chest figures at size', () => {
       expect(stored.items).toEqual([])
       expect(await outOfSync(scene)).toEqual([])
       await setShare(p, false)
-      expect(await pool(scene)).toEqual({ chests: [], items: [] })
+      expect(await pool(scene)).toEqual(EMPTY)
     },
   )
 })
@@ -784,6 +1071,8 @@ describe('admin:pool', () => {
       scenes: 1,
       chests: 0,
       items: 0,
+      types: 0,
+      amounts: 0,
       skipped: [],
     })
     // Corrupted: a count and a position off, a chest gone, a stray chest, an item's
@@ -808,10 +1097,26 @@ describe('admin:pool', () => {
         `INSERT INTO map_pool_items (scene, chest, item, n, total, lo, hi)
          VALUES (?1, ?2, 999, 4, 4, 1, 1)`,
       ).bind(scene, chestKey(1)),
+      // The types: a count off, a stray type; an amount off, one gone, a stray one.
+      env.MAP_DB.prepare('UPDATE map_pool_types SET players = 9 WHERE scene = ?1').bind(scene),
+      env.MAP_DB.prepare(
+        `INSERT INTO map_pool_types (scene, gadget, look, openings, players)
+         VALUES (?1, 5, 1, 50, 50)`,
+      ).bind(scene),
+      env.MAP_DB.prepare(
+        'UPDATE map_pool_amounts SET total = 7 WHERE scene = ?1 AND item = 201',
+      ).bind(scene),
+      env.MAP_DB.prepare(
+        'DELETE FROM map_pool_amounts WHERE scene = ?1 AND item = 202 AND bucket = 4600',
+      ).bind(scene),
+      env.MAP_DB.prepare(
+        `INSERT INTO map_pool_amounts (scene, gadget, look, item, bucket, n, total)
+         VALUES (?1, 70210011, 2, 999, 1, 3, 3)`,
+      ).bind(scene),
     ])
     expect(await pool(scene)).not.toEqual(good)
     const dry = await rebuildPool(env.MAP_DB, { scenes: [scene] })
-    expect(dry).toEqual({ scenes: 1, chests: 3, items: 3, skipped: [] })
+    expect(dry).toEqual({ scenes: 1, chests: 3, items: 3, types: 2, amounts: 3, skipped: [] })
     expect(await pool(scene)).not.toEqual(good)
     const applied = await rebuildPool(env.MAP_DB, { scenes: [scene], apply: true })
     expect(applied).toEqual(dry)
@@ -820,6 +1125,8 @@ describe('admin:pool', () => {
     expect(await rebuildPool(env.MAP_DB, { scenes: [scene] })).toMatchObject({
       chests: 0,
       items: 0,
+      types: 0,
+      amounts: 0,
     })
   })
 

@@ -5,10 +5,20 @@ import {
   POOL_MAX_ITEMS,
   POOL_NO_HI,
   POOL_NO_LO,
+  POOL_TYPE_MIN_OPENINGS,
+  POOL_TYPE_MIN_PLAYERS,
   POOL_WEAPONS,
+  REMARKABLE_LOOK,
   addPoolDelta,
   chestContribution,
+  chestLook,
   emptyPoolDelta,
+  poolBucket,
+  poolBucketTop,
+  poolTypesAnswer,
+  typeSums,
+  type PoolAmountRow,
+  type PoolTypeRow,
   handChest,
   joinChest,
   openedRecord,
@@ -53,6 +63,7 @@ describe('chestContribution', () => {
       y: 20,
       z: -30,
       gadget: 70210011,
+      look: 2,
       seen: 1,
       opened: 0,
       items: [],
@@ -176,5 +187,140 @@ describe('addPoolDelta', () => {
       held = next
     }
     expect([...totals.values()].every((v) => v === 0)).toBe(true)
+  })
+})
+
+describe('chest types', () => {
+  const part = (records: ChestRecord[]) => sceneContribution(3, records)
+
+  it('names a look like the map does', () => {
+    expect(chestLook({ tier: 2, gadget: 70210011 })).toBe(2)
+    expect(chestLook({ tier: 4, gadget: 70211121 })).toBe(3)
+    expect(chestLook({ tier: 5, gadget: 70211131 })).toBe(4)
+    expect(chestLook({ tier: 4, gadget: 73174104 })).toBe(4)
+    expect(chestLook({ tier: 4, gadget: 70211150 })).toBe(REMARKABLE_LOOK)
+  })
+
+  it('buckets amounts exactly under 100, else by their first two digits', () => {
+    expect([0, 1, 2, 3, 30, 80, 99].map(poolBucket)).toEqual([0, 1, 2, 3, 30, 80, 99])
+    expect([100, 109, 350, 999, 1000, 1799, 26_445, 100_000].map(poolBucket)).toEqual([
+      100, 100, 350, 990, 1000, 1700, 26_000, 100_000,
+    ])
+    expect([5, 100, 990, 1700, 26_000].map(poolBucketTop)).toEqual([5, 109, 999, 1799, 26_999])
+    // Every amount lies in its bucket.
+    for (const a of [1, 57, 100, 123, 999, 1000, 4321, 99_999, 100_000]) {
+      expect(poolBucket(a)).toBeLessThanOrEqual(a)
+      expect(poolBucketTop(poolBucket(a))).toBeGreaterThanOrEqual(a)
+    }
+  })
+
+  it('counts a row Capture openings with drops per type, never a sighting or an empty opening', () => {
+    const sums = typeSums(
+      part([
+        seenAt(1),
+        openedAt(2),
+        openedAt(3, [201, 5, 202, 1712, 81_524, 1, 81_534, 1]),
+        openedAt(4, [201, 5, 202, 1745, 81_524, 1]),
+      ]),
+    )
+    expect([...sums.keys()]).toEqual(['70210011:2'])
+    const sum = sums.get('70210011:2')!
+    expect(sum.openings).toBe(2)
+    expect([...sum.amounts].sort()).toEqual([
+      ['-1:1', [1, 1]],
+      ['-1:2', [1, 2]],
+      ['201:5', [2, 10]],
+      ['202:1700', [2, 3457]],
+    ])
+  })
+
+  it('sends a row as one player of a type, and takes it out with its last opening', () => {
+    const one = part([openedAt(1, [201, 5])])
+    const two = part([openedAt(1, [201, 5]), openedAt(2, [201, 2])])
+    const add = addPoolDelta(emptyPoolDelta(), 3, null, one)
+    expect(add.types).toEqual([{ s: 3, g: 70210011, l: 2, o: 1, p: 1 }])
+    expect(add.amounts).toEqual([{ s: 3, g: 70210011, l: 2, i: 201, b: 5, n: 1, t: 5 }])
+    const more = addPoolDelta(emptyPoolDelta(), 3, one, two)
+    expect(more.types).toEqual([{ s: 3, g: 70210011, l: 2, o: 1, p: 0 }])
+    expect(more.amounts).toEqual([{ s: 3, g: 70210011, l: 2, i: 201, b: 2, n: 1, t: 2 }])
+    expect([more.typeLeaves, more.amountLeaves]).toEqual([false, false])
+    const gone = addPoolDelta(emptyPoolDelta(), 3, two, null)
+    expect(gone.types).toEqual([{ s: 3, g: 70210011, l: 2, o: -2, p: -1 }])
+    expect([gone.typeLeaves, gone.amountLeaves]).toEqual([true, true])
+    // A sighting changes no type.
+    expect(addPoolDelta(emptyPoolDelta(), 3, null, part([seenAt(1)])).types).toEqual([])
+  })
+
+  it('answers a type only past both floors, players as the most of one scene', () => {
+    expect([POOL_TYPE_MIN_OPENINGS, POOL_TYPE_MIN_PLAYERS]).toEqual([10, 3])
+    const types: PoolTypeRow[] = [
+      // Gadget 7001 (look 1): 12 openings, at most 2 players in one scene: not shown.
+      { scene: 3, gadget: 7001, look: 1, openings: 8, players: 2 },
+      { scene: 6, gadget: 7001, look: 1, openings: 4, players: 2 },
+      // Gadget 7002 (look 1): 10 openings by 3 players: shown.
+      { scene: 3, gadget: 7002, look: 1, openings: 10, players: 3 },
+      // Gadget 0 (not sent): only in its look.
+      { scene: 3, gadget: 0, look: 1, openings: 5, players: 1 },
+      // Look 2: 9 openings: not shown.
+      { scene: 3, gadget: 7003, look: 2, openings: 9, players: 4 },
+    ]
+    const amounts: PoolAmountRow[] = [
+      { gadget: 7001, look: 1, item: POOL_ARTIFACTS, bucket: 1, n: 7, total: 7 },
+      { gadget: 7002, look: 1, item: POOL_ARTIFACTS, bucket: 1, n: 4, total: 4 },
+      { gadget: 7002, look: 1, item: POOL_ARTIFACTS, bucket: 2, n: 6, total: 12 },
+      { gadget: 7002, look: 1, item: 202, bucket: 1700, n: 10, total: 17_450 },
+      { gadget: 0, look: 1, item: 202, bucket: 1500, n: 5, total: 7600 },
+      { gadget: 7003, look: 2, item: 201, bucket: 5, n: 9, total: 45 },
+    ]
+    expect(poolTypesAnswer(types, amounts)).toEqual({
+      gadgets: [
+        {
+          gadget: 7002,
+          look: 1,
+          openings: 10,
+          players: 3,
+          items: [
+            {
+              item: POOL_ARTIFACTS,
+              n: 10,
+              total: 16,
+              amounts: [
+                [1, 4],
+                [2, 6],
+              ],
+            },
+            { item: 202, n: 10, total: 17_450, amounts: [[1700, 10]] },
+          ],
+        },
+      ],
+      looks: [
+        {
+          gadget: 0,
+          look: 1,
+          openings: 27,
+          players: 3,
+          items: [
+            {
+              item: POOL_ARTIFACTS,
+              n: 17,
+              total: 23,
+              amounts: [
+                [1, 11],
+                [2, 6],
+              ],
+            },
+            {
+              item: 202,
+              n: 15,
+              total: 25_050,
+              amounts: [
+                [1500, 5],
+                [1700, 10],
+              ],
+            },
+          ],
+        },
+      ],
+    })
   })
 })

@@ -36,6 +36,7 @@ import type {
   MapChestsPatchResponse,
   MapChestsResponse,
   MapPoolChestResponse,
+  MapPoolTypesResponse,
   MapPoolResponse,
   MapMarksImportResponse,
   MapMarksPatchResponse,
@@ -494,6 +495,8 @@ export const api = {
   /** One chest's shared figures and what its openings gave (`chest` = `group:config`). */
   mapPoolChest: (scene: number, chest: string) =>
     requestJson<MapPoolChestResponse>(`/api/map/pool/${scene}/${chest}`),
+  /** Every chest type's shared figures (per gadget and per look): public, cached an hour. */
+  mapPoolTypes: () => requestJson<MapPoolTypesResponse>('/api/map/pool/types'),
   /** Opens one chest of the store by hand, or brings it back to seen (404 `chest_unknown`). */
   updateMapChest: (
     id: number,

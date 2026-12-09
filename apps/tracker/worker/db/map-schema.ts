@@ -133,3 +133,45 @@ export const mapPoolItems = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.scene, t.chest, t.item] })],
 )
+
+/**
+ * The chest types' figures (`GET /api/map/pool/types`, `@gdt/shared`
+ * map-pool.ts): per scene, gadget id and look (chestLook), how many pooled
+ * Capture openings with drops (`openings`) and how many pooled rows, one per
+ * account and scene, had at least one (`players`). Kept like the pool above
+ * (the difference of a row's part, in the row's own batch); a row whose
+ * `openings` falls to 0 is deleted. Totals only. WITHOUT ROWID, written by
+ * hand in the migration.
+ */
+export const mapPoolTypes = sqliteTable(
+  'map_pool_types',
+  {
+    scene: integer('scene').notNull(),
+    gadget: integer('gadget').notNull(),
+    look: integer('look').notNull(),
+    openings: integer('openings').notNull().default(0),
+    players: integer('players').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.scene, t.gadget, t.look] })],
+)
+
+/**
+ * What a chest type's openings gave, per pooled item (weapons -2, artifacts
+ * -1) and amount bucket (`poolBucket`: exact under 100, else by the first two
+ * digits): `n` openings whose amount fell in it, `total` their amounts
+ * summed; a row whose `n` falls to 0 is deleted. WITHOUT ROWID, written by
+ * hand in the migration.
+ */
+export const mapPoolAmounts = sqliteTable(
+  'map_pool_amounts',
+  {
+    scene: integer('scene').notNull(),
+    gadget: integer('gadget').notNull(),
+    look: integer('look').notNull(),
+    item: integer('item').notNull(),
+    bucket: integer('bucket').notNull(),
+    n: integer('n').notNull().default(0),
+    total: integer('total').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.scene, t.gadget, t.look, t.item, t.bucket] })],
+)

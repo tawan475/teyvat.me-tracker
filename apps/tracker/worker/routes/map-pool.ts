@@ -1,27 +1,40 @@
 /**
  * The chests' shared figures, public (signed out too): "From players" on the
  * map's chest card (`@gdt/shared` map-pool.ts, services/map-pool.ts). Only
- * totals over at least POOL_MIN_PLAYERS players ever leave: no account id,
- * no time, nothing per player. Both answers are cached an hour, in the
- * browser and in the Workers cache (caches.default), so gdt-map is read at
- * most once an hour per scene and per chest at each data centre. A rate
- * limit per IP like the other public map routes; 503 `map_unavailable`
- * without gdt-map.
+ * totals leave: no account id, no time. A chest's items are answered from
+ * its first opening (the user's pick "Both", swarm-log D91: one player's
+ * drops then), a chest type's figures only past POOL_TYPE_MIN_OPENINGS
+ * openings and POOL_TYPE_MIN_PLAYERS players. Every answer is cached an
+ * hour in the Workers cache (caches.default) and ten minutes in browsers, so
+ * gdt-map is read at most once an hour per scene, per chest and for the
+ * types at each data centre. A rate limit per IP like the other public map
+ * routes; 503 `map_unavailable` without gdt-map.
  */
 
 import {
   POOL_CHEST_KEY,
-  POOL_MIN_PLAYERS,
+  POOL_ITEMS_MIN_OPENED,
+  POOL_LIST_MIN_SEEN,
+  poolTypesAnswer,
   type MapPoolChestResponse,
   type MapPoolResponse,
+  type MapPoolTypesResponse,
+  type PoolAmountRow,
   type PoolChestRow,
   type PoolItemRow,
+  type PoolTypeRow,
 } from '@gdt/shared'
 import { Hono, type Context } from 'hono'
 import type { AppEnv } from '../env'
 import { clientIp, notFound, rateLimit } from '../lib/http'
 import { onMapDb, requireMapDb } from '../services/map-db'
-import { POOL_CHEST_SQL, POOL_ITEMS_SQL, POOL_LIST_SQL } from '../services/map-pool'
+import {
+  POOL_AMOUNTS_SQL,
+  POOL_CHEST_SQL,
+  POOL_ITEMS_SQL,
+  POOL_LIST_SQL,
+  POOL_TYPES_SQL,
+} from '../services/map-pool'
 
 const MAX_AGE = 3600
 /** How long a browser keeps an answer: with the hour above, a change shows within two hours. */
@@ -76,13 +89,49 @@ async function cachedAnswer(
 
 export const mapPool = new Hono<AppEnv>()
 
-  /** Every chest of the scene seen by at least POOL_MIN_PLAYERS players: [chest, x, y, z, seen, opened]. */
+  /**
+   * Every chest type's figures, per gadget and per look, over every scene
+   * (registered before `/pool/:scene`, which would refuse "types"). Two
+   * queries, one batch; the rows are bounded by scenes x gadgets x items x
+   * buckets, never by players.
+   */
+  .get('/pool/types', async (c) =>
+    cachedAnswer(c, async (map) => {
+      const [types, amounts] = await map.batch<Record<string, unknown>>([
+        map.prepare(POOL_TYPES_SQL),
+        map.prepare(POOL_AMOUNTS_SQL),
+      ])
+      return poolTypesAnswer(
+        types!.results.map(
+          (r): PoolTypeRow => ({
+            scene: Number(r.scene),
+            gadget: Number(r.gadget),
+            look: Number(r.look),
+            openings: Number(r.openings),
+            players: Number(r.players),
+          }),
+        ),
+        amounts!.results.map(
+          (r): PoolAmountRow => ({
+            gadget: Number(r.gadget),
+            look: Number(r.look),
+            item: Number(r.item),
+            bucket: Number(r.bucket),
+            n: Number(r.n),
+            total: Number(r.total),
+          }),
+        ),
+      ) satisfies MapPoolTypesResponse
+    }),
+  )
+
+  /** Every chest of the scene seen by at least POOL_LIST_MIN_SEEN players: [chest, x, y, z, seen, opened, gadget]. */
   .get('/pool/:scene', async (c) => {
     const scene = sceneParam(c)
     return cachedAnswer(c, async (map) => {
       const { results } = await map
         .prepare(POOL_LIST_SQL)
-        .bind(scene, POOL_MIN_PLAYERS)
+        .bind(scene, POOL_LIST_MIN_SEEN)
         .all<Record<string, unknown>>()
       return {
         chests: results.map(
@@ -93,6 +142,7 @@ export const mapPool = new Hono<AppEnv>()
             Number(r.z ?? 0),
             Number(r.seen),
             Number(r.opened),
+            Number(r.gadget ?? 0),
           ],
         ),
       } satisfies MapPoolResponse
@@ -100,8 +150,8 @@ export const mapPool = new Hono<AppEnv>()
   })
 
   /**
-   * One chest: its two figures (zero below POOL_MIN_PLAYERS sightings) and
-   * what the openings gave, only once at least POOL_MIN_PLAYERS opened it:
+   * One chest: its two figures, its gadget (its type in `/pool/types`) and
+   * what the openings gave once at least POOL_ITEMS_MIN_OPENED opened it:
    * [item, openings that had it, lowest, highest]. Two queries, one batch.
    */
   .get('/pool/:scene/:chest', async (c) => {
@@ -116,17 +166,19 @@ export const mapPool = new Hono<AppEnv>()
       const row = head!.results[0]
       const seen = Number(row?.seen ?? 0)
       const opened = Number(row?.opened ?? 0)
-      if (seen < POOL_MIN_PLAYERS)
-        return { seen: 0, opened: 0, items: [] } satisfies MapPoolChestResponse
+      const gadget = Number(row?.gadget ?? 0)
+      if (seen < POOL_LIST_MIN_SEEN)
+        return { seen: 0, opened: 0, items: [], gadget: 0 } satisfies MapPoolChestResponse
       return {
         seen,
         opened,
         items:
-          opened >= POOL_MIN_PLAYERS
+          opened >= POOL_ITEMS_MIN_OPENED
             ? items!.results.map(
                 (r): PoolItemRow => [Number(r.item), Number(r.n), Number(r.lo), Number(r.hi)],
               )
             : [],
+        gadget,
       } satisfies MapPoolChestResponse
     })
   })

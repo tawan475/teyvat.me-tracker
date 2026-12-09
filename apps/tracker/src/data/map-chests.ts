@@ -11,6 +11,7 @@
 
 import { decodeChestStore, type ChestRecord } from '@gdt/shared/chests'
 import { fromBase64 } from '@gdt/shared/base64'
+import { REMARKABLE_LOOK, chestLook } from '@gdt/shared/map-pool'
 import { markerGroup, type MarkerGroup, type MarkerKind, type MarkerKinds } from './map-markers'
 import { matchChestColumns, type ChestCandidates, type ChestMatchColumns } from './chest-match'
 
@@ -203,34 +204,12 @@ const MAX_OWN = 1_147_483_647
 /** The own chests' kinds: ids from here (kinds.json's ids stay far below), one per look 1..5. */
 export const OWN_KIND_BASE = 0xff00
 
-/** An own chest's looks: the seed's four tiers, then Remarkable. */
-export const REMARKABLE_LOOK = 5
-
 /**
- * Gadget ids whose level-4 model the game calls something other than
- * Precious (GadgetExcelConfigData's interact name, 7.2): the two older
- * Remarkable models and the 7.0 models, where level 4 is Luxurious or
- * Remarkable. A later version's new models are not here until added: the
- * lasting fix is a gadget → kind table in the game data.
+ * An own chest's look (1 Common … 4 Luxurious, 5 Remarkable) from its model
+ * level and gadget: `@gdt/shared/map-pool`, where the server's per-type
+ * chest figures group by the same look.
  */
-const REMARKABLE_GADGETS: ReadonlySet<number> = new Set([
-  70211150, 70211151, 73174106, 73174107, 73174133, 73174134,
-])
-const LUXURIOUS_LV4_GADGETS: ReadonlySet<number> = new Set([73174104, 73174105, 73174131, 73174132])
-
-/**
- * What the game calls an own chest: 1 Common, 2 Exquisite, 3 Precious,
- * 4 Luxurious, 5 Remarkable. Capture's `tier` is only the model's level, and
- * the game's names do not follow it: on every model but the 7.0 ones level 4
- * is a Precious Chest and level 5 the Luxurious one (a level-4 chest used to
- * be shown as Luxurious: the user's report of 2026-12-09).
- */
-export function chestLook(record: Pick<ChestRecord, 'tier' | 'gadget'>): number {
-  if (REMARKABLE_GADGETS.has(record.gadget)) return REMARKABLE_LOOK
-  if (record.tier >= 5) return 4
-  if (record.tier === 4) return LUXURIOUS_LV4_GADGETS.has(record.gadget) ? 4 : 3
-  return Math.max(record.tier, 1)
-}
+export { REMARKABLE_LOOK, chestLook }
 
 /**
  * One drawable kind per look (1..5, `chestLook`), each a copy of the seed

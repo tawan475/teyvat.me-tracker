@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Chưa lưu được đánh dấu đã tìm thấy. Sẽ thử lại.",
   "hideFoundMarkTitle": "Ẩn các điểm đã đánh dấu tìm thấy",
+  "track": "Theo dõi phần còn lại",
+  "trackTitle": "Hiện những gì còn lại trong nhóm này ở mọi mức thu phóng, có vòng viền, và ghim ở mép bản đồ cho những gì ngoài màn hình",
+  "trackEdges": "Điểm đang theo dõi ngoài màn hình",
+  "trackPin": "{name}: đến đó",
+  "trackMore": {
+    "topRight": "Thêm {n} ở trên bên phải: đến điểm gần nhất",
+    "bottomRight": "Thêm {n} ở dưới bên phải: đến điểm gần nhất",
+    "bottomLeft": "Thêm {n} ở dưới bên trái: đến điểm gần nhất",
+    "topLeft": "Thêm {n} ở trên bên trái: đến điểm gần nhất"
+  },
   "savedHereCard": "Lưu trong trình duyệt này. Đăng nhập để giữ trong tài khoản của bạn.",
   "chestNotSaved": "Không lưu được rương",
   "chest": {

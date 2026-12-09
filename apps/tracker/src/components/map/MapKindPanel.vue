@@ -18,7 +18,7 @@ import { locale } from '@/i18n/locale'
 /**
  * The rail's flyout (design G2), also the phone sheet's body (H-phone):
  * one kind group's tiles in two columns (the game's mark, name, count),
- * "All", Hide found and the group's found count; or, for Search, the search
+ * "All", Hide found, Track left and the group's found count; or, for Search, the search
  * field and its results. `closable` adds the × (the desktop flyout).
  * Counts are the page's, taken over the points it passes (the region
  * filter narrows them there). While a filter is on, `only` names it on an
@@ -99,7 +99,9 @@ const props = defineProps<{
   kinds: readonly PointKind[]
   kindName: (kind: PointKind) => string
   hideFound: boolean
-  /** What stops Hide found (its hint names it); null when the account's progress is known. */
+  /** Track left on in this group (T18): what is left shows at every zoom, ringed, with edge pins. */
+  track?: boolean
+  /** What stops Hide found and Track left (its hint names it); null when the account's progress is known. */
   block: HideFoundBlock | null
   results: readonly SearchResult[]
   /** Results beyond those listed. */
@@ -125,6 +127,8 @@ const emit = defineEmits<{
   /** Every kind of the group off (the same button once all are on). */
   none: [kinds: PointKind[]]
   hide: []
+  /** Track left on or off in this group. */
+  track: []
   pick: [id: number]
   close: []
   clear: []
@@ -594,7 +598,7 @@ watch(() => !props.group && !props.markerGroup, focusField)
       </template>
     </div>
 
-    <div class="flex items-center gap-2 border-t border-border-subtle pt-2.5">
+    <div class="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5">
       <FilterChip
         :pressed="hideFound"
         :disabled="!!block"
@@ -608,6 +612,15 @@ watch(() => !props.group && !props.markerGroup, focusField)
         @toggle="$emit('hide')"
       >
         {{ $t('map.hideFound') }}
+      </FilterChip>
+      <FilterChip
+        v-if="group || markerGroup"
+        :pressed="!!track"
+        :disabled="!!block"
+        :title="block ? $t(`map.hideFoundNone.${block}`) : $t('map.trackTitle')"
+        @toggle="$emit('track')"
+      >
+        {{ $t('map.track') }}
       </FilterChip>
       <!-- M-A: the bulk mark's button takes the count's place (the tiles keep found/total). -->
       <span v-if="found && !showBulk" class="tabular ml-auto text-xs text-text-muted">

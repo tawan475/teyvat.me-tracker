@@ -171,6 +171,13 @@ export interface MapViewPreference {
    * Ids this build doesn't know are kept.
    */
   hideFoundIn?: string[]
+  /**
+   * The categories Track left is on in (the same ids as `hideFoundIn`): their
+   * points not found yet show at every zoom, ringed, with pins on the
+   * screen's edge. Absent = none (builds before it). Ids this build doesn't
+   * know are kept.
+   */
+  trackIn?: string[]
   /** The region filter: WorldArea LEVEL_1 ids (`MapPoint.area`), in the order picked; absent = none. */
   areas?: number[]
   /** The view's format: 2 once the default marker kinds (`m<id>` in `kinds`) were added; absent before. */
@@ -185,6 +192,9 @@ export const MAX_MAP_AREAS = 500
 
 /** Categories the map view's per-category Hide found holds at most (14 at 7.2). */
 export const MAX_MAP_HIDE_FOUND = 64
+
+/** Categories the map view's Track left holds at most (the same categories as Hide found). */
+export const MAX_MAP_TRACK = 64
 
 /** Pages the phone tab bar holds besides "More". */
 export const TAB_BAR_MAX = 4

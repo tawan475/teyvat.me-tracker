@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Your found marks could not be saved yet. They are tried again.",
   "hideFoundMarkTitle": "Hide the markers you marked found",
+  "track": "Track left",
+  "trackTitle": "Show what is left in this group at every zoom, ringed, with pins on the map's edge for what is out of view",
+  "trackEdges": "Tracked points out of view",
+  "trackPin": "{name}: go there",
+  "trackMore": {
+    "topRight": "{n} more to the top right: go to the nearest",
+    "bottomRight": "{n} more to the bottom right: go to the nearest",
+    "bottomLeft": "{n} more to the bottom left: go to the nearest",
+    "topLeft": "{n} more to the top left: go to the nearest"
+  },
   "savedHereCard": "Saved in this browser. Sign in to keep it on your account.",
   "chestNotSaved": "The chest could not be saved",
   "chest": {

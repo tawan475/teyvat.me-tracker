@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Bulundu işaretlerin henüz kaydedilemedi. Yeniden denenecek.",
   "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri gizle",
+  "track": "Kalanları izle",
+  "trackTitle": "Bu gruptaki kalanları her yakınlaştırmada halkayla gösterir, görünmeyenleri haritanın kenarında iğnelerle belirtir",
+  "trackEdges": "Görünmeyen izlenen noktalar",
+  "trackPin": "{name}: oraya git",
+  "trackMore": {
+    "topRight": "Sağ üstte {n} tane daha: en yakınına git",
+    "bottomRight": "Sağ altta {n} tane daha: en yakınına git",
+    "bottomLeft": "Sol altta {n} tane daha: en yakınına git",
+    "topLeft": "Sol üstte {n} tane daha: en yakınına git"
+  },
   "savedHereCard": "Bu tarayıcıda kayıtlı. Hesabında tutmak için giriş yap.",
   "chestNotSaved": "Sandık kaydedilemedi",
   "chest": {

@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Vos marques « trouvé » n’ont pas encore été enregistrées. Nouvel essai à venir.",
   "hideFoundMarkTitle": "Masquer les marqueurs marqués comme trouvés",
+  "track": "Suivre le reste",
+  "trackTitle": "Affiche ce qui reste dans ce groupe à tous les zooms, entouré, avec des épingles au bord de la carte pour ce qui est hors de vue",
+  "trackEdges": "Points suivis hors de vue",
+  "trackPin": "{name} : y aller",
+  "trackMore": {
+    "topRight": "{n} de plus en haut à droite : aller au plus proche",
+    "bottomRight": "{n} de plus en bas à droite : aller au plus proche",
+    "bottomLeft": "{n} de plus en bas à gauche : aller au plus proche",
+    "topLeft": "{n} de plus en haut à gauche : aller au plus proche"
+  },
   "savedHereCard": "Enregistré dans ce navigateur. Connectez-vous pour le garder sur votre compte.",
   "chestNotSaved": "Le coffre n’a pas pu être enregistré",
   "chest": {

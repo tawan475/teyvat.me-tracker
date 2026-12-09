@@ -1155,6 +1155,22 @@ once, still); the map is never redrawn on a timer
 A map the pointer doesn't list, or a file that fails or can't be read, draws no border: the map is
 as before. `VITE_BORDER_HOST=/dev/map-border/` serves a made-up fixture in `vite dev`.
 
+**Track left** (each category's flyout, beside Hide found; saved as `mapView.trackIn`, the same
+category ids as `hideFoundIn`, at most 64, unknown ids kept, absent = none; blocked like Hide
+found). The points of the kinds switched on in a tracked category that are not found (the shown
+found marks: a chest Capture saw closed counts as left; teleports: locked, so only with the
+account's progress) are drawn in their own pass at every zoom and past the 4,000-pin cap, 1.15x,
+with a 3 px red ring inside a 2 px white one. Those outside the free map (the canvas less the
+page's elements marked `data-map-obstacle`, measured only when they change: `freeRect`) are pinned
+to its edge in their true direction: the nearest 24 as round pins with an arrow, nudged apart along
+their side, the rest counted in one "+N" chip per corner, a chip going to the nearest of its
+points (`src/data/map-track.ts`). A click flies there, selects it and switches to its floor; the
+edge's pins are also buttons for the keyboard (ringed on the canvas while focused). The tracked
+set is rebuilt only when marks, kinds or the switch change; a frame projects only the tracked
+points. The selected pin is drawn 1.3x and unfaded (found or on another floor); the one under the
+mouse grows to 1.3x over 110 ms (at once under reduced motion; it is let go only past its grown
+size).
+
 </details>
 
 <details>

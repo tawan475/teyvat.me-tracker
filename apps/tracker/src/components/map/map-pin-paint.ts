@@ -17,6 +17,7 @@ import {
   type AtlasBox,
   type PinGeometry,
 } from '@/data/map-pins'
+import { TRACK_RING } from '@/data/map-track'
 
 /** What a pin looks like, apart from where it is. */
 export interface PinLook {
@@ -32,6 +33,8 @@ export interface PinLook {
   dot: boolean
   found: boolean
   selected: boolean
+  /** Track left's ring 2 (T18): a red ring with a thin white ring outside it, in place of the light ring. */
+  tracked?: boolean
 }
 
 /**
@@ -46,10 +49,15 @@ export function paintPin(
   accent: string,
 ): void {
   const { r, headY } = geo
-  // Ring: 2 px #f8fafc; selected: 3 px accent inside 5 px white.
+  // Ring: 2 px #f8fafc; selected: 3 px accent inside 5 px white; tracked: 3 px red inside 2 px white.
   if (look.selected) {
     disc(g, 0, headY, r + 5, PIN_WHITE)
     disc(g, 0, headY, r + 3, accent)
+  } else if (look.tracked) {
+    const red = TRACK_RING.redWidth
+    disc(g, 0, headY, r + 1 + red + TRACK_RING.whiteWidth, TRACK_RING.white)
+    disc(g, 0, headY, r + 1 + red, TRACK_RING.red)
+    disc(g, 0, headY, r + 1, PIN_LIGHT)
   } else {
     disc(g, 0, headY, r + 2, PIN_LIGHT)
   }
@@ -138,12 +146,15 @@ function paintLayer(
   look: PinLook,
   accent: string,
   dpr: number,
+  scale = 1,
 ): { w: number; h: number; ax: number; ay: number } | null {
   const ext = pinExtent(geo)
-  const w = Math.ceil(ext.side * 2 * dpr)
-  const h = Math.ceil((ext.up + ext.down) * dpr)
+  // A tracked ring reaches 3 px past the selected one's: room for it.
+  const side = ext.side + (look.tracked ? 2 : 0)
+  const w = Math.ceil(side * 2 * dpr * scale)
+  const h = Math.ceil((ext.up + ext.down) * dpr * scale)
   const ax = Math.round(w / 2)
-  const ay = Math.round(ext.up * dpr)
+  const ay = Math.round(ext.up * dpr * scale)
   layer ??= document.createElement('canvas')
   if (layer.width < w || layer.height < h) {
     layer.width = Math.max(layer.width, w)
@@ -153,7 +164,7 @@ function paintLayer(
   if (!l) return null
   l.setTransform(1, 0, 0, 1, 0, 0)
   l.clearRect(0, 0, w, h)
-  l.setTransform(dpr, 0, 0, dpr, ax, ay)
+  l.setTransform(dpr * scale, 0, 0, dpr * scale, ax, ay)
   l.imageSmoothingEnabled = true
   l.imageSmoothingQuality = 'high'
   paintPin(l, geo, look, accent)
@@ -187,15 +198,20 @@ function stamp(
   g.restore()
 }
 
-/** A pin picture on its own canvas (the selected pin's), reusing `into`'s canvas when given. */
+/**
+ * A pin picture on its own canvas (the selected or hovered pin's), reusing
+ * `into`'s canvas when given; `scale` paints it that much bigger (sharp, not
+ * stretched).
+ */
 export function pinPicture(
   geo: PinGeometry,
   look: PinLook,
   accent: string,
   dpr: number,
   into?: PinPicture,
+  scale = 1,
 ): PinPicture | null {
-  const box = paintLayer(geo, look, accent, dpr)
+  const box = paintLayer(geo, look, accent, dpr, scale)
   if (!box) return null
   const canvas = into?.canvas ?? document.createElement('canvas')
   canvas.width = box.w
@@ -238,8 +254,9 @@ export class PinAtlas {
     accent: string,
     dpr: number,
     before?: AtlasPicture | null,
+    scale = 1,
   ): AtlasPicture | null {
-    const paint = paintLayer(geo, look, accent, dpr)
+    const paint = paintLayer(geo, look, accent, dpr, scale)
     if (!paint) return null
     const reuse =
       before && this.pages[before.box.page]?.canvas === before.canvas ? before.box : null

@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Deine Fund-Markierungen wurden noch nicht gespeichert. Es wird erneut versucht.",
   "hideFoundMarkTitle": "Als gefunden markierte Marker ausblenden",
+  "track": "Rest verfolgen",
+  "trackTitle": "Zeigt, was in dieser Gruppe übrig ist, bei jedem Zoom mit Ring an, und Nadeln am Kartenrand für alles außer Sicht",
+  "trackEdges": "Verfolgte Punkte außer Sicht",
+  "trackPin": "{name}: hingehen",
+  "trackMore": {
+    "topRight": "{n} weitere oben rechts: zum nächsten gehen",
+    "bottomRight": "{n} weitere unten rechts: zum nächsten gehen",
+    "bottomLeft": "{n} weitere unten links: zum nächsten gehen",
+    "topLeft": "{n} weitere oben links: zum nächsten gehen"
+  },
   "savedHereCard": "In diesem Browser gespeichert. Melde dich an, um es in deinem Konto zu behalten.",
   "chestNotSaved": "Die Truhe konnte nicht gespeichert werden",
   "chest": {

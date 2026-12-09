@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "발견 표시를 아직 저장하지 못했습니다. 다시 시도합니다.",
   "hideFoundMarkTitle": "발견으로 표시한 마커 숨기기",
+  "track": "남은 것 추적",
+  "trackTitle": "이 그룹에서 남은 것을 모든 확대 단계에서 테두리와 함께 표시하고, 화면 밖의 것은 지도 가장자리에 핀으로 표시합니다",
+  "trackEdges": "화면 밖의 추적 중인 지점",
+  "trackPin": "{name}: 이동",
+  "trackMore": {
+    "topRight": "오른쪽 위에 {n}개 더: 가장 가까운 곳으로 이동",
+    "bottomRight": "오른쪽 아래에 {n}개 더: 가장 가까운 곳으로 이동",
+    "bottomLeft": "왼쪽 아래에 {n}개 더: 가장 가까운 곳으로 이동",
+    "topLeft": "왼쪽 위에 {n}개 더: 가장 가까운 곳으로 이동"
+  },
   "savedHereCard": "이 브라우저에 저장됩니다. 로그인하면 계정에 보관됩니다.",
   "chestNotSaved": "보물상자를 저장하지 못했습니다",
   "chest": {

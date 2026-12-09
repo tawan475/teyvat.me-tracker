@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "你的發現標記尚未儲存，將會重試。",
   "hideFoundMarkTitle": "隱藏已標記發現的標點",
+  "track": "追蹤剩餘",
+  "trackTitle": "在任意縮放下以圓環標出本組剩餘的地點，視野外的以圖釘顯示在地圖邊緣",
+  "trackEdges": "視野外的追蹤地點",
+  "trackPin": "{name}：前往",
+  "trackMore": {
+    "topRight": "右上方還有{n}個：前往最近的",
+    "bottomRight": "右下方還有{n}個：前往最近的",
+    "bottomLeft": "左下方還有{n}個：前往最近的",
+    "topLeft": "左上方還有{n}個：前往最近的"
+  },
   "savedHereCard": "儲存在此瀏覽器。登入後可儲存到你的帳號。",
   "chestNotSaved": "寶箱未能儲存",
   "chest": {

@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "I tuoi segni di ritrovamento non sono ancora stati salvati. Verrà ritentato.",
   "hideFoundMarkTitle": "Nascondi gli indicatori segnati come trovati",
+  "track": "Segui i rimanenti",
+  "trackTitle": "Mostra ciò che resta in questo gruppo a ogni zoom, cerchiato, con puntine sul bordo della mappa per ciò che è fuori vista",
+  "trackEdges": "Punti seguiti fuori vista",
+  "trackPin": "{name}: vai lì",
+  "trackMore": {
+    "topRight": "Altri {n} in alto a destra: vai al più vicino",
+    "bottomRight": "Altri {n} in basso a destra: vai al più vicino",
+    "bottomLeft": "Altri {n} in basso a sinistra: vai al più vicino",
+    "topLeft": "Altri {n} in alto a sinistra: vai al più vicino"
+  },
   "savedHereCard": "Salvato in questo browser. Accedi per conservarlo nel tuo account.",
   "chestNotSaved": "Non è stato possibile salvare lo scrigno",
   "chest": {

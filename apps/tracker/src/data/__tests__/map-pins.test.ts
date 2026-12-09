@@ -180,6 +180,12 @@ describe('marker scene and walk', () => {
     expect(result).toEqual({ count: 100, capped: false })
     walkMarkers(scene, 5000, 5000, 6000, 6000, alpha, -1, out, result)
     expect(result).toEqual({ count: 0, capped: false })
+    // Track left's markers are drawn in their own pass: skipped, and not counted against the cap.
+    const skip = new Uint8Array(scene.length)
+    for (let i = 0; i < scene.length; i += 2) skip[i] = 1
+    walkMarkers(scene, 0, 0, 1000, 1000, alpha, -1, out, result, 1000, skip)
+    expect(result.count).toBe(scene.length / 2)
+    expect([...out.subarray(0, result.count)].every((i) => !skip[i])).toBe(true)
   })
 
   it('caps a frame at 4,000 pins in grid order', () => {

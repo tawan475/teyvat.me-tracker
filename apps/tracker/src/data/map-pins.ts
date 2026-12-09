@@ -286,8 +286,9 @@ export interface MarkerWalk {
  * Writes into `out` the indices of the markers inside the picture-px
  * rectangle whose kind is showing (`alpha[kind] > 0`), cell by cell in grid
  * order (each cell top to bottom), leaving out marker number `skipN` (the
- * selected one, drawn last). Stops at `cap` (or `out`'s length) and says so
- * when more were left. Allocates nothing.
+ * selected one, drawn last) and those `skip` flags (Track left's, drawn in
+ * their own pass at every zoom). Stops at `cap` (or `out`'s length) and says
+ * so when more were left. Allocates nothing.
  */
 export function walkMarkers(
   scene: MarkerScene,
@@ -300,6 +301,7 @@ export function walkMarkers(
   out: Int32Array,
   result: MarkerWalk,
   cap = MARKER_DRAW_CAP,
+  skip?: Uint8Array | null,
 ): MarkerWalk {
   const limit = Math.min(cap, out.length)
   result.count = 0
@@ -321,7 +323,7 @@ export function walkMarkers(
         const x = px[i]!
         const y = py[i]!
         if (x < x0 || x > x1 || y < y0 || y > y1) continue
-        if (!(alpha[kind[i]!]! > 0) || n[i] === skipN) continue
+        if (!(alpha[kind[i]!]! > 0) || n[i] === skipN || skip?.[i]) continue
         if (count === limit) {
           result.count = count
           result.capped = true

@@ -49,6 +49,7 @@ import {
   MAX_MAP_AREAS,
   MAX_MAP_HIDE_FOUND,
   MAX_MAP_KINDS,
+  MAX_MAP_TRACK,
   SITE_LANGUAGES,
 } from '@gdt/shared/settings'
 import { MAP_GROUPS } from '../map-page'
@@ -534,6 +535,7 @@ describe('saved filters', () => {
       kinds: ['waypoint', 'statue', 'domain'],
       markers: [],
       hideFoundIn: [],
+      trackIn: [],
       areas: [],
       v: 0,
     })
@@ -560,6 +562,7 @@ describe('saved filters', () => {
       kinds: ['waypoint', 'domain'],
       markers: [],
       hideFoundIn: [...MAP_CATEGORIES],
+      trackIn: [],
       areas: [],
       v: 0,
     })
@@ -568,6 +571,7 @@ describe('saved filters', () => {
       kinds: [],
       markers: [],
       hideFoundIn: [],
+      trackIn: [],
       areas: [],
       v: 0,
     })
@@ -588,6 +592,7 @@ describe('saved filters', () => {
       kinds: ['waypoint', 'domain', 'chest', 'oculus'],
       hideFound: true,
       hideFoundIn: ['chests'],
+      trackIn: [],
       areas: [],
     })
     // Turning a known kind off still turns it off.
@@ -598,6 +603,7 @@ describe('saved filters', () => {
       kinds: ['waypoint'],
       hideFound: false,
       hideFoundIn: [],
+      trackIn: [],
       areas: [],
     })
     expect(mapViewToSave(read, { kinds: 'x' }).kinds).toEqual(['waypoint'])
@@ -616,6 +622,7 @@ describe('saved filters', () => {
       kinds: [],
       hideFound: false,
       hideFoundIn: [],
+      trackIn: [],
       areas: [9, 3, 7],
     })
     // No filter: an empty list, sent so the server's key-by-key merge clears a stored one.
@@ -685,6 +692,27 @@ describe('saved filters', () => {
       expect(toggleHideFound([], 'chests')).toEqual(['chests'])
       expect(toggleHideFound(['teleports', 'chests'], 'chests')).toEqual(['teleports'])
       expect(toggleHideFound(['teleports'], 'oculi')).toEqual(['teleports', 'oculi'])
+    })
+
+    it('reads and writes Track left’s categories beside Hide found’s (T18)', () => {
+      // Absent (an older build's view) or not a list: none.
+      expect(normalizeMapViewSettings({ hideFound: true }).trackIn).toEqual([])
+      expect(normalizeMapViewSettings({ trackIn: 'chests' }).trackIn).toEqual([])
+      // Unknown ids stay, bad ones and repeats go, capped.
+      const read = normalizeMapViewSettings({
+        trackIn: ['chests', 'newGroup', 'Bad id', 7, 'chests', '', 'teleports'],
+      })
+      expect(read.trackIn).toEqual(['chests', 'newGroup', 'teleports'])
+      const many = Array.from({ length: MAX_MAP_TRACK + 20 }, (_, i) => `g${i}`)
+      expect(normalizeMapViewSettings({ trackIn: many }).trackIn).toHaveLength(MAX_MAP_TRACK)
+      expect(mapViewToSave({ ...read, trackIn: many }, null).trackIn).toHaveLength(MAX_MAP_TRACK)
+      // Always written, [] for none; independent of Hide found.
+      const saved = mapViewToSave({ ...read, hideFoundIn: [], trackIn: ['chests'] }, null)
+      expect(saved).toMatchObject({ hideFound: false, hideFoundIn: [], trackIn: ['chests'] })
+      expect(mapViewToSave({ ...read, trackIn: [] }, { trackIn: ['oculi'] }).trackIn).toEqual([])
+      expect(normalizeMapViewSettings(saved).trackIn).toEqual(['chests'])
+      // Switched one category at a time, like Hide found.
+      expect(toggleHideFound(['teleports'], 'chests')).toEqual(['teleports', 'chests'])
     })
 
     it('knows every menu group and every worded marker group as a category', () => {

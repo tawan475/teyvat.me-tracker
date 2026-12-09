@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Tus marcas de encontrado aún no se guardaron. Se volverá a intentar.",
   "hideFoundMarkTitle": "Ocultar los marcadores marcados como encontrados",
+  "track": "Rastrear restantes",
+  "trackTitle": "Muestra lo que queda de este grupo con cualquier zoom, con un anillo, y chinchetas en el borde del mapa para lo que no se ve",
+  "trackEdges": "Puntos rastreados fuera de la vista",
+  "trackPin": "{name}: ir allí",
+  "trackMore": {
+    "topRight": "{n} más arriba a la derecha: ir al más cercano",
+    "bottomRight": "{n} más abajo a la derecha: ir al más cercano",
+    "bottomLeft": "{n} más abajo a la izquierda: ir al más cercano",
+    "topLeft": "{n} más arriba a la izquierda: ir al más cercano"
+  },
   "savedHereCard": "Guardado en este navegador. Inicia sesión para conservarlo en tu cuenta.",
   "chestNotSaved": "No se pudo guardar el cofre",
   "chest": {

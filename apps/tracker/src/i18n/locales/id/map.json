@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Tanda temuanmu belum tersimpan. Akan dicoba lagi.",
   "hideFoundMarkTitle": "Sembunyikan penanda yang sudah ditandai ditemukan",
+  "track": "Lacak sisanya",
+  "trackTitle": "Tampilkan yang tersisa di grup ini di setiap zoom, dengan cincin, dan pin di tepi peta untuk yang di luar layar",
+  "trackEdges": "Titik yang dilacak di luar layar",
+  "trackPin": "{name}: pergi ke sana",
+  "trackMore": {
+    "topRight": "{n} lagi di kanan atas: ke yang terdekat",
+    "bottomRight": "{n} lagi di kanan bawah: ke yang terdekat",
+    "bottomLeft": "{n} lagi di kiri bawah: ke yang terdekat",
+    "topLeft": "{n} lagi di kiri atas: ke yang terdekat"
+  },
   "savedHereCard": "Disimpan di peramban ini. Masuk untuk menyimpannya di akunmu.",
   "chestNotSaved": "Peti tidak dapat disimpan",
   "chest": {

@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "発見マークをまだ保存できていません。再試行します。",
   "hideFoundMarkTitle": "発見済みにしたマーカーを非表示",
+  "track": "残りを追跡",
+  "trackTitle": "このグループの残りをどの縮尺でも枠付きで表示し、画面外のものはマップの端にピンで示します",
+  "trackEdges": "画面外の追跡中のポイント",
+  "trackPin": "{name}：ここへ移動",
+  "trackMore": {
+    "topRight": "右上にあと{n}件：最も近いものへ移動",
+    "bottomRight": "右下にあと{n}件：最も近いものへ移動",
+    "bottomLeft": "左下にあと{n}件：最も近いものへ移動",
+    "topLeft": "左上にあと{n}件：最も近いものへ移動"
+  },
   "savedHereCard": "このブラウザに保存されます。ログインするとアカウントに保存されます。",
   "chestNotSaved": "宝箱を保存できませんでした",
   "chest": {

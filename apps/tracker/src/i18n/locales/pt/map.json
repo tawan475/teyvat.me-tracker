@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "Suas marcas de encontrado ainda não foram salvas. Será tentado de novo.",
   "hideFoundMarkTitle": "Esconder os marcadores marcados como encontrados",
+  "track": "Rastrear restantes",
+  "trackTitle": "Mostra o que resta neste grupo em qualquer zoom, com um anel, e alfinetes na borda do mapa para o que está fora de vista",
+  "trackEdges": "Pontos rastreados fora de vista",
+  "trackPin": "{name}: ir até lá",
+  "trackMore": {
+    "topRight": "Mais {n} no canto superior direito: ir ao mais próximo",
+    "bottomRight": "Mais {n} no canto inferior direito: ir ao mais próximo",
+    "bottomLeft": "Mais {n} no canto inferior esquerdo: ir ao mais próximo",
+    "topLeft": "Mais {n} no canto superior esquerdo: ir ao mais próximo"
+  },
   "savedHereCard": "Salvo neste navegador. Entre para guardar na sua conta.",
   "chestNotSaved": "Não foi possível salvar o baú",
   "chest": {

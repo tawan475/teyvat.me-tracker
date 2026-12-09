@@ -133,6 +133,7 @@ import {
   type RegionLabel,
 } from '@/data/map-page'
 import type { MapPoint, PointKind } from '@/data/map-types'
+import { trackedKindIds, trackedPointKinds } from '@/data/map-track'
 import { useResource } from '@/data/use-resource'
 import { formatNumber } from '@/lib/format'
 import { t, te } from '@/i18n'
@@ -458,6 +459,13 @@ const hidesFound = (category: string | null) =>
 function toggleHide(category: string | null) {
   if (!category) return
   save({ ...settings.value, hideFoundIn: toggleHideFound(settings.value.hideFoundIn, category) })
+}
+/** Whether Track left is on in a category (T18; its flyout's button shows pressed). */
+const tracks = (category: string | null) => !!category && settings.value.trackIn.includes(category)
+/** Track left on or off in one category only: the flyout's own group. */
+function toggleTrack(category: string | null) {
+  if (!category) return
+  save({ ...settings.value, trackIn: toggleHideFound(settings.value.trackIn, category) })
 }
 const points = computed(() =>
   shownPoints(
@@ -865,6 +873,54 @@ const canvasKindsOn = computed(() =>
     ? new Set([...markersOn.value, ...ownKinds.value.kinds.map((k) => k.id)])
     : markersOn.value,
 )
+/** Track left's marker kinds: those on, in a category it is on in (the own chests are 'chests'). */
+const trackKinds = computed(() =>
+  trackedKindIds(
+    canvasKindsOn.value,
+    (id) => canvasKinds.value?.byId.get(id)?.group,
+    settings.value.trackIn,
+  ),
+)
+/** Track left's point kinds (teleports): only while the account's progress is known. */
+const trackPointKinds = computed(() =>
+  hideBlock.value ? [] : trackedPointKinds(settings.value.kinds, settings.value.trackIn),
+)
+/** The edge's quarters' words (0 top right, clockwise). */
+const QUARTERS = ['topRight', 'bottomRight', 'bottomLeft', 'topLeft'] as const
+/** A tracked point's name and place for the edge's buttons. */
+function trackedName(id: number): string {
+  const point = pointById.value.get(id)
+  if (point && text.value) {
+    const place = placeOf(point, false)
+    return place ? `${pointName(point, text.value)} · ${place}` : pointName(point, text.value)
+  }
+  const n = markerNumber(id)
+  if (n === null) return ''
+  const m = findLoadedMarker(mapMarkers.value, n)
+  const kind = m ? markerKind(m.kind) : null
+  if (m && kind) {
+    const name = markerName(kind) || (groupWorded(kind.group) ? t(`map.group.${kind.group}`) : '')
+    const place = placeLine('', m.area, '', places.value).join(' · ')
+    return place ? `${name} · ${place}` : name
+  }
+  // The account's own chests: their tier's name.
+  const kindId = ownGroup.value.kind[ownGroup.value.n.indexOf(n)]
+  const own = kindId === undefined ? undefined : canvasKinds.value?.byId.get(kindId)
+  const seed = own ? ownKinds.value.seedOf.get(own.id) : undefined
+  return (seed && markerName(seed)) || t('map.group.chests')
+}
+const trackWords = computed(() => ({
+  list: t('map.trackEdges'),
+  pin: (id: number) => t('map.trackPin', { name: trackedName(id) }),
+  chip: (n: number, quarter: number) =>
+    t(`map.trackMore.${QUARTERS[quarter] ?? 'topRight'}`, { n: formatNumber(n) }),
+}))
+/** An edge pin or chip: the point is selected (its card opens, its floor is shown) and the map flies there. */
+function onEdgePick(id: number) {
+  onSelect(id)
+  canvas.value?.flyTo(id, sheetCover())
+}
+
 /**
  * The selected own chest's identity (scene, group, config): own pins are
  * numbered by their place in the match, which a reload or a late file
@@ -1501,7 +1557,11 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             :marker-kinds="canvasKinds"
             :marker-kinds-on="canvasKindsOn"
             :marker-found="shownMarks"
+            :track-kinds="trackKinds"
+            :track-point-kinds="trackPointKinds"
+            :track-words="trackWords"
             @markers-capped="markersCapped = $event"
+            @edge-pick="onEdgePick"
             @select="onSelect"
             @floor-group="onFloorGroup"
             @area-pick="pickArea"
@@ -1517,8 +1577,10 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           />
 
           <!-- Desktop (G2): the icon rail and its one flyout. -->
+          <!-- data-map-obstacle: Track left's edge keeps clear of what is marked so (MapCanvas measures it). -->
           <div
             v-if="wide"
+            data-map-obstacle
             class="pointer-events-none absolute top-4 bottom-4 left-4 z-10 flex items-start gap-2"
           >
             <!-- The rail scrolls when its groups pass the map's height (13 marker groups). -->
@@ -1552,6 +1614,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 :kinds="settings.kinds"
                 :kind-name="kindName"
                 :hide-found="hidesFound(categoryOf(flyout))"
+                :track="tracks(categoryOf(flyout))"
                 :block="railMarker ? null : hideBlock"
                 :results="results"
                 :more="Math.max(0, found.length - results.length)"
@@ -1572,6 +1635,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
                 @retry="retryMarkers"
                 @import="importOpen = true"
                 @hide="toggleHide(categoryOf(flyout))"
+                @track="toggleTrack(categoryOf(flyout))"
                 @pick="pickResult"
                 @close="flyout = null"
                 @clear="saveAreas([])"
@@ -1581,6 +1645,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           <UiIconButton
             v-else
             :label="$t('map.menu')"
+            data-map-obstacle
             class="absolute top-3 left-3 z-10 bg-surface-raised shadow-md"
             @click="menuOpen = true"
           >
@@ -1589,6 +1654,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
 
           <!-- Right edge: the region panel (desktop), zoom, then the floor picker while a layer group is in view. -->
           <div
+            data-map-obstacle
             class="pointer-events-none absolute top-3 right-3 bottom-3 z-10 flex flex-col items-end gap-1.5 lg:top-4 lg:bottom-4"
             :class="wide && detail ? 'lg:right-[24.75rem]' : 'lg:right-4'"
           >
@@ -1660,6 +1726,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
 
           <p
             v-if="showHint && (wide || !detail)"
+            data-map-obstacle
             class="pointer-events-none absolute bottom-5 left-1/2 z-10 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-surface-raised px-4 py-1.5 text-center text-sm text-text-secondary shadow-lg"
           >
             {{ $t('map.zoomHint') }}
@@ -1668,6 +1735,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           <!-- The card on phones: a sheet over the map's foot. -->
           <div
             v-if="!wide && detail"
+            data-map-obstacle
             class="absolute inset-x-0 bottom-0 z-20 max-h-[70%] overflow-y-auto rounded-t-2xl bg-surface-raised shadow-lg"
           >
             <MapDetail
@@ -1685,6 +1753,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         <!-- Desktop: the card lies over the map's right edge, so opening it never resizes or moves the map. -->
         <aside
           v-if="wide && detail"
+          data-map-obstacle
           class="absolute inset-y-0 right-0 z-20 w-[23.75rem] overflow-y-auto border-l border-border-default bg-surface-raised"
         >
           <MapDetail
@@ -1717,6 +1786,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         :kinds="settings.kinds"
         :kind-name="kindName"
         :hide-found="hidesFound(categoryOf(sheetPick))"
+        :track="tracks(categoryOf(sheetPick))"
         :block="sheetMarker ? null : hideBlock"
         :results="results"
         :more="Math.max(0, found.length - results.length)"
@@ -1736,6 +1806,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
         @retry="retryMarkers"
         @import="importOpen = true"
         @hide="toggleHide(categoryOf(sheetPick))"
+        @track="toggleTrack(categoryOf(sheetPick))"
         @pick="pickResult"
         @clear="saveAreas([])"
       />

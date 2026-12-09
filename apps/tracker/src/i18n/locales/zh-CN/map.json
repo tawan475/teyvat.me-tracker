@@ -94,6 +94,16 @@
   },
   "marksNotSaved": "你的发现标记尚未保存，将会重试。",
   "hideFoundMarkTitle": "隐藏已标记发现的标点",
+  "track": "追踪剩余",
+  "trackTitle": "在任意缩放下以圆环标出本组剩余的地点，视野外的以图钉显示在地图边缘",
+  "trackEdges": "视野外的追踪地点",
+  "trackPin": "{name}：前往",
+  "trackMore": {
+    "topRight": "右上方还有{n}个：前往最近的",
+    "bottomRight": "右下方还有{n}个：前往最近的",
+    "bottomLeft": "左下方还有{n}个：前往最近的",
+    "topLeft": "左上方还有{n}个：前往最近的"
+  },
   "savedHereCard": "保存在此浏览器。登录后可保存到你的账号。",
   "chestNotSaved": "宝箱未能保存",
   "chest": {

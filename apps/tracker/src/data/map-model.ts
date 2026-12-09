@@ -14,6 +14,7 @@ import {
   MAX_MAP_AREAS,
   MAX_MAP_HIDE_FOUND,
   MAX_MAP_KINDS,
+  MAX_MAP_TRACK,
   type SiteLanguage,
 } from '@gdt/shared/settings'
 import { FLOOR_REV, MAP_HOST } from './map-host'
@@ -747,6 +748,11 @@ export interface MapViewSettings {
    * this build doesn't know stay (a newer build's) and hide nothing here.
    */
   hideFoundIn: string[]
+  /**
+   * The categories Track left is on in (the same ids as `hideFoundIn`), in
+   * the order switched on; ids this build doesn't know stay and track nothing.
+   */
+  trackIn: string[]
   /** The region filter's level-1 area ids, in the order picked; empty = no filter. */
   areas: number[]
   /** The saved view's format: MAP_VIEW_FORMAT once the default marker kinds were added, else 0. */
@@ -769,10 +775,11 @@ function markerOfKey(key: unknown): number | null {
 
 /** Frozen all the way down: copy `kinds` before changing it. */
 export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<
-  Omit<MapViewSettings, 'kinds' | 'markers' | 'hideFoundIn' | 'areas'> & {
+  Omit<MapViewSettings, 'kinds' | 'markers' | 'hideFoundIn' | 'trackIn' | 'areas'> & {
     kinds: readonly PointKind[]
     markers: readonly number[]
     hideFoundIn: readonly string[]
+    trackIn: readonly string[]
     areas: readonly number[]
   }
 > = Object.freeze({
@@ -780,6 +787,7 @@ export const DEFAULT_MAP_VIEW_SETTINGS: Readonly<
   kinds: Object.freeze([...POINT_KINDS]),
   markers: Object.freeze([] as number[]),
   hideFoundIn: Object.freeze([] as string[]),
+  trackIn: Object.freeze([] as string[]),
   areas: Object.freeze([] as number[]),
   v: 0,
 })
@@ -820,16 +828,28 @@ const SAVED_CATEGORY = /^[a-z][a-zA-Z0-9]{0,31}$/
  */
 export function hideFoundCategories(value: Record<string, unknown>): string[] {
   const list = value.hideFoundIn
-  if (Array.isArray(list)) {
-    const out: string[] = []
-    for (const id of list) {
-      if (typeof id !== 'string' || !SAVED_CATEGORY.test(id) || out.includes(id)) continue
-      out.push(id)
-      if (out.length >= MAX_MAP_HIDE_FOUND) break
-    }
-    return out
-  }
+  if (Array.isArray(list)) return categoryList(list, MAX_MAP_HIDE_FOUND)
   return value.hideFound === true ? [...MAP_CATEGORIES] : []
+}
+
+/** Category ids as saved: each once, in their order, at most `cap`; ids this build doesn't know stay. */
+function categoryList(list: readonly unknown[], cap: number): string[] {
+  const out: string[] = []
+  for (const id of list) {
+    if (out.length >= cap) break
+    if (typeof id !== 'string' || !SAVED_CATEGORY.test(id) || out.includes(id)) continue
+    out.push(id)
+  }
+  return out
+}
+
+/**
+ * The saved Track left categories (`trackIn`): as `hideFoundIn` (each id
+ * once, in its order, at most MAX_MAP_TRACK, ids this build doesn't know
+ * kept); absent or not a list = none (no older flag to read).
+ */
+export function trackCategories(value: Record<string, unknown>): string[] {
+  return Array.isArray(value.trackIn) ? categoryList(value.trackIn, MAX_MAP_TRACK) : []
 }
 
 /** Hide found switched on or off in one category: added at the end, or taken out. */
@@ -859,8 +879,8 @@ export function mapAreaIds(raw: unknown): number[] {
  * empty list stays empty: the visitor turned every kind off); marker kinds
  * (`m<id>`) go to `markers` in their order, each once, known to this
  * build's kinds or not; the region filter's areas through `mapAreaIds`
- * (none when absent); Hide found's categories through `hideFoundCategories`;
- * `v` a positive whole number, else 0.
+ * (none when absent); Hide found's categories through `hideFoundCategories`,
+ * Track left's through `trackCategories`; `v` a positive whole number, else 0.
  */
 export function normalizeMapViewSettings(
   raw: unknown,
@@ -882,8 +902,9 @@ export function normalizeMapViewSettings(
     }
   }
   const hideFoundIn = hideFoundCategories(value)
+  const trackIn = trackCategories(value)
   const v = Number.isSafeInteger(value.v) && (value.v as number) > 0 ? (value.v as number) : 0
-  return { map, kinds, markers, hideFoundIn, areas: mapAreaIds(value.areas), v }
+  return { map, kinds, markers, hideFoundIn, trackIn, areas: mapAreaIds(value.areas), v }
 }
 
 /**
@@ -940,6 +961,8 @@ export function mapViewToSave(next: MapViewSettings, raw: unknown): SavedMapView
     hideFound: hideFoundIn.length > 0,
     // Always sent, [] for none (merged key by key, like `areas`).
     hideFoundIn,
+    // Always sent, [] for none (merged key by key).
+    trackIn: trackCategories({ trackIn: next.trackIn }),
     // Always sent, [] for none: the server merges settings objects key by key, so a key left
     // out would keep the filter stored before.
     areas: mapAreaIds(next.areas),
@@ -955,6 +978,7 @@ export interface SavedMapView {
   kinds: string[]
   hideFound: boolean
   hideFoundIn: string[]
+  trackIn: string[]
   areas: number[]
   v?: number
 }

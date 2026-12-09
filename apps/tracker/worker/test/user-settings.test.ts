@@ -1,4 +1,4 @@
-import { MAX_MAP_HIDE_FOUND, MAX_MAP_KINDS } from '@gdt/shared/settings'
+import { MAX_MAP_HIDE_FOUND, MAX_MAP_KINDS, MAX_MAP_TRACK } from '@gdt/shared/settings'
 import {
   USER_SETTINGS_DEFAULTS,
   deepMerge,
@@ -286,6 +286,30 @@ describe('the map view setting', () => {
       expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, hideFoundIn } }).success).toBe(
         false,
       )
+    }
+  })
+
+  it('takes an optional Track left list beside Hide found’s (T18)', () => {
+    const ok = [
+      [],
+      ['chests'],
+      ['teleports', 'chests', 'aNewerGroup'],
+      Array.from({ length: MAX_MAP_TRACK }, (_, i) => `g${i}`),
+    ]
+    for (const trackIn of ok) {
+      expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, trackIn } }).success).toBe(true)
+    }
+    const bad = [
+      ['chests', 'chests'],
+      ['Chests'],
+      ['not a group'],
+      [''],
+      [7],
+      'chests',
+      Array.from({ length: MAX_MAP_TRACK + 1 }, (_, i) => `g${i}`),
+    ]
+    for (const trackIn of bad) {
+      expect(userSettingsPatch.safeParse({ mapView: { ...MAP_VIEW, trackIn } }).success).toBe(false)
     }
   })
 })

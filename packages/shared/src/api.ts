@@ -13,6 +13,7 @@ import {
   MAX_MAP_AREAS,
   MAX_MAP_HIDE_FOUND,
   MAX_MAP_KINDS,
+  MAX_MAP_TRACK,
   MAX_PROGRESSION_GRAPHS,
   SITE_LANGUAGES,
   TAB_BAR_MAX,
@@ -329,6 +330,11 @@ export const userSettingsPatch = z
         hideFoundIn: z
           .array(z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}$/))
           .max(MAX_MAP_HIDE_FOUND)
+          .refine((ids) => new Set(ids).size === ids.length, 'Each category once')
+          .optional(),
+        trackIn: z
+          .array(z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}$/))
+          .max(MAX_MAP_TRACK)
           .refine((ids) => new Set(ids).size === ids.length, 'Each category once')
           .optional(),
         areas: z

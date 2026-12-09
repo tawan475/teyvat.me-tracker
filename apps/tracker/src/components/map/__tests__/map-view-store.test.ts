@@ -84,6 +84,7 @@ describe('the map view’s one-time marker upgrade', () => {
           kinds: ['domain', 'm1', 'm2', 'm3', 'm4', 'm5', 'm40', 'm41'],
           hideFound: true,
           hideFoundIn: [...MAP_CATEGORIES],
+          trackIn: [],
           areas: [],
           v: MAP_VIEW_FORMAT,
         },
@@ -206,6 +207,42 @@ describe('Hide found per category in the saved view', () => {
           kinds: ['waypoint'],
           hideFound: true,
           hideFoundIn: ['oculi'],
+          trackIn: [],
+          areas: [],
+        },
+      },
+    ])
+  })
+})
+
+describe('Track left in the saved view (T18)', () => {
+  it('signed out: saved in this browser and read back after a reload', () => {
+    const session = fakeSession()
+    session.state.status = 'signed-out'
+    const store = createMapViewStore(session.source)
+    store.save({ ...store.settings.value, trackIn: toggleHideFound([], 'chests') })
+    expect(session.local[LOCAL_VIEW_KEY]).toMatchObject({ trackIn: ['chests'], hideFoundIn: [] })
+    const again = fakeSession(session.local)
+    again.state.status = 'signed-out'
+    expect(createMapViewStore(again.source).settings.value.trackIn).toEqual(['chests'])
+  })
+
+  it('signed in: the list goes to the user setting, Hide found untouched', () => {
+    const session = fakeSession()
+    session.adopt(
+      { mapView: { map: 'teyvat', kinds: ['waypoint'], hideFound: false, hideFoundIn: ['oculi'] } },
+      'server',
+    )
+    const store = createMapViewStore(session.source)
+    store.save({ ...store.settings.value, trackIn: ['teleports', 'chests'] })
+    expect(session.saves).toEqual([
+      {
+        mapView: {
+          map: 'teyvat',
+          kinds: ['waypoint'],
+          hideFound: true,
+          hideFoundIn: ['oculi'],
+          trackIn: ['teleports', 'chests'],
           areas: [],
         },
       },

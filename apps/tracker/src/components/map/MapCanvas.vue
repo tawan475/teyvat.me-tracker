@@ -32,6 +32,18 @@
  * a frame walks only the grid cells in view and allocates nothing for them.
  * A click on a pin selects its public id (`idBase + n`), as for points.
  *
+ * Track left (T18, edge A + ring 2): the tracked kinds' points not found
+ * (`trackKinds`, `trackPointKinds`) are drawn in their own pass at every
+ * zoom, past the cap, ringed white and red and a little bigger; those out of
+ * the free map (the canvas less the page's floating panels, the elements
+ * marked `data-map-obstacle`, measured only when they change) are pinned to
+ * its edge in their true direction, the nearest TRACK_EDGE_PINS as pins and
+ * the rest in one "+N" chip per corner (`layoutEdge`, map-track.ts). A
+ * click on one emits `edge-pick` (the page selects it and calls `flyTo`).
+ * The edge's pins are also buttons for the keyboard and screen readers.
+ * The selected pin is drawn 1.3x and unfaded; the pin under the mouse grows
+ * to 1.3x over HOVER_MS (one short run of frames, none while nothing moves).
+ *
  * Accessibility: the canvas is one image with an aria-label. Every point is
  * also reachable without it, through the page's list and search (T3).
  */
@@ -52,6 +64,9 @@ import {
   MARKER_DRAW_CAP,
   pinExtent,
   pinFill,
+  PIN_FILL,
+  PIN_LIGHT,
+  PIN_SHADOW,
   pinGeometry,
   PIN_HEAD,
   pinHeadSize,
@@ -139,6 +154,23 @@ import {
 } from '@/data/map-border'
 import { loadMapBorder } from '@/data/map-border-data'
 import { yieldToMain } from '@/lib/yield'
+import {
+  EDGE_PIN_SCALE,
+  EDGE_SIZES,
+  HOVER_SCALE,
+  SELECTED_SCALE,
+  TRACK_RING,
+  TRACK_SCALE,
+  edgeLayout,
+  edgeScratch,
+  freeRect,
+  hoverGrowth,
+  keepsHover,
+  layoutEdge,
+  trackedMarkers,
+  trackedPoints,
+  type Rect,
+} from '@/data/map-track'
 import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
 const props = defineProps<{
@@ -172,6 +204,16 @@ const props = defineProps<{
   markerKindsOn?: ReadonlySet<number>
   /** Marker numbers found (opened chests, collected oculi). */
   markerFound?: ReadonlySet<number>
+  /** Track left: marker kind ids tracked (their markers not found show at every zoom, ringed, with edge pins). */
+  trackKinds?: ReadonlySet<number>
+  /** Track left: point kinds tracked (their locked points, the same way). */
+  trackPointKinds?: readonly PointKind[]
+  /** The edge's words for its buttons: the list, a pin by its public id, a chip by its count and quarter (0 top right, clockwise). */
+  trackWords?: {
+    list: string
+    pin: (id: number) => string
+    chip: (n: number, quarter: number) => string
+  } | null
 }>()
 
 const emit = defineEmits<{
@@ -182,6 +224,8 @@ const emit = defineEmits<{
   'area-filter': [label: AreaLabel]
   /** True while more than MARKER_DRAW_CAP pins would draw (the page shows its zoom hint). */
   'markers-capped': [capped: boolean]
+  /** An edge pin or chip was picked: the public id of the tracked point to go to (the page selects it and calls `flyTo`). */
+  'edge-pick': [pointId: number]
 }>()
 
 /** Zoom level, 1 (in) .. 6 (out), and farther while the map doesn't fit yet. */
@@ -192,8 +236,9 @@ const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 
 /** The game zooms about the screen centre (measured); true would anchor the wheel at the cursor. */
 const ANCHOR_AT_CURSOR = false
-/** Points off the picked floor (design E). */
+/** Points off the picked floor (design E); a tracked one (Track left) dims less. */
 const OFF_FLOOR_ALPHA = 0.4
+const TRACK_OFF_FLOOR_ALPHA = 0.75
 /** A tap's hit radius at least this (CSS px), so small marks stay easy to hit. */
 const MIN_HIT = { mouse: 12, touch: 22 } as const
 /** Arrow keys move the view by this share of its size. */
@@ -422,6 +467,15 @@ function frame(now: number) {
     if (Math.hypot(glide.vx, glide.vy) < 5) glide = null
     else dirty()
   }
+  if (flight && !pointers.size) {
+    const t = Math.min(1, (now - flight.t0) / FLY_MS)
+    // Ease in and out.
+    const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+    cx = flight.x0 + (flight.x1 - flight.x0) * e
+    cy = flight.y0 + (flight.y1 - flight.y0) * e
+    if (t >= 1) flight = null
+    else dirty()
+  }
   let fading = false
   for (const kind of POINT_KINDS) {
     const want = props.kinds.includes(kind) && kindShownAt(kind, level)
@@ -436,7 +490,8 @@ function frame(now: number) {
   const group = floorsShownAt(level)
     ? (floorGroupInView(props.map, props.groups, { cx, cy })?.id ?? null)
     : null
-  if (group !== shownGroup) {
+  // Not while flying to an edge pick: the groups passed over would drop the floor it picked.
+  if (group !== shownGroup && !flight) {
     shownGroup = group
     emit('floor-group', group)
   }
@@ -446,7 +501,7 @@ function frame(now: number) {
     // The marker harness (dev/map-markers/) reads the draw times here.
     ;(globalThis as { __mapDrawMs?: number[] }).__mapDrawMs?.push(performance.now() - t0)
   }
-  if (viewMoved && !glide && !pointers.size) {
+  if (viewMoved && !glide && !flight && !pointers.size) {
     viewMoved = false
     const at = pxToWorld(props.map, cx, cy)
     emit('view', { x: at.x, z: at.z, level })
@@ -499,6 +554,7 @@ function draw() {
   if (props.lines?.length) drawLines(g, props.lines, sx, sy)
   const selectedPoint = drawPoints(g, sx, sy)
   const selectedPin = drawMarkers(g, k)
+  drawTracked(g, k, sx, sy)
   if (selectedPoint >= 0) drawSelectedPoint(g, selectedPoint, sx, sy)
   labelN = 0
   if (props.areaLabels?.length && areaLabelsShownAt(level, farthest)) {
@@ -506,10 +562,17 @@ function draw() {
   } else if (props.regionLabels?.length && regionLabelsShownAt(level, farthest)) {
     drawRegionLabels(g, props.regionLabels, sx, sy, REGION_LABEL_SIZES)
   }
-  // The selected pin above everything.
+  // The selected pin above everything, then the one under the mouse, then the edge.
   if (selectedPin >= 0) {
     pinAlpha = Number.NaN
     drawPin(g, markerScene.value!, selectedPin, k, true)
+  }
+  drawHovered(g, k, sx, sy)
+  const t0 = import.meta.env.DEV ? performance.now() : 0
+  drawEdge(g)
+  if (import.meta.env.DEV) {
+    // The perf scripts read the edge's times here (projection is in drawTracked's).
+    ;(globalThis as { __mapEdgeMs?: number[] }).__mapEdgeMs?.push(performance.now() - t0)
   }
   g.globalAlpha = 1
   prune()
@@ -595,7 +658,12 @@ async function buildBorder(map: MapInfo, file: BorderFile) {
     outside.rect(geo.rect.x, geo.rect.y, geo.rect.w, geo.rect.h)
     outside.addPath(middle)
     built.outside.push(outside)
-    built.band.push(ringsPath(geo.strands.flatMap((s) => [s.outer, s.inner]), stride))
+    built.band.push(
+      ringsPath(
+        geo.strands.flatMap((s) => [s.outer, s.inner]),
+        stride,
+      ),
+    )
     built.innerLine?.push(ringsPath(geo.inner, stride))
   }
   if (import.meta.env.DEV) {
@@ -1342,7 +1410,7 @@ function drawLines(
   g.restore()
 }
 
-/** Every point but the selected one; returns the selected point's index (drawn after the pins), or -1. */
+/** Every point but the selected and the tracked ones; returns the selected point's index (drawn after the pins), or -1. */
 function drawPoints(
   g: CanvasRenderingContext2D,
   sx: (px: number) => number,
@@ -1350,6 +1418,7 @@ function drawPoints(
 ): number {
   const { list, px, py } = scene.value
   const floor = props.floor
+  const tracked = pointTracking.value.mask
   hitN = 0
   let selectedAt = -1
   for (let i = 0; i < list.length; i++) {
@@ -1358,13 +1427,14 @@ function drawPoints(
       selectedAt = i
       continue
     }
+    if (tracked?.[i]) continue
     drawPoint(g, p, sx(px[i]!), sy(py[i]!), i, floor)
   }
   g.globalAlpha = 1
   return selectedAt
 }
 
-/** The selected point above the pins, ringed in the accent colour. */
+/** The selected point above the pins, 1.3x, ringed in the accent colour. */
 function drawSelectedPoint(
   g: CanvasRenderingContext2D,
   selectedAt: number,
@@ -1375,7 +1445,8 @@ function drawSelectedPoint(
   const p = list[selectedAt]!
   const x = sx(px[selectedAt]!)
   const y = sy(py[selectedAt]!)
-  const r = drawPoint(g, p, x, y, selectedAt, props.floor)
+  const tracked = !!pointTracking.value.mask?.[selectedAt]
+  const r = drawPoint(g, p, x, y, selectedAt, props.floor, SELECTED_SCALE, tracked, false)
   if (r > 0) {
     g.globalAlpha = 1
     g.beginPath()
@@ -1391,9 +1462,11 @@ function drawSelectedPoint(
 }
 
 /**
- * One mark. Returns the selection ring's radius, or 0 when nothing was drawn
- * (faded out, off screen, or its sprite still loading): only drawn points
- * can be hit. A point whose sprite failed gets a fallback dot.
+ * One mark, `scale` times its size. Returns the selection ring's radius, or
+ * 0 when nothing was drawn (faded out, off screen, or its sprite still
+ * loading): only drawn points can be hit. A point whose sprite failed gets
+ * a fallback dot. A tracked one (Track left) shows at every zoom, with ring
+ * 2 when `ring`.
  */
 function drawPoint(
   g: CanvasRenderingContext2D,
@@ -1402,15 +1475,22 @@ function drawPoint(
   y: number,
   i: number,
   floor: number | null,
+  scale = 1,
+  tracked = false,
+  ringed = tracked,
 ): number {
-  const alpha = fades[p.kind].alpha
+  const alpha = tracked ? 1 : fades[p.kind].alpha
   if (alpha <= 0) return 0
-  const { width: w, height: h } = sizeOf(p.kind)
+  const size = sizeOf(p.kind)
+  const w = size.width * scale
+  const h = size.height * scale
   if (x < -w || y < -h || x > W + w || y > H + h) return 0
   const mark = marks[p.kind]
   if (!mark.ok && !mark.bad) return 0
   const locked = props.states.get(p.id) === 'locked'
-  g.globalAlpha = alpha * (floor != null && p.floor !== floor ? OFF_FLOOR_ALPHA : 1)
+  const offFloor = floor != null && p.floor !== floor
+  g.globalAlpha = alpha * (offFloor ? (tracked ? TRACK_OFF_FLOOR_ALPHA : OFF_FLOOR_ALPHA) : 1)
+  if (ringed) trackRing(g, x, y, (mark.ok ? Math.max(w, h) : Math.min(w, h) * 0.56) * 0.5)
   let hit: number
   let ring: number
   if (mark.ok) {
@@ -1428,6 +1508,22 @@ function drawPoint(
   }
   pushHit(x, y, hit, i)
   return ring
+}
+
+/** Ring 2 (Track left) around a mark of radius `r`: 3 px red, then 2 px white outside it. */
+function trackRing(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  const red = TRACK_RING.redWidth
+  const white = TRACK_RING.whiteWidth
+  g.beginPath()
+  g.arc(x, y, r + red + white / 2, 0, 2 * Math.PI)
+  g.lineWidth = white
+  g.strokeStyle = TRACK_RING.white
+  g.stroke()
+  g.beginPath()
+  g.arc(x, y, r + red / 2, 0, 2 * Math.PI)
+  g.lineWidth = red
+  g.strokeStyle = TRACK_RING.red
+  g.stroke()
 }
 
 /** A small white mark with a dark ring in the kind's shape (circle, diamond, square), grey when locked. */
@@ -1588,6 +1684,7 @@ function pinLook(
   found: boolean,
   selected: boolean,
   icon: PinIcon | null | undefined,
+  tracked = false,
 ): PinLook {
   const ok = !!icon?.ok
   return {
@@ -1601,6 +1698,7 @@ function pinLook(
     dot: icon === null || !!icon?.bad,
     found,
     selected,
+    tracked,
   }
 }
 
@@ -1612,6 +1710,8 @@ interface PinEntry {
 }
 /** Pictures by kind id × 2 + found, for one head size and pixel ratio, packed in one atlas. */
 let pinPictures: (PinEntry | undefined)[] = []
+/** Track left's pictures by kind id (never found), TRACK_SCALE big, in the same atlas. */
+let trackPictures: (PinEntry | undefined)[] = []
 const pinAtlas = new PinAtlas()
 let pinsFor = { d: 0, dpr: 0 }
 let pinGeo: PinGeometry = pinGeometry(PIN_HEAD.wide)
@@ -1640,37 +1740,65 @@ function pinPictureOf(kind: MarkerKind, found: boolean): PinPicture | null {
   return picture
 }
 
-/** The selected pin's picture, painted again only when what it shows changes. */
-const selectedPin: { picture: PinPicture | null; key: number; accent: string; final: boolean } = {
-  picture: null,
-  key: -1,
-  accent: '',
-  final: false,
+/** A tracked kind's picture (ring 2, TRACK_SCALE), painted again once its icon comes. */
+function trackPictureOf(kind: MarkerKind): PinPicture | null {
+  let entry = trackPictures[kind.id]
+  if (entry?.final) return entry.picture
+  const icon = entry?.icon ?? pinIconOf(kind, false)
+  if (entry && !settled(icon) && icon === entry.icon) return entry.picture
+  const picture = pinAtlas.picture(
+    pinGeo,
+    pinLook(kind, false, false, icon, true),
+    accent,
+    dpr,
+    entry?.picture,
+    TRACK_SCALE,
+  )
+  if (!picture) return null
+  entry = { picture, icon, final: settled(icon) }
+  trackPictures[kind.id] = entry
+  return picture
 }
-function selectedPictureOf(kind: MarkerKind, found: boolean): PinPicture | null {
-  const key = kind.id * 2 + (found ? 1 : 0)
-  if (
-    selectedPin.picture &&
-    selectedPin.key === key &&
-    selectedPin.accent === accent &&
-    selectedPin.final
-  ) {
-    return selectedPin.picture
-  }
+
+/** A pin picture of its own (the selected or hovered pin), painted again only when what it shows changes. */
+interface OnePicture {
+  picture: PinPicture | null
+  key: number
+  accent: string
+  final: boolean
+}
+const onePicture = (): OnePicture => ({ picture: null, key: -1, accent: '', final: false })
+function onePictureOf(
+  held: OnePicture,
+  kind: MarkerKind,
+  found: boolean,
+  selected: boolean,
+  tracked: boolean,
+  scale: number,
+): PinPicture | null {
+  const key = kind.id * 4 + (found ? 1 : 0) + (tracked ? 2 : 0)
+  if (held.picture && held.key === key && held.accent === accent && held.final) return held.picture
   const icon = pinIconOf(kind, found)
   const picture = pinPicture(
     pinGeo,
-    pinLook(kind, found, true, icon),
+    pinLook(kind, found, selected, icon, tracked && !selected),
     accent,
     dpr,
-    selectedPin.picture ?? undefined,
+    held.picture ?? undefined,
+    scale,
   )
-  selectedPin.picture = picture
-  selectedPin.key = key
-  selectedPin.accent = accent
-  selectedPin.final = settled(icon)
+  held.picture = picture
+  held.key = key
+  held.accent = accent
+  held.final = settled(icon)
   return picture
 }
+/** The selected pin's picture: 1.3x, its found tick kept (the user, 2026-12-09). */
+const selectedPin = onePicture()
+const selectedPictureOf = (kind: MarkerKind, found: boolean) =>
+  onePictureOf(selectedPin, kind, found, true, false, SELECTED_SCALE)
+/** The hovered pin's picture at its grown size (drawn smaller while it grows). */
+const hoverPin = onePicture()
 
 /** The kinds table by id (an array: read per pin). */
 const kindsById = computed(() => {
@@ -1714,8 +1842,11 @@ function drawMarkers(g: CanvasRenderingContext2D, k: number): number {
     pinGeo = pinGeometry(d)
     pinExt = pinExtent(pinGeo)
     pinPictures = []
+    trackPictures = []
     pinAtlas.clear()
+    edgeHeads.clear()
     selectedPin.final = false
+    hoverPin.final = false
   }
   frameKinds = kindsById.value
   frameFound = props.markerFound ?? NO_FOUND
@@ -1733,6 +1864,8 @@ function drawMarkers(g: CanvasRenderingContext2D, k: number): number {
     selN,
     walkOut,
     walk,
+    MARKER_DRAW_CAP,
+    pinTracking.value.mask,
   )
   setCapped(walk.capped)
   pinAlpha = Number.NaN
@@ -1741,7 +1874,11 @@ function drawMarkers(g: CanvasRenderingContext2D, k: number): number {
   return selN >= 0 ? (sc.at.get(selN) ?? -1) : -1
 }
 
-/** One pin with its tip's end on the marker, entered in the hit buffers. */
+/**
+ * One pin with its tip's end on the marker, entered in the hit buffers. A
+ * tracked one (Track left) shows at every zoom with its ring, TRACK_SCALE
+ * big; the selected one 1.3x and unfaded (found or not).
+ */
 function drawPin(
   g: CanvasRenderingContext2D,
   sc: MarkerScene,
@@ -1750,33 +1887,711 @@ function drawPin(
   selected: boolean,
 ) {
   const kindId = sc.kind[i]!
-  const fade = kindAlpha[kindId]!
+  const tracked = !!pinTracking.value.mask?.[i]
+  const fade = tracked ? 1 : kindAlpha[kindId]!
   if (!(fade > 0)) return
   const kind = frameKinds[kindId]
   if (!kind) return
   const found = frameFound!.has(sc.n[i]!)
-  const picture = selected ? selectedPictureOf(kind, found) : pinPictureOf(kind, found)
+  const picture = selected
+    ? selectedPictureOf(kind, found)
+    : tracked
+      ? trackPictureOf(kind)
+      : pinPictureOf(kind, found)
   if (!picture) return
   const x = (sc.px[i]! - cx) * k + W / 2
   const y = (sc.py[i]! - cy) * k + H / 2
-  const alpha =
-    fade *
-    (markerOnFloor(sc.floor[i]!, frameFloor, frameGroup) ? 1 : OFF_FLOOR_ALPHA) *
-    (found ? PIN_FOUND_ALPHA : 1)
+  // The selected pin is never faded (found, or on another floor): it must stand out.
+  // A tracked one off the floor shown dims less: it must stay easy to see.
+  const alpha = selected
+    ? fade
+    : fade *
+      (markerOnFloor(sc.floor[i]!, frameFloor, frameGroup)
+        ? 1
+        : tracked
+          ? TRACK_OFF_FLOOR_ALPHA
+          : OFF_FLOOR_ALPHA) *
+      (found ? PIN_FOUND_ALPHA : 1)
   if (alpha !== pinAlpha) g.globalAlpha = pinAlpha = alpha
-  // On whole device pixels, so the picture stays sharp.
+  stampPicture(g, picture, x, y, 1)
+  const scale = selected ? SELECTED_SCALE : tracked ? TRACK_SCALE : 1
+  pushHit(x, y + pinGeo.hitY * scale, pinGeo.hitR * scale, -(i + 2))
+}
+
+/** A pin picture with its anchor on (x, y) CSS px, `f` times its painted size (1: on whole device pixels, sharp). */
+function stampPicture(
+  g: CanvasRenderingContext2D,
+  picture: PinPicture,
+  x: number,
+  y: number,
+  f: number,
+) {
+  if (f === 1) {
+    g.drawImage(
+      picture.canvas,
+      picture.sx,
+      picture.sy,
+      picture.w,
+      picture.h,
+      (Math.round(x * dpr) - picture.ax) / dpr,
+      (Math.round(y * dpr) - picture.ay) / dpr,
+      picture.w / dpr,
+      picture.h / dpr,
+    )
+    return
+  }
   g.drawImage(
     picture.canvas,
     picture.sx,
     picture.sy,
     picture.w,
     picture.h,
-    (Math.round(x * dpr) - picture.ax) / dpr,
-    (Math.round(y * dpr) - picture.ay) / dpr,
-    picture.w / dpr,
-    picture.h / dpr,
+    x - (picture.ax * f) / dpr,
+    y - (picture.ay * f) / dpr,
+    (picture.w * f) / dpr,
+    (picture.h * f) / dpr,
   )
-  pushHit(x, y + pinGeo.hitY, pinGeo.hitR, -(i + 2))
+}
+
+// ---- Track left (T18: edge A, ring 2) ----------------------------------------------------------
+
+const NO_KINDS: ReadonlySet<number> = new Set()
+
+/** The tracked points (indices into `scene.list`) and their flags, rebuilt when points, states or kinds change. */
+const pointTracking = computed(() => {
+  const list = scene.value.list
+  const kinds = props.trackPointKinds
+  if (!kinds?.length) return { idx: new Int32Array(0), mask: null as Uint8Array | null }
+  const idx = trackedPoints(list, new Set(kinds), props.states)
+  const mask = idx.length ? new Uint8Array(list.length) : null
+  for (const i of idx) mask![i] = 1
+  return { idx, mask }
+})
+
+/** The tracked markers (indices into the marker scene) and their flags, rebuilt when the scene, marks or kinds change. */
+const pinTracking = computed(() => {
+  const sc = markerScene.value
+  const kinds = props.trackKinds ?? NO_KINDS
+  if (!sc || !kinds.size) return { idx: new Int32Array(0), mask: null as Uint8Array | null }
+  const idx = trackedMarkers(sc.n, sc.kind, sc.length, kinds, props.markerFound ?? NO_FOUND)
+  const mask = idx.length ? new Uint8Array(sc.length) : null
+  for (const i of idx) mask![i] = 1
+  return { idx, mask }
+})
+
+/** The tracked points' screen spots this frame: points first, then markers (`trackN` in all). */
+let trackSx = new Float64Array(0)
+let trackSy = new Float64Array(0)
+let trackN = 0
+let trackP = 0
+
+/**
+ * The tracked points and markers in view, at every zoom and past the cap,
+ * above the other pins (the selected one is drawn later); every tracked
+ * one's screen spot is kept for the edge.
+ */
+function drawTracked(
+  g: CanvasRenderingContext2D,
+  k: number,
+  sx: (px: number) => number,
+  sy: (py: number) => number,
+) {
+  const t0 = import.meta.env.DEV ? performance.now() : 0
+  const pts = pointTracking.value.idx
+  const pins = pinTracking.value.idx
+  const sc = markerScene.value
+  const usePins = !!sc && !!props.markerKinds && pins.length > 0
+  trackP = pts.length
+  trackN = trackP + (usePins ? pins.length : 0)
+  if (!trackN) return
+  if (trackSx.length < trackN) {
+    trackSx = new Float64Array(trackN * 2)
+    trackSy = new Float64Array(trackN * 2)
+  }
+  if (edgeScr.chosen.length < trackN) edgeScr = edgeScratch(trackN * 2)
+  const { list, px, py } = scene.value
+  const floor = props.floor
+  for (let j = 0; j < trackP; j++) {
+    const i = pts[j]!
+    const x = sx(px[i]!)
+    const y = sy(py[i]!)
+    trackSx[j] = x
+    trackSy[j] = y
+    if (list[i]!.id === props.selected) continue
+    drawPoint(g, list[i]!, x, y, i, floor, TRACK_SCALE, true)
+  }
+  if (!usePins) return
+  const selN = props.selected != null ? (markerNumber(props.selected) ?? -1) : -1
+  const side = (pinExt.side + 2) * TRACK_SCALE
+  const up = pinExt.up * TRACK_SCALE
+  pinAlpha = Number.NaN
+  for (let j = 0; j < pins.length; j++) {
+    const i = pins[j]!
+    const x = (sc!.px[i]! - cx) * k + W / 2
+    const y = (sc!.py[i]! - cy) * k + H / 2
+    trackSx[trackP + j] = x
+    trackSy[trackP + j] = y
+    if (sc!.n[i] === selN) continue
+    if (x < -side || x > W + side || y < -pinExt.down || y > H + up) continue
+    drawPin(g, sc!, i, k, false)
+  }
+  g.globalAlpha = 1
+  if (import.meta.env.DEV) {
+    ;(globalThis as { __mapTrackMs?: number[] }).__mapTrackMs?.push(performance.now() - t0)
+  }
+}
+
+/** A tracked point's public id (j: points first, then markers). */
+function trackedId(j: number): number | null {
+  if (j < trackP) return scene.value.list[pointTracking.value.idx[j]!]?.id ?? null
+  const i = pinTracking.value.idx[j - trackP]
+  const n = i === undefined ? undefined : markerScene.value?.n[i]
+  return n === undefined ? null : markerId(n)
+}
+
+// ---- the free map (the canvas less the page's floating panels) ----------------------------------
+
+/** The page's panels over the map (`data-map-obstacle`), measured when they change, not per frame. */
+let free: Rect = { x0: 0, y0: 0, x1: 0, y1: 0 }
+let freeStale = true
+let freeFor = { w: 0, h: 0 }
+const observed = new Set<Element>()
+let obstacleMutations: MutationObserver | null = null
+let obstacleSizes: ResizeObserver | null = null
+
+function staleFree() {
+  freeStale = true
+  if (trackN) dirty()
+}
+
+/** The free rectangle for this frame: measured again only after a panel changed or the box did. */
+function freeNow(): Rect {
+  if (!freeStale && freeFor.w === W && freeFor.h === H) return free
+  freeStale = false
+  freeFor = { w: W, h: H }
+  const el = box.value
+  const parent = el?.parentElement
+  const rects: Rect[] = []
+  if (el && parent) {
+    const b = el.getBoundingClientRect()
+    const now = new Set<Element>()
+    for (const o of parent.querySelectorAll('[data-map-obstacle]')) {
+      if (el.contains(o)) continue
+      now.add(o)
+      const r = o.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) {
+        rects.push({
+          x0: r.left - b.left,
+          y0: r.top - b.top,
+          x1: r.right - b.left,
+          y1: r.bottom - b.top,
+        })
+      }
+    }
+    // Only the newly found are observed (an observer fires once for each one it starts on).
+    for (const o of observed) if (!now.has(o)) (obstacleSizes?.unobserve(o), observed.delete(o))
+    for (const o of now) if (!observed.has(o)) (obstacleSizes?.observe(o), observed.add(o))
+  }
+  free = freeRect(W, H, rects)
+  return free
+}
+
+function watchObstacles() {
+  const el = box.value
+  const parent = el?.parentElement
+  if (!el || !parent || typeof MutationObserver !== 'function') return
+  obstacleMutations = new MutationObserver((records) => {
+    // The canvas's own changes (its cursor, the edge's buttons) move no panel.
+    if (records.some((r) => !el.contains(r.target))) staleFree()
+  })
+  obstacleMutations.observe(parent, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style'],
+  })
+  if (typeof ResizeObserver === 'function') obstacleSizes = new ResizeObserver(staleFree)
+}
+
+// ---- the edge ----------------------------------------------------------------------------------
+
+const edge = edgeLayout()
+let edgeScr = edgeScratch(0)
+/** The edge's hit circles this frame: its pins, then its chips; each with the tracked index it goes to and its key. */
+const EDGE_HITS = edge.index.length + 4
+const edgeHitX = new Float64Array(EDGE_HITS)
+const edgeHitY = new Float64Array(EDGE_HITS)
+const edgeHitR = new Float64Array(EDGE_HITS)
+const edgeHitTo = new Int32Array(EDGE_HITS)
+/** A pin's key is its public id; a chip's −(quarter + 1). */
+const edgeHitKey = new Float64Array(EDGE_HITS)
+let edgeHitN = 0
+const EDGE_PIN_R = 19
+const CHIP = { w: EDGE_SIZES.chipHalfW * 2, h: EDGE_SIZES.chipHalfH * 2 }
+
+/** The edge's buttons (keyboard, screen readers), remade only when what the edge shows changes. */
+interface EdgeItem {
+  key: string
+  to: number
+  label: string
+}
+const edgeItems = shallowRef<EdgeItem[]>([])
+let edgeSig = new Float64Array(0)
+/** The edge item the keyboard is on (its key), ringed on the canvas. */
+let edgeFocus: number | null = null
+
+function drawEdge(g: CanvasRenderingContext2D) {
+  edgeHitN = 0
+  if (!trackN) {
+    if (edgeItems.value.length) syncEdgeItems(true)
+    return
+  }
+  const t0 = import.meta.env.DEV ? performance.now() : 0
+  layoutEdge(trackSx, trackSy, trackN, freeNow(), EDGE_SIZES, edgeScr, edge)
+  if (import.meta.env.DEV) {
+    // The perf scripts read the edge's layout (the nearest-N choice, clamping, grouping) here.
+    ;(globalThis as { __mapEdgeLayoutMs?: number[] }).__mapEdgeLayoutMs?.push(
+      performance.now() - t0,
+    )
+  }
+  const now = performance.now()
+  g.save()
+  for (let e = 0; e < edge.count; e++) {
+    const j = edge.index[e]!
+    const id = trackedId(j)
+    if (id === null) continue
+    const grow = hover.on && hover.edge && hover.id === id ? hoverScale(now) : 1
+    drawEdgePin(g, j, edge.x[e]!, edge.y[e]!, edge.angle[e]!, grow, edgeFocus === id)
+    pushEdgeHit(edge.x[e]!, edge.y[e]!, EDGE_PIN_R * grow, j, id)
+  }
+  for (let q = 0; q < 4; q++) {
+    const n = edge.chipCount[q]!
+    if (!n) continue
+    const key = -(q + 1)
+    const grow = hover.on && hover.edge && hover.id === key ? hoverScale(now) : 1
+    drawChip(g, edge.chipX[q]!, edge.chipY[q]!, n, q, grow, edgeFocus === key)
+    pushEdgeHit(
+      edge.chipX[q]!,
+      edge.chipY[q]!,
+      EDGE_SIZES.chipHalfW * grow,
+      edge.chipTarget[q]!,
+      key,
+    )
+  }
+  g.restore()
+  syncEdgeItems(false)
+}
+
+function pushEdgeHit(x: number, y: number, r: number, to: number, key: number) {
+  edgeHitX[edgeHitN] = x
+  edgeHitY[edgeHitN] = y
+  edgeHitR[edgeHitN] = r
+  edgeHitTo[edgeHitN] = to
+  edgeHitKey[edgeHitN] = key
+  edgeHitN++
+}
+
+/** The edge item under a spot (CSS px): its index in the hit lists, or −1. */
+function edgeAt(x: number, y: number, minR: number): number {
+  let best = -1
+  let bestD = Infinity
+  for (let e = 0; e < edgeHitN; e++) {
+    const dx = edgeHitX[e]! - x
+    const dy = edgeHitY[e]! - y
+    const d = dx * dx + dy * dy
+    const r = Math.max(edgeHitR[e]!, minR)
+    if (d <= r * r && d < bestD) {
+      best = e
+      bestD = d
+    }
+  }
+  return best
+}
+
+/** An arrow at `dist` from (x, y) pointing along `angle` (outwards), white with a dark edge. */
+function edgeArrow(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  dist: number,
+  s: number,
+) {
+  const c = Math.cos(angle)
+  const si = Math.sin(angle)
+  const ax = x + c * dist
+  const ay = y + si * dist
+  const tip = 10 * s
+  const half = 7.5 * s
+  g.beginPath()
+  g.moveTo(ax + c * tip, ay + si * tip)
+  g.lineTo(ax - si * half, ay + c * half)
+  g.lineTo(ax + si * half, ay - c * half)
+  g.closePath()
+  g.fillStyle = '#ffffff'
+  g.fill()
+  g.lineWidth = 1.2
+  g.strokeStyle = '#1e293b'
+  g.stroke()
+}
+
+/** The keyboard's ring around an edge item. */
+function focusRing(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath()
+  g.arc(x, y, r, 0, 2 * Math.PI)
+  g.lineWidth = 3
+  g.strokeStyle = '#ffffff'
+  g.stroke()
+  g.lineWidth = 2
+  g.strokeStyle = accent
+  g.stroke()
+}
+
+/**
+ * The edge pins' heads, painted once per kind at the pixel ratio and at the
+ * hovered size (drawn smaller when not hovered): a frame draws each with one
+ * `drawImage`, never a full-size icon scaled down. A head painted before its
+ * icon came is painted again once it has. Keys: a marker kind's id, or
+ * −(point kind's place + 1).
+ */
+const edgeHeads = new Map<number, { canvas: HTMLCanvasElement; final: boolean }>()
+let edgeHeadsFor = { r: 0, dpr: 0 }
+
+function edgeHead(key: number, paint: (h: CanvasRenderingContext2D, r: number) => boolean) {
+  const r = pinGeo.r * EDGE_PIN_SCALE * HOVER_SCALE
+  if (edgeHeadsFor.r !== r || edgeHeadsFor.dpr !== dpr) {
+    edgeHeads.clear()
+    edgeHeadsFor = { r, dpr }
+  }
+  const had = edgeHeads.get(key)
+  if (had?.final) return had.canvas
+  const outer = r + 1 + TRACK_RING.redWidth + TRACK_RING.whiteWidth + 2
+  const canvas = had?.canvas ?? document.createElement('canvas')
+  const side = Math.ceil(outer * 2 * dpr)
+  canvas.width = canvas.height = side
+  const h = canvas.getContext('2d')
+  if (!h) return null
+  h.setTransform(dpr, 0, 0, dpr, side / 2, side / 2)
+  h.imageSmoothingEnabled = true
+  h.imageSmoothingQuality = 'high'
+  // A dark rim for the shadow, ring 2, the light ring, the head.
+  disc(h, 0, 0.75, outer - 0.75, PIN_SHADOW.color)
+  disc(h, 0, 0, r + 1 + TRACK_RING.redWidth + TRACK_RING.whiteWidth, TRACK_RING.white)
+  disc(h, 0, 0, r + 1 + TRACK_RING.redWidth, TRACK_RING.red)
+  disc(h, 0, 0, r + 1, PIN_LIGHT)
+  const final = paint(h, r)
+  edgeHeads.set(key, { canvas, final })
+  return canvas
+}
+
+/** One edge pin: a round head (no tip: it is not on its spot) with ring 2, the arrow outwards. */
+function drawEdgePin(
+  g: CanvasRenderingContext2D,
+  j: number,
+  x: number,
+  y: number,
+  angle: number,
+  grow: number,
+  focused: boolean,
+) {
+  let head: HTMLCanvasElement | null
+  if (j < trackP) {
+    const kind = scene.value.list[pointTracking.value.idx[j]!]!.kind
+    head = edgeHead(-(POINT_KINDS.indexOf(kind) + 1), (h, r) => {
+      disc(h, 0, 0, r, PIN_FILL)
+      const mark = marks[kind]
+      if (mark.ok) {
+        const size = sizeOf(kind)
+        const f = (r * 1.7) / Math.max(size.width, size.height)
+        const w = size.width * f
+        const ht = size.height * f
+        h.drawImage(mark.grey ?? mark.img, -w / 2, -ht / 2, w, ht)
+      }
+      return mark.ok || mark.bad
+    })
+  } else {
+    const sc = markerScene.value
+    const i = pinTracking.value.idx[j - trackP]
+    const kind = sc && i !== undefined ? frameKinds[sc.kind[i]!] : undefined
+    if (!kind) return
+    head = edgeHead(kind.id, (h, r) => {
+      disc(h, 0, 0, r, pinFill(kind))
+      const icon = pinIconOf(kind, false)
+      if (icon?.ok && icon.img.naturalWidth > 0) {
+        const w = icon.img.naturalWidth
+        const ht = icon.img.naturalHeight
+        if (kind.round) {
+          const side = 2 * r - 3
+          const f = Math.max(side / w, side / ht)
+          h.save()
+          h.beginPath()
+          h.arc(0, 0, side / 2, 0, 2 * Math.PI)
+          h.clip()
+          h.drawImage(icon.img, -(w * f) / 2, -side / 2, w * f, ht * f)
+          h.restore()
+        } else {
+          const box = 2 * r * kind.fit
+          const f = Math.min(box / w, box / ht)
+          h.drawImage(icon.img, -(w * f) / 2, -(ht * f) / 2, w * f, ht * f)
+        }
+      } else if (icon !== undefined) {
+        disc(h, 0, 0, 2.5, PIN_LIGHT)
+      }
+      return settled(icon)
+    })
+  }
+  if (!head) return
+  // Painted at the hovered size: drawn at `grow` / HOVER_SCALE of it.
+  const size = (head.width / dpr) * (grow / HOVER_SCALE)
+  g.globalAlpha = 1
+  g.drawImage(head, x - size / 2, y - size / 2, size, size)
+  const outer = pinGeo.r * EDGE_PIN_SCALE * grow + 1 + TRACK_RING.redWidth + TRACK_RING.whiteWidth
+  edgeArrow(g, x, y, angle, outer + 1, grow)
+  if (focused) focusRing(g, x, y, outer + 13)
+}
+
+function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) {
+  g.beginPath()
+  g.arc(x, y, r, 0, 2 * Math.PI)
+  g.fillStyle = fill
+  g.fill()
+}
+
+/** A "+N" chip in a corner: dark, white edge, an arrow to the corner, the count. */
+function drawChip(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  n: number,
+  quarter: number,
+  grow: number,
+  focused: boolean,
+) {
+  const w = CHIP.w * grow
+  const h = CHIP.h * grow
+  g.globalAlpha = 1
+  g.beginPath()
+  g.roundRect(x - w / 2, y - h / 2, w, h, h / 2)
+  g.fillStyle = '#1e293b'
+  g.fill()
+  g.lineWidth = 1.5
+  g.strokeStyle = '#ffffff'
+  g.stroke()
+  // Up-right, down-right, down-left, up-left (y down).
+  const angle = [-Math.PI / 4, Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4][quarter]!
+  edgeArrow(g, x - w / 2 + 12 * grow, y, angle, -3 * grow, 0.75 * grow)
+  fontFamily ||= getComputedStyle(canvasRef.value!).fontFamily || 'sans-serif'
+  g.font = `700 ${Math.round(13 * grow)}px ${fontFamily}`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = '#f1f5f9'
+  g.fillText(`+${n > 999 ? '999' : n}`, x + 8 * grow, y + 0.5)
+  if (focused) {
+    g.beginPath()
+    g.roundRect(x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8, h / 2 + 4)
+    g.lineWidth = 2
+    g.strokeStyle = accent
+    g.stroke()
+  }
+}
+
+/**
+ * Notes in the frame whether the edge's pins or chips changed (`force`:
+ * none left); the buttons are remade off the frame, at most every
+ * EDGE_ITEMS_MS (their labels read the page's names).
+ */
+const EDGE_ITEMS_MS = 250
+let edgeItemsTimer: ReturnType<typeof setTimeout> | undefined
+function syncEdgeItems(force: boolean) {
+  const len = force ? 1 : 1 + edge.count + 8
+  if (edgeSig.length < len) edgeSig = new Float64Array(len * 2)
+  let same = edgeSig[0] === (force ? -1 : edge.count)
+  const sig = (at: number, v: number) => {
+    if (edgeSig[at] !== v) ((same = false), (edgeSig[at] = v))
+  }
+  sig(0, force ? -1 : edge.count)
+  if (!force) {
+    for (let e = 0; e < edge.count; e++) sig(1 + e, trackedId(edge.index[e]!) ?? -1)
+    for (let q = 0; q < 4; q++) {
+      sig(1 + edge.count + q * 2, edge.chipCount[q]!)
+      sig(2 + edge.count + q * 2, edge.chipTarget[q]!)
+    }
+  }
+  if (same || edgeItemsTimer !== undefined) return
+  edgeItemsTimer = setTimeout(makeEdgeItems, EDGE_ITEMS_MS)
+}
+
+/** The edge's buttons from the last frame's layout. */
+function makeEdgeItems() {
+  edgeItemsTimer = undefined
+  const words = props.trackWords
+  if (!trackN || !words) {
+    if (edgeItems.value.length) edgeItems.value = []
+    return
+  }
+  const items: EdgeItem[] = []
+  for (let e = 0; e < edge.count; e++) {
+    const id = trackedId(edge.index[e]!)
+    if (id !== null) items.push({ key: `p${id}`, to: id, label: words.pin(id) })
+  }
+  for (let q = 0; q < 4; q++) {
+    const n = edge.chipCount[q]!
+    const to = n ? trackedId(edge.chipTarget[q]!) : null
+    if (to !== null) items.push({ key: `c${q}`, to, label: words.chip(n, q) })
+  }
+  edgeItems.value = items
+}
+
+function pickEdge(id: number) {
+  emit('edge-pick', id)
+}
+function focusEdge(item: EdgeItem | null) {
+  edgeFocus = item ? (item.key[0] === 'c' ? -(Number(item.key.slice(1)) + 1) : item.to) : null
+  dirty()
+}
+
+// ---- hover (the pin under the mouse grows to 1.3x; touch has none) ------------------------------
+
+/** What is under the mouse: a pin or point of the map (its public id) or an edge item (its key), since when. */
+const hover = { on: false, edge: false, id: 0, since: 0, x: 0, y: 0, r: 0 }
+
+/** The hovered item's size now (1 .. HOVER_SCALE); asks for the next frame while it grows. */
+function hoverScale(now: number): number {
+  const grown = hoverGrowth(now - hover.since, !motion())
+  if (grown < 1) dirty()
+  return 1 + (HOVER_SCALE - 1) * grown
+}
+
+function setHover(edgeItem: boolean, id: number, x: number, y: number, r: number) {
+  if (hover.on && hover.edge === edgeItem && hover.id === id) return
+  hover.on = true
+  hover.edge = edgeItem
+  hover.id = id
+  hover.since = performance.now()
+  hover.x = x
+  hover.y = y
+  hover.r = r
+  dirty()
+}
+function clearHover() {
+  if (!hover.on) return
+  hover.on = false
+  dirty()
+}
+
+/** The mouse at (x, y): keeps what it holds until it leaves the grown size, else what it enters. */
+function hoverAt(x: number, y: number) {
+  if (hover.on && keepsHover(x - hover.x, y - hover.y, hover.r)) return
+  const e = edgeAt(x, y, MIN_HIT.mouse)
+  if (e >= 0) {
+    setHover(
+      true,
+      edgeHitKey[e]!,
+      edgeHitX[e]!,
+      edgeHitY[e]!,
+      Math.max(edgeHitR[e]!, MIN_HIT.mouse),
+    )
+    return
+  }
+  const i = nearestHit(hitX, hitY, hitR, hitI, hitN, x, y, MIN_HIT.mouse)
+  const id = i >= 0 ? scene.value.list[i]?.id : i <= -2 ? markerScene.value?.n[-i - 2] : undefined
+  if (id === undefined) return clearHover()
+  // Its own hit circle (the first entry: the normal size).
+  for (let h = 0; h < hitN; h++) {
+    if (hitI[h] !== i) continue
+    setHover(
+      false,
+      i >= 0 ? id : markerId(id),
+      hitX[h]!,
+      hitY[h]!,
+      Math.max(hitR[h]!, MIN_HIT.mouse),
+    )
+    return
+  }
+}
+
+/** The hovered pin or point drawn again on top, growing to 1.3x and unfaded (the selected one is big already). */
+function drawHovered(
+  g: CanvasRenderingContext2D,
+  k: number,
+  sx: (px: number) => number,
+  sy: (py: number) => number,
+) {
+  if (!hover.on || hover.edge || hover.id === props.selected) return
+  const grow = hoverScale(performance.now())
+  const n = markerNumber(hover.id)
+  if (n === null) {
+    const { list, px, py } = scene.value
+    const i = list.findIndex((p) => p.id === hover.id)
+    if (i < 0) return
+    const tracked = !!pointTracking.value.mask?.[i]
+    const x = sx(px[i]!)
+    const y = sy(py[i]!)
+    hover.x = x
+    hover.y = y
+    drawPoint(g, list[i]!, x, y, i, props.floor, (tracked ? TRACK_SCALE : 1) * grow, tracked)
+    g.globalAlpha = 1
+    return
+  }
+  const sc = markerScene.value
+  const i = sc?.at.get(n)
+  if (!sc || i === undefined) return
+  const tracked = !!pinTracking.value.mask?.[i]
+  const fade = tracked ? 1 : kindAlpha[sc.kind[i]!]!
+  const kind = frameKinds[sc.kind[i]!]
+  if (!(fade > 0) || !kind) return
+  const found = frameFound!.has(n)
+  const base = tracked ? TRACK_SCALE : 1
+  const picture = onePictureOf(hoverPin, kind, found, false, tracked, base * HOVER_SCALE)
+  if (!picture) return
+  const x = (sc.px[i]! - cx) * k + W / 2
+  const y = (sc.py[i]! - cy) * k + H / 2
+  hover.x = x
+  hover.y = y + pinGeo.hitY * base
+  // Unfaded while hovered (found or not); the floor's dimming stays.
+  g.globalAlpha = fade * (markerOnFloor(sc.floor[i]!, frameFloor, frameGroup) ? 1 : OFF_FLOOR_ALPHA)
+  stampPicture(g, picture, x, y, grow / HOVER_SCALE)
+  pushHit(x, y + pinGeo.hitY * base * grow, pinGeo.hitR * base * grow, -(i + 2))
+  g.globalAlpha = 1
+}
+
+// ---- flying to a point (an edge pick) ----------------------------------------------------------
+
+const FLY_MS = 450
+let flight: { x0: number; y0: number; x1: number; y1: number; t0: number } | null = null
+
+/** A point's or marker's spot in picture px on this map, by its public id; null when not here. */
+function pictureSpot(id: number): { px: number; py: number } | null {
+  const n = markerNumber(id)
+  if (n !== null) {
+    const sc = markerScene.value
+    const i = sc?.at.get(n)
+    return sc && i !== undefined ? { px: sc.px[i]!, py: sc.py[i]! } : null
+  }
+  const { list, px, py } = scene.value
+  const i = list.findIndex((p) => p.id === id)
+  return i < 0 ? null : { px: px[i]!, py: py[i]! }
+}
+
+/**
+ * Glides the view to a point or marker of this map (its public id) at the
+ * zoom it is at, at once under reduced motion; `below` as for `centreOn`.
+ */
+function flyTo(id: number, below = 0) {
+  const at = pictureSpot(id)
+  if (!at) return
+  const x1 = at.px
+  const y1 = at.py + coverShift(below, H, kNow())
+  glide = null
+  viewMoved = true
+  if (!motion()) {
+    flight = null
+    cx = x1
+    cy = y1
+  } else {
+    flight = { x0: cx, y0: cy, x1, y1, t0: performance.now() }
+  }
+  dirty()
 }
 
 // ---- view changes -------------------------------------------------------------------------
@@ -1828,6 +2643,7 @@ function centreOn(x: number, z: number, atLevel?: number, mapId?: string, below 
   cx = at.px
   cy = at.py
   glide = null
+  flight = null
   viewMoved = true
   // Zooms about the view's centre, so the point stays there; then moved above the card.
   if (atLevel != null) setLevel(atLevel)
@@ -1899,8 +2715,18 @@ watch(
     props.markers,
     props.markerKinds,
     props.markerFound,
+    props.trackKinds,
+    props.trackPointKinds,
   ],
   () => dirty(),
+)
+// New words (another language): the edge's buttons are made again.
+watch(
+  () => props.trackWords,
+  () => {
+    edgeSig = new Float64Array(0)
+    dirty()
+  },
 )
 watch(
   () => props.selected,
@@ -2018,6 +2844,8 @@ function onPointerDown(e: PointerEvent) {
   if (pointers.size >= 2) multi = true
   moved = 0
   glide = null
+  flight = null
+  clearHover()
   trail.length = 0
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]
@@ -2039,8 +2867,10 @@ function onPointerMove(e: PointerEvent) {
   const p = local(e)
   const last = pointers.get(e.pointerId)
   if (!last) {
-    if (e.pointerType === 'mouse')
-      hot.value = !!labelAt(p.x, p.y) || hitAt(p.x, p.y, false) !== null
+    if (e.pointerType === 'mouse') {
+      hoverAt(p.x, p.y)
+      hot.value = hover.on || !!labelAt(p.x, p.y) || hitAt(p.x, p.y, false) !== null
+    }
     return
   }
   pointers.set(e.pointerId, p)
@@ -2076,9 +2906,14 @@ function onPointerUp(e: PointerEvent) {
   // A long press already filtered: its release is not a click.
   const clicked = press.click()
   if (clicked && e.type === 'pointerup' && moved < 4 && !pointers.size && !multi) {
-    const label = labelAt(p.x, p.y)
-    if (label) emit('area-pick', label)
-    else emit('select', hitAt(p.x, p.y, e.pointerType !== 'mouse'))
+    const touch = e.pointerType !== 'mouse'
+    // The edge's pins and chips lie over everything.
+    const edgeHit = edgeAt(p.x, p.y, touch ? MIN_HIT.touch : MIN_HIT.mouse)
+    const to = edgeHit >= 0 ? trackedId(edgeHitTo[edgeHit]!) : null
+    const label = to === null ? labelAt(p.x, p.y) : null
+    if (to !== null) emit('edge-pick', to)
+    else if (label) emit('area-pick', label)
+    else emit('select', hitAt(p.x, p.y, touch))
   }
   // Let go while moving: glide on at the drag's speed over its last ~60 ms (CSS px per second).
   const now = performance.now()
@@ -2093,6 +2928,11 @@ function onPointerUp(e: PointerEvent) {
     }
   }
   dirty()
+}
+
+function onPointerLeave() {
+  clearHover()
+  hot.value = false
 }
 
 function onKey(e: KeyboardEvent) {
@@ -2149,7 +2989,27 @@ onMounted(() => {
     typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
   motionQuery?.addEventListener('change', onMotionChange)
   document.addEventListener('visibilitychange', onVisibility)
+  watchObstacles()
   openMap()
+  if (import.meta.env.DEV) {
+    // The QA scripts read the edge's spots and ids and the frame's hit circles here.
+    ;(globalThis as { __mapEdge?: unknown }).__mapEdge = () => ({
+      pins: Array.from({ length: edge.count }, (_, e) => ({
+        x: edge.x[e],
+        y: edge.y[e],
+        id: trackedId(edge.index[e]!),
+      })),
+      chips: [0, 1, 2, 3].map((q) => ({
+        n: edge.chipCount[q],
+        x: edge.chipX[q],
+        y: edge.chipY[q],
+      })),
+      free,
+      tracked: trackN,
+      view: { cx, cy, level, W, H, k: kNow(), flying: !!flight },
+      hits: Array.from({ length: hitN }, (_, h) => [hitX[h], hitY[h], hitR[h], hitI[h]]),
+    })
+  }
 })
 
 onBeforeUnmount(() => {
@@ -2160,11 +3020,15 @@ onBeforeUnmount(() => {
   motionQuery = null
   document.removeEventListener('visibilitychange', onVisibility)
   stopPress()
+  clearTimeout(edgeItemsTimer)
   canvasRef.value?.removeEventListener('wheel', onWheel)
   dprQuery?.removeEventListener('change', onDprChange)
   dprQuery = null
   themeWatch?.disconnect()
   themeWatch = null
+  obstacleMutations?.disconnect()
+  obstacleSizes?.disconnect()
+  observed.clear()
   ctx = null
   for (const t of images.values()) {
     t.img.onload = null
@@ -2178,7 +3042,7 @@ onBeforeUnmount(() => {
   pinIcons.clear()
 })
 
-defineExpose({ centreOn })
+defineExpose({ centreOn, flyTo })
 </script>
 
 <template>
@@ -2203,8 +3067,22 @@ defineExpose({ centreOn })
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @pointerleave="onPointerLeave"
       @contextmenu="onContextMenu"
       @keydown="onKey"
     />
+    <!-- Track left's edge as buttons (keyboard, screen readers): the canvas rings the one in focus. -->
+    <ul v-if="edgeItems.length" class="sr-only" :aria-label="trackWords?.list">
+      <li v-for="item in edgeItems" :key="item.key">
+        <button
+          type="button"
+          @click="pickEdge(item.to)"
+          @focus="focusEdge(item)"
+          @blur="focusEdge(null)"
+        >
+          {{ item.label }}
+        </button>
+      </li>
+    </ul>
   </div>
 </template>

@@ -60,9 +60,11 @@ describe('poolChestOf', () => {
 
 describe('poolPositions', () => {
   it('gives the matcher x and z', () => {
-    const { x, z } = poolPositions(rows)
+    const { x, z, seen } = poolPositions(rows)
     expect([...x]).toEqual([100, 200, 300, 400])
     expect([...z]).toEqual([-30, -60, -90, -120])
+    // The matcher's weights: how many players saw each.
+    expect([...seen]).toEqual([5, 3, 1, 0])
   })
 })
 
@@ -223,6 +225,49 @@ describe('typicalRow', () => {
       [950, 1799, 10, true],
     ])
     expect([row.lo, row.hi, row.mean]).toEqual([950, 1799, 1250])
+  })
+
+  it('folds the openings of buckets the answer left out into "other"', () => {
+    // 100 openings had Mora; the answer listed buckets for 90 of them (POOL_TYPE_MAX_BUCKETS).
+    const row = typicalRow(
+      {
+        item: 202,
+        n: 100,
+        total: 125_000,
+        amounts: [
+          [950, 4],
+          [1200, 56],
+          [1300, 30],
+        ],
+      },
+      100,
+    )
+    expect(row.segments.map((s) => [s.lo, s.hi, s.n, s.other ?? false])).toEqual([
+      [1200, 1299, 56, false],
+      [1300, 1399, 30, false],
+      [950, 959, 14, true],
+    ])
+    // The segments and the empty end still make the whole bar.
+    expect(row.segments.reduce((sum, s) => sum + s.share, 0) + row.none).toBeCloseTo(1)
+    expect([row.share, row.mean]).toEqual([1, 1250])
+    // Nothing else folded: the left-out openings span the listed range.
+    const exact = typicalRow(
+      {
+        item: 201,
+        n: 30,
+        total: 0,
+        amounts: [
+          [2, 10],
+          [5, 10],
+        ],
+      },
+      30,
+    )
+    expect(exact.segments.map((s) => [s.lo, s.hi, s.n, s.other ?? false])).toEqual([
+      [2, 2, 10, false],
+      [5, 5, 10, false],
+      [2, 5, 10, true],
+    ])
   })
 
   it('gives spread-out buckets one segment over the whole range', () => {

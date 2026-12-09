@@ -13,6 +13,8 @@ describe('farmingRouteUrl', () => {
     // Kind 1 is the Common Chest: chests have no route.
     expect(farmingRouteUrl(1)).toBeNull()
     expect(farmingRouteUrl(-1)).toBeNull()
+    // Slimes (56): their pick was neither verified nor featured, held back for review.
+    expect(farmingRouteUrl(56)).toBeNull()
   })
 
   it('holds only kind ids with a 24-hex route id, and a dated source note', () => {

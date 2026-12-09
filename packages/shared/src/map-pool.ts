@@ -15,16 +15,6 @@
 
 import type { ChestRecord } from './chests'
 
-/**
- * The threshold the Settings and privacy texts promise (`{min}`) and the
- * browser's card still applies (data/map-pool.ts). The server's answers no
- * longer use it (the user's pick "Both", swarm-log D91): the scene list
- * from POOL_LIST_MIN_SEEN, a chest's items from POOL_ITEMS_MIN_OPENED, the
- * chest types' figures from POOL_TYPE_MIN_OPENINGS / POOL_TYPE_MIN_PLAYERS.
- * The texts and the card move with the card's new design.
- */
-export const POOL_MIN_PLAYERS = 3
-
 /** `GET /api/map/pool/:scene` lists every chest seen by at least this many players. */
 export const POOL_LIST_MIN_SEEN = 1
 /** `GET /api/map/pool/:scene/:chest` answers the items once at least this many opened it. */
@@ -512,13 +502,54 @@ export interface PoolAmountRow {
 }
 
 /**
+ * The most items one chest type lists in the types answer (most openings
+ * first): a chest gives a handful of kinds, so a longer list is one-off
+ * drops that would only grow the answer. POOL_TYPE_KEPT_ITEMS are listed
+ * whatever their place, inside this count.
+ */
+export const POOL_TYPE_MAX_ITEMS = 24
+/** Listed in a type's items always: artifacts, weapons, Mora (202), Primogems (201), Adventure EXP (102). */
+export const POOL_TYPE_KEPT_ITEMS: ReadonlySet<number> = new Set([
+  POOL_ARTIFACTS,
+  POOL_WEAPONS,
+  202,
+  201,
+  102,
+])
+/**
+ * The most amount buckets one item of a type lists (commonest first, then
+ * the smaller bucket). The rest stay counted in the item's `n` and `total`
+ * only, so its share and mean stay right; the card reads `n` minus the
+ * listed buckets as part of its folded "other" segment.
+ */
+export const POOL_TYPE_MAX_BUCKETS = 40
+
+/** What the caps above left out of one types answer (the route logs it). */
+export interface PoolTypesCut {
+  /** Items left out (summed over every listed type). */
+  items: number
+  /** Buckets left out (summed over every listed item). */
+  buckets: number
+}
+
+/**
  * The types answer from the stored rows: per gadget (gadget 0 only in the
  * looks) and per look, openings summed, players the most of one scene's row,
  * only types past both floors.
+ *
+ * Complementary suppression: a look's openings outside its listed gadgets
+ * (gadgets under the floor, gadget 0) could be read as the look's figure
+ * minus the listed gadgets'. When that rest has openings and does not
+ * itself pass both floors (players by the same lower-bound rule), the look
+ * lists none of its gadgets: the look's figure alone.
+ *
+ * Capped by POOL_TYPE_MAX_ITEMS and POOL_TYPE_MAX_BUCKETS; `onCut` hears
+ * what was left out, when anything was.
  */
 export function poolTypesAnswer(
   types: readonly PoolTypeRow[],
   amounts: readonly PoolAmountRow[],
+  onCut?: (cut: PoolTypesCut) => void,
 ): MapPoolTypesResponse {
   interface Acc {
     gadget: number
@@ -566,20 +597,61 @@ export function poolTypesAnswer(
       else item.amounts.push([row.bucket, row.n])
     }
   }
+  const passes = (openings: number, players: number) =>
+    openings >= POOL_TYPE_MIN_OPENINGS && players >= POOL_TYPE_MIN_PLAYERS
+  const shown = (a: Acc) => passes(a.openings, a.players)
+  // Each look's rest: its rows outside the gadgets that pass.
+  const rest = new Map<number, { openings: number; players: number }>()
+  for (const row of types) {
+    if (row.openings <= 0) continue
+    const g = row.gadget !== 0 ? gadgets.get(poolTypeKey(row.gadget, row.look)) : undefined
+    if (g && shown(g)) continue
+    const r = rest.get(row.look) ?? { openings: 0, players: 0 }
+    r.openings += row.openings
+    r.players = Math.max(r.players, row.players)
+    rest.set(row.look, r)
+  }
+  const hiddenLooks = new Set(
+    [...rest]
+      .filter(([, r]) => r.openings > 0 && !passes(r.openings, r.players))
+      .map(([look]) => look),
+  )
+  const cut: PoolTypesCut = { items: 0, buckets: 0 }
+  const listItems = (a: Acc): PoolTypeItem[] => {
+    const ranked = [...a.items.values()].sort((x, y) => y.n - x.n || x.item - y.item)
+    const kept = ranked.filter((item) => POOL_TYPE_KEPT_ITEMS.has(item.item))
+    const room = Math.max(0, POOL_TYPE_MAX_ITEMS - kept.length)
+    const others = ranked.filter((item) => !POOL_TYPE_KEPT_ITEMS.has(item.item))
+    cut.items += Math.max(0, others.length - room)
+    const keep = new Set([...kept, ...others.slice(0, room)])
+    return ranked
+      .filter((item) => keep.has(item))
+      .map((item) => {
+        const buckets = [...item.amounts].sort((x, y) => y[1] - x[1] || x[0] - y[0])
+        cut.buckets += Math.max(0, buckets.length - POOL_TYPE_MAX_BUCKETS)
+        return {
+          ...item,
+          amounts: buckets.slice(0, POOL_TYPE_MAX_BUCKETS).sort((x, y) => x[0] - y[0]),
+        }
+      })
+  }
   const out = (list: Iterable<Acc>): PoolType[] =>
     [...list]
-      .filter((a) => a.openings >= POOL_TYPE_MIN_OPENINGS && a.players >= POOL_TYPE_MIN_PLAYERS)
+      .filter(shown)
       .sort((a, b) => a.look - b.look || a.gadget - b.gadget)
       .map((a) => ({
         gadget: a.gadget,
         look: a.look,
         openings: a.openings,
         players: a.players,
-        items: [...a.items.values()]
-          .sort((x, y) => y.n - x.n || x.item - y.item)
-          .map((item) => ({ ...item, amounts: item.amounts.sort((x, y) => x[0] - y[0]) })),
+        items: listItems(a),
       }))
-  return { gadgets: out(gadgets.values()), looks: out(looks.values()) }
+  const answer = {
+    gadgets: out([...gadgets.values()].filter((a) => !hiddenLooks.has(a.look))),
+    looks: out(looks.values()),
+  }
+  if (onCut && (cut.items > 0 || cut.buckets > 0)) onCut(cut)
+  return answer
 }
 
 /** A chest key as the routes take it (`group:config`). */

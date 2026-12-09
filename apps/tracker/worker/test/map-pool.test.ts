@@ -2,7 +2,6 @@ import {
   POOL_ARTIFACTS,
   POOL_ITEMS_MIN_OPENED,
   POOL_LIST_MIN_SEEN,
-  POOL_MIN_PLAYERS,
   POOL_WEAPONS,
   type AccountCreatedResponse,
   type Good,
@@ -220,8 +219,8 @@ describe('the shared chest figures', () => {
         { gadget: 70210011, look: 2, item: 202, bucket: 5100, n: 1, total: 5100 },
       ],
     })
-    // The texts' promise stays until the card's new design; the answers use their own floors.
-    expect([POOL_MIN_PLAYERS, POOL_LIST_MIN_SEEN, POOL_ITEMS_MIN_OPENED]).toEqual([3, 1, 1])
+    // The list and a chest's items answer from the first sighting / opening.
+    expect([POOL_LIST_MIN_SEEN, POOL_ITEMS_MIN_OPENED]).toEqual([1, 1])
 
     const list = await publicRead<MapPoolResponse>(`/api/map/pool/${scene}`)
     expect(list.status).toBe(200)
@@ -537,6 +536,7 @@ describe('the chest types', () => {
     // Look 1 (model level 1) is used by no other test of this file: its figures are these.
     const X = 7_100_001
     const Y = 7_100_002
+    const Z = 7_100_003
     const a = freshScene()
     const b = freshScene()
     // Gadget X: three players of scene a, four openings each: 12 openings, 3 players.
@@ -562,6 +562,13 @@ describe('the chest types', () => {
       const scene = i < 2 ? a : b
       const list = [11, 12, 13].map((c) => openedAs(scene, c, Y, 1, [201, 2, 202, 900]))
       await send(p.importKey, { opened: list }, T + i * MIN)
+    }
+    // Gadget Z: three players of scene a, one opening each: 3 openings, not answered. With
+    // Y it makes look 1's rest outside X (15 openings, 3 players in one scene) pass both
+    // floors, so X's own figures may be answered (complementary suppression otherwise).
+    const zs = [await player(), await player(), await player()]
+    for (const [i, p] of zs.entries()) {
+      await send(p.importKey, { opened: [openedAs(a, 21, Z, 1, [201, 2, 202, 900])] }, T + i * MIN)
     }
     expect(await outOfSync(a)).toEqual([])
     expect(await outOfSync(b)).toEqual([])
@@ -600,20 +607,21 @@ describe('the chest types', () => {
       ],
     })
     expect(first.body.gadgets.find((t) => t.gadget === Y)).toBeUndefined()
-    // The look: both gadgets, 24 openings, players the most of one scene's (3 of X).
+    expect(first.body.gadgets.find((t) => t.gadget === Z)).toBeUndefined()
+    // The look: every gadget, 27 openings, players the most of one scene's row (3).
     expect(first.body.looks.find((t) => t.look === 1)).toMatchObject({
       gadget: 0,
       look: 1,
-      openings: 24,
+      openings: 27,
       players: 3,
     })
     const look1 = first.body.looks.find((t) => t.look === 1)!
     expect(look1.items.find((i) => i.item === 202)).toEqual({
       item: 202,
-      n: 24,
-      total: xType!.items[2]!.total + 12 * 900,
+      n: 27,
+      total: xType!.items[2]!.total + 15 * 900,
       amounts: [
-        [900, 12],
+        [900, 15],
         [1500, 4],
         [1600, 4],
         [1700, 4],

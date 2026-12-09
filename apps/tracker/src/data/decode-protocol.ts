@@ -16,6 +16,8 @@ export interface MatchRequest {
   x: Float64Array
   z: Float64Array
   markers: ChestCandidates
+  /** Each chest's weight (chest-match.ts `matchChestColumns`), when the match is weighted. */
+  weight?: Float64Array
 }
 
 export type DecodeRequest = DecodeBytesRequest | MatchRequest

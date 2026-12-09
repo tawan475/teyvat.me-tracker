@@ -109,12 +109,13 @@ const MATCH_WORKER_MIN = 1_000
  * A scene's chests (their positions, `chest-match.ts`) matched to the
  * markers, in the decode worker for a big store: 12,000 chests are ~20 ms
  * of work, a long task on the page. The columns are moved there. Without
- * the worker, here.
+ * the worker, here. `weight` as in `matchChestColumns` (the pool chests' seen).
  */
 export async function matchChestsOffThread(
   x: Float64Array,
   z: Float64Array,
   markers: ChestCandidates,
+  weight?: Float64Array,
 ): Promise<ChestMatchColumns> {
   const target = x.length >= MATCH_WORKER_MIN ? start() : null
   if (target) {
@@ -129,6 +130,7 @@ export async function matchChestsOffThread(
         z: markers.z.slice(),
         floor: markers.floor.slice(),
       },
+      ...(weight ? { weight: weight.slice() } : {}),
     }
     const m = request.markers
     try {
@@ -139,11 +141,12 @@ export async function matchChestsOffThread(
         m.x.buffer,
         m.z.buffer,
         m.floor.buffer,
+        ...(request.weight ? [request.weight.buffer] : []),
       ])
       if ('match' in reply) return reply.match
     } catch {
       // Matched here below.
     }
   }
-  return matchChestColumns(x, z, markers)
+  return matchChestColumns(x, z, markers, weight)
 }

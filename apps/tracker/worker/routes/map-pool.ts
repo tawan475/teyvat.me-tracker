@@ -121,6 +121,8 @@ export const mapPool = new Hono<AppEnv>()
             total: Number(r.total),
           }),
         ),
+        // The answer's caps (POOL_TYPE_MAX_ITEMS / _BUCKETS): what they left out, numbers only.
+        (cut) => console.log(JSON.stringify({ map_pool_types_cut: cut })),
       ) satisfies MapPoolTypesResponse
     }),
   )

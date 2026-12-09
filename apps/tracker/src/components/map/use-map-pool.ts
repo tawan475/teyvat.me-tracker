@@ -75,9 +75,9 @@ export function useMapPool(options: {
         match.value = null
         return
       }
-      const { x, z } = poolPositions(pool.rows)
+      const { x, z, seen } = poolPositions(pool.rows)
       const { matchChestsOffThread } = await import('@/data/decode')
-      const columns = await matchChestsOffThread(x, z, chestCandidates(files))
+      const columns = await matchChestsOffThread(x, z, chestCandidates(files), seen)
       if (mine !== generation) return
       match.value = { scene, pool, files, match: chestMatchOf(columns) }
     },

@@ -1122,6 +1122,15 @@ players, items: [{item, n, total, amounts: [bucket, n][]}]}` (`gadget` 0 in
 `looks`); `players` is the most of any one scene (a lower bound: accounts of
 different scenes cannot be told apart), and a type is answered only from
 `POOL_TYPE_MIN_OPENINGS` = 10 openings and `POOL_TYPE_MIN_PLAYERS` = 3 players.
+A look whose openings outside its answered gadgets (gadgets under the floor,
+gadget 0) have some but do not pass both floors themselves answers its look
+figure only, none of its gadgets (else the look minus the gadgets would give
+the hidden ones away; `poolTypesAnswer`). A type lists at most
+`POOL_TYPE_MAX_ITEMS` = 24 items (most openings first; artifacts, weapons,
+Mora, Primogems and Adventure EXP always) and an item at most
+`POOL_TYPE_MAX_BUCKETS` = 40 buckets (commonest first); the left-out buckets
+stay in the item's `n` and `total`, and the card folds them into "other". What
+the caps cut is logged as `map_pool_types_cut` (numbers only).
 Cached like the other two (an hour in `caches.default`, ten minutes in
 browsers), `RL_60` per IP, 503 without `gdt-map`; its rows grow with scenes ×
 gadgets × items × buckets, never with players.
@@ -1130,9 +1139,10 @@ gadgets × items × buckets, never with players.
 (`https://qiqis-notebook.com/route/<id>`, credited by name, opens in a new
 tab). The file is kept by hand: marker kind id → `{route}` (the 24-hex id
 only, never titles or authors), first picked from the 2026-12-09 survey (per
-kind the verified or featured route with the most views, else the most
-viewed; routes naming more than six resources skipped); change a pick by
-editing the id. It loads with the map's page only.
+kind the verified or featured route with the most views; routes naming more
+than six resources skipped); change a pick by
+editing the id. Only verified or featured picks are in the file; the others
+wait for the user's review. It loads with the map's page only.
 **Repair: `pnpm --filter @gdt/tracker admin:pool`** (`scripts/pool.ts`,
 `worker/services/map-pool-admin.ts`; run here, not on Cloudflare, like
 `admin:repack`, through wrangler's remote bindings to gdt and gdt-map, or
@@ -1152,6 +1162,15 @@ rows without the pool (run `admin:pool --rebuild` after any such rollback).
 Likewise never deploy a Worker older than the version that ships the chest
 types again once that version is live: older code rewrites chest rows without
 the type figures (run `admin:pool --rebuild` after such a rollback).**
+
+**Releasing this (1.21.14 ships the chest types).** The type tables start
+empty, so until they are filled every chest row's difference is taken against
+nothing: players go wrong and rows can turn negative. Once the deploy that
+first ships them has fully rolled out, run `pnpm --filter @gdt/tracker
+admin:pool --rebuild --apply` once. Run the same command after any change to
+`chestLook`'s gadget lists, `poolBucket`, `POOL_MAX_ITEMS` or
+`POOL_MAX_AMOUNT` (each changes what a row adds, and the stored sums were made
+with the old one), and after a rollback.
 
 **Importing a player's HoYoLAB marks.** The bulk mark's confirm box links a
 dialog (`components/map/MapMarksImportDialog.vue`): the player, signed in at

@@ -5,6 +5,8 @@ import {
   POOL_MAX_ITEMS,
   POOL_NO_HI,
   POOL_NO_LO,
+  POOL_TYPE_MAX_BUCKETS,
+  POOL_TYPE_MAX_ITEMS,
   POOL_TYPE_MIN_OPENINGS,
   POOL_TYPE_MIN_PLAYERS,
   POOL_WEAPONS,
@@ -259,8 +261,9 @@ describe('chest types', () => {
       { scene: 6, gadget: 7001, look: 1, openings: 4, players: 2 },
       // Gadget 7002 (look 1): 10 openings by 3 players: shown.
       { scene: 3, gadget: 7002, look: 1, openings: 10, players: 3 },
-      // Gadget 0 (not sent): only in its look.
-      { scene: 3, gadget: 0, look: 1, openings: 5, players: 1 },
+      // Gadget 0 (not sent): only in its look. With 7001 the rest outside 7002 is 17
+      // openings by 3 players: past both floors, so 7002's own figures are answered.
+      { scene: 3, gadget: 0, look: 1, openings: 5, players: 3 },
       // Look 2: 9 openings: not shown.
       { scene: 3, gadget: 7003, look: 2, openings: 9, players: 4 },
     ]
@@ -322,5 +325,125 @@ describe('chest types', () => {
         },
       ],
     })
+  })
+
+  it('gives the look alone when the rest outside its listed gadgets is under the floor', () => {
+    // Look 5: one gadget 12 openings by 4 players, another 2 openings by 1 player.
+    // Listing the first would give the second as the look minus it.
+    const types: PoolTypeRow[] = [
+      { scene: 3, gadget: 7101, look: 5, openings: 12, players: 4 },
+      { scene: 3, gadget: 7102, look: 5, openings: 2, players: 1 },
+    ]
+    const amounts: PoolAmountRow[] = [
+      { gadget: 7101, look: 5, item: 201, bucket: 40, n: 12, total: 480 },
+      { gadget: 7102, look: 5, item: 201, bucket: 40, n: 2, total: 80 },
+    ]
+    const answer = poolTypesAnswer(types, amounts)
+    expect(answer.gadgets).toEqual([])
+    expect(answer.looks).toEqual([
+      {
+        gadget: 0,
+        look: 5,
+        openings: 14,
+        players: 4,
+        items: [{ item: 201, n: 14, total: 560, amounts: [[40, 14]] }],
+      },
+    ])
+  })
+
+  it('keeps the listed gadgets when the rest is empty or itself past the floor', () => {
+    const one = { gadget: 7101, look: 5, item: 201, bucket: 40, n: 12, total: 480 }
+    // Empty: every opening of the look is the listed gadget's.
+    const alone = poolTypesAnswer(
+      [{ scene: 3, gadget: 7101, look: 5, openings: 12, players: 4 }],
+      [one],
+    )
+    expect(alone.gadgets.map((t) => t.gadget)).toEqual([7101])
+    expect(alone.looks.map((t) => t.openings)).toEqual([12])
+    // Two listed gadgets: the rest is empty too.
+    const two = poolTypesAnswer(
+      [
+        { scene: 3, gadget: 7101, look: 5, openings: 12, players: 4 },
+        { scene: 6, gadget: 7102, look: 5, openings: 10, players: 3 },
+      ],
+      [one, { ...one, gadget: 7102, n: 10, total: 400 }],
+    )
+    expect(two.gadgets.map((t) => t.gadget)).toEqual([7101, 7102])
+    // The rest past both floors (a gadget under the floor and gadget 0, 3 players in one row).
+    const past = poolTypesAnswer(
+      [
+        { scene: 3, gadget: 7101, look: 5, openings: 12, players: 4 },
+        { scene: 3, gadget: 7102, look: 5, openings: 6, players: 2 },
+        { scene: 3, gadget: 0, look: 5, openings: 4, players: 3 },
+      ],
+      [one],
+    )
+    expect(past.gadgets.map((t) => t.gadget)).toEqual([7101])
+    // The rest with 10 openings but its players at most 2 in one row: under the floor.
+    const few = poolTypesAnswer(
+      [
+        { scene: 3, gadget: 7101, look: 5, openings: 12, players: 4 },
+        { scene: 3, gadget: 7102, look: 5, openings: 6, players: 2 },
+        { scene: 6, gadget: 0, look: 5, openings: 4, players: 2 },
+      ],
+      [one],
+    )
+    expect(few.gadgets).toEqual([])
+    expect(few.looks.map((t) => t.openings)).toEqual([22])
+  })
+
+  it('caps the items per type and the buckets per item, the rest kept in n and total', () => {
+    expect([POOL_TYPE_MAX_ITEMS, POOL_TYPE_MAX_BUCKETS]).toEqual([24, 40])
+    const types: PoolTypeRow[] = [{ scene: 3, gadget: 7101, look: 2, openings: 200, players: 5 }]
+    const amounts: PoolAmountRow[] = []
+    // 30 materials, the commonest first (n 100 down to 71).
+    for (let k = 0; k < 30; k++) {
+      amounts.push({
+        gadget: 7101,
+        look: 2,
+        item: 104_000 + k,
+        bucket: 1,
+        n: 100 - k,
+        total: 100 - k,
+      })
+    }
+    // The always-kept items, each rarer than every material.
+    for (const item of [POOL_ARTIFACTS, POOL_WEAPONS, 201, 102]) {
+      amounts.push({ gadget: 7101, look: 2, item, bucket: 1, n: 1, total: 1 })
+    }
+    // Mora over 50 buckets: bucket 1000 + 10k with k + 1 openings (the commonest highest).
+    for (let k = 0; k < 50; k++) {
+      amounts.push({
+        gadget: 7101,
+        look: 2,
+        item: 202,
+        bucket: 1000 + 10 * k,
+        n: k + 1,
+        total: (k + 1) * (1000 + 10 * k),
+      })
+    }
+    const cuts: unknown[] = []
+    const answer = poolTypesAnswer(types, amounts, (cut) => cuts.push(cut))
+    const items = answer.gadgets[0]!.items
+    expect(items).toHaveLength(24)
+    // Mora (202), artifacts, weapons, Primogems and Adventure EXP kept; 19 materials beside them.
+    for (const kept of [202, POOL_ARTIFACTS, POOL_WEAPONS, 201, 102]) {
+      expect(items.some((i) => i.item === kept)).toBe(true)
+    }
+    const materials = items.filter((i) => i.item >= 104_000).map((i) => i.item)
+    expect(materials).toEqual(Array.from({ length: 19 }, (_, k) => 104_000 + k))
+    // Mora: 40 buckets listed (the commonest: k 10..49), ascending; n and total count all 50.
+    const mora = items.find((i) => i.item === 202)!
+    expect(mora.amounts).toHaveLength(40)
+    expect(mora.amounts[0]).toEqual([1100, 11])
+    expect(mora.amounts.at(-1)).toEqual([1490, 50])
+    expect(mora.n).toBe((50 * 51) / 2)
+    expect(mora.n - mora.amounts.reduce((sum, [, n]) => sum + n, 0)).toBe((10 * 11) / 2)
+    // The look the same; what was cut heard once.
+    expect(answer.looks[0]!.items).toEqual(items)
+    expect(cuts).toEqual([{ items: 22, buckets: 20 }])
+    // Nothing cut: not heard.
+    poolTypesAnswer(types, amounts.slice(0, 3), (cut) => cuts.push(cut))
+    expect(cuts).toHaveLength(1)
   })
 })

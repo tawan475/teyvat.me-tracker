@@ -4,8 +4,9 @@
  * swarm-log D91/D92: "one link out to that route specifically, mapping is
  * kept manually because it rarely change"). `map-routes.json` is kept by
  * hand: marker kind id → `{route}` (the route's 24-hex id), picked from the
- * 2026-12-09 survey (the verified or featured route with the most views,
- * else the most viewed). Only ids here: no titles, no authors. Imported by
+ * 2026-12-09 survey (the verified or featured route with the most views;
+ * a kind whose pick is neither waits for the user's review, swarm-log
+ * D93). Only ids here: no titles, no authors. Imported by
  * the map's page only, so it loads with the map's chunk.
  */
 

@@ -33,15 +33,25 @@ export function poolScene(rows: readonly PoolChestRow[]): PoolScene {
   return { rows, byKey: new Map(rows.map((row, i) => [row[0], i])) }
 }
 
-/** The pool chests' positions as the matcher's columns (x and z). */
-export function poolPositions(rows: readonly PoolChestRow[]): { x: Float64Array; z: Float64Array } {
+/**
+ * The pool chests' positions as the matcher's columns (x and z), and each
+ * one's weight: how many players saw it (a marker takes the chest more
+ * players saw, chest-match.ts `matchChestColumns`).
+ */
+export function poolPositions(rows: readonly PoolChestRow[]): {
+  x: Float64Array
+  z: Float64Array
+  seen: Float64Array
+} {
   const x = new Float64Array(rows.length)
   const z = new Float64Array(rows.length)
+  const seen = new Float64Array(rows.length)
   rows.forEach((row, i) => {
     x[i] = row[1]
     z[i] = row[3]
+    seen[i] = row[4]
   })
-  return { x, z }
+  return { x, z, seen }
 }
 
 /**
@@ -181,6 +191,12 @@ export const BUCKET_MIN_SHARE = 0.15
  * shown in amount order; whatever is left is one "other" segment spanning
  * its amounts. Bucketed amounts (from 100 up, `poolBucket`) span their
  * bucket (1,200 is 1,200–1,299).
+ *
+ * The server lists at most POOL_TYPE_MAX_BUCKETS buckets of an item (the
+ * commonest); the openings of the ones it left out are `n` minus the listed
+ * buckets, and they join the "other" segment (its span is the listed rest's,
+ * or the item's whole listed range when nothing else is folded: the left-out
+ * amounts are not known).
  */
 export function typicalRow(item: PoolTypeItem, openings: number): TypicalRow {
   const total = Math.max(openings, 1)
@@ -198,11 +214,14 @@ export function typicalRow(item: PoolTypeItem, openings: number): TypicalRow {
     .filter((a) => keep.has(a))
     .map((a) => ({ ...a, share: a.n / total }))
   const rest = all.filter((a) => !keep.has(a))
-  if (rest.length) {
-    const n = rest.reduce((sum, a) => sum + a.n, 0)
+  // Openings in buckets the answer left out (POOL_TYPE_MAX_BUCKETS).
+  const unlisted = Math.max(0, item.n - all.reduce((sum, a) => sum + a.n, 0))
+  if (rest.length || (unlisted > 0 && all.length)) {
+    const span = rest.length ? rest : all
+    const n = rest.reduce((sum, a) => sum + a.n, 0) + unlisted
     segments.push({
-      lo: Math.min(...rest.map((a) => a.lo)),
-      hi: Math.max(...rest.map((a) => a.hi)),
+      lo: Math.min(...span.map((a) => a.lo)),
+      hi: Math.max(...span.map((a) => a.hi)),
       n,
       share: n / total,
       // Nothing kept: the one segment is every amount, its span the whole range.

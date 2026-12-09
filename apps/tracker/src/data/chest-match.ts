@@ -73,11 +73,18 @@ export interface ChestMatchColumns {
  * on the same spot): a chest between two markers of one floor stays
  * unmatched rather than taking the wrong one, while markers stacked on
  * other floors (the same x/z underground) never stop it.
+ *
+ * With `weight` (the players' pool chests: how many accounts saw each), the
+ * last rule is weighed instead: of the chests whose own side picks marker m,
+ * m takes the one of the most weight, distance only breaking ties (then the
+ * first). A lone chest at the marker's very spot does not take it from one
+ * several accounts saw a few units away.
  */
 export function matchChestColumns(
   cx: ArrayLike<number>,
   cz: ArrayLike<number>,
   markers: ChestCandidates,
+  weight?: ArrayLike<number>,
 ): ChestMatchColumns {
   const count = cx.length
   const marker: number[] = []
@@ -87,6 +94,9 @@ export function matchChestColumns(
   const markerCells = grid(markers.x, markers.z)
   const chestCells = grid(cx, cz)
   const limit = CHEST_MATCH_DISTANCE * CHEST_MATCH_DISTANCE
+  // Each chest's marker by its own side of the rules (-1: none), and how far.
+  const pick = new Int32Array(count).fill(-1)
+  const dist = new Float64Array(count)
   for (let c = 0; c < count; c++) {
     const x = cx[c]!
     const z = cz[c]!
@@ -117,6 +127,32 @@ export function matchChestColumns(
       taken = d2 >= 4 * d1 && d2 > 0
     }
     if (taken) {
+      pick[c] = best
+      dist[c] = d1
+    }
+  }
+  // With weights: each marker's chest among those that picked it, the most
+  // weight first, then the nearest, then the first.
+  const winner = new Map<number, number>()
+  if (weight) {
+    for (let c = 0; c < count; c++) {
+      const m = pick[c]!
+      if (m < 0) continue
+      const held = winner.get(m)
+      if (
+        held === undefined ||
+        weight[c]! > weight[held]! ||
+        (weight[c] === weight[held] && dist[c]! < dist[held]!)
+      ) {
+        winner.set(m, c)
+      }
+    }
+  }
+  for (let c = 0; c < count; c++) {
+    const best = pick[c]!
+    let mine = false
+    if (best >= 0 && weight) mine = winner.get(best) === c
+    else if (best >= 0) {
       // The marker's own nearest chest must be this one.
       const mx = markers.x[best]!
       const mz = markers.z[best]!
@@ -131,13 +167,12 @@ export function matchChestColumns(
           near = i
         }
       })
-      if (near === c) {
-        marker.push(markers.n[best]!)
-        chest.push(c)
-        continue
-      }
+      mine = near === c
     }
-    own.push(c)
+    if (mine) {
+      marker.push(markers.n[best]!)
+      chest.push(c)
+    } else own.push(c)
   }
   return {
     marker: Int32Array.from(marker),

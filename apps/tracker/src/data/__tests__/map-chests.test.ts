@@ -244,6 +244,26 @@ describe('matching chests to markers', () => {
     expect([...m.byMarker]).toEqual([[1, 0]])
   })
 
+  it('with weights, gives a marker the chest more players saw, not a lone one on its spot', () => {
+    const markers = candidates(group([[7, 1, 0, 0]]))
+    // A chest one account saw at the marker's very spot, one three accounts saw 10 units off.
+    const x = [0, 10]
+    const z = [0, 0]
+    const weighted = matchChestColumns(x, z, markers, [1, 3])
+    expect([...weighted.marker]).toEqual([7])
+    expect([...weighted.chest]).toEqual([1])
+    expect([...weighted.own]).toEqual([0])
+    // Without weights the nearest takes it (the account's own chests).
+    expect([...matchChestColumns(x, z, markers).chest]).toEqual([0])
+  })
+
+  it('with weights, lets distance break a tie of weight', () => {
+    const markers = candidates(group([[7, 1, 0, 0]]))
+    const near = matchChestColumns([10, 2], [0, 0], markers, [2, 2])
+    expect([...near.chest]).toEqual([1])
+    expect([...near.own]).toEqual([0])
+  })
+
   it('matches 12,000 chests against 4,000 markers in one pass', () => {
     const records: ChestRecord[] = []
     const points: [number, number, number, number][] = []

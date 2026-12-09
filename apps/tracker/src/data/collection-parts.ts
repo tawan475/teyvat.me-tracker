@@ -21,9 +21,10 @@ import {
  * `gi_collections` (sections `collections` + `collections2`) and
  * `gi_wardrobe` and `gi_exploration` from the newest snapshot that has that part, with that
  * snapshot's time. A part no capture had is absent (absent is not "none").
- * `gi_exploration` goes one level further: each of its parts (statues,
- * offerings, explore…) from the newest snapshot that has it, since a capture
- * often lacks one (the game sends some after the login snapshot is taken).
+ * `gi_exploration` and `gi_wardrobe` go one level further: each of their parts
+ * (statues, offerings, explore…; outfits, gliders, trails, teams…) from the
+ * newest snapshot that has it, since a capture often lacks one (the game sends
+ * some after the login snapshot is taken, and some only at login).
  */
 
 export interface Captured<T> {
@@ -77,8 +78,17 @@ export function capturedCollections(bundle: CollectionsBundle): CapturedCollecti
     const wardrobe = snapshot.wardrobe ? bundle.texts.get(snapshot.wardrobe) : undefined
     if (wardrobe !== undefined) {
       const value = decodeWardrobe(JSON.parse(wardrobe) as WardrobeSection)
-      put('wardrobe', value, snapshot.takenAt)
       put('namecards', value.namecards, snapshot.takenAt)
+      if (!out.wardrobe) put('wardrobe', value, snapshot.takenAt)
+      else {
+        // An older capture fills only the kinds the newer ones lack: a capture taken later in a
+        // session often has the weapon skins alone (absent is "not sent", never "owns none").
+        const merged = out.wardrobe.value as Record<string, unknown>
+        // The namecards are a part of their own (above).
+        for (const [part, v] of Object.entries(value)) {
+          if (part !== 'namecards' && !(part in merged)) merged[part] = v
+        }
+      }
     }
     const exploration = snapshot.exploration ? bundle.texts.get(snapshot.exploration) : undefined
     if (exploration !== undefined) {

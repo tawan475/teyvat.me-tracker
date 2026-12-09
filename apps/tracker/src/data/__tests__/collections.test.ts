@@ -80,6 +80,34 @@ describe('capturedCollections', () => {
     ).toBeUndefined()
   })
 
+  it("fills a newer capture's missing wardrobe kinds from older ones", () => {
+    const outfits = { owned: [200_301], worn: { Jean: 200_301 } }
+    const gliders = { owned: [140_001], worn: {} }
+    const trails = { owned: [215_001], worn: {} }
+    const teams = { '1': { name: 'Abyss', characters: ['Jean'] } }
+    const skins = { owned: [300_001], worn: {} }
+    const moreSkins = { owned: [300_001, 300_002], worn: {} }
+    const texts = new Map<string, string>([
+      // The login capture: everything.
+      [
+        'w1',
+        JSON.stringify(
+          encodeWardrobe({ outfits, gliders, trails, teams, currentTeam: 1, weaponSkins: skins }),
+        ),
+      ],
+      // A capture later in the session: the weapon skins alone.
+      ['w2', JSON.stringify(encodeWardrobe({ weaponSkins: moreSkins }))],
+    ])
+    const captured = capturedCollections({
+      snapshots: [snapshot(1, { wardrobe: 'w1' }), snapshot(2, { wardrobe: 'w2' })],
+      texts,
+    })
+    expect(captured.wardrobe).toEqual({
+      value: { weaponSkins: moreSkins, outfits, gliders, trails, teams, currentTeam: 1 },
+      takenAt: 2_000,
+    })
+  })
+
   it('is empty for a bundle without collections', () => {
     expect(capturedCollections({ snapshots: [snapshot(1, {})], texts: new Map() })).toEqual({})
   })

@@ -87,6 +87,15 @@ describe('service worker: hashed files', () => {
     expect(await sw.held()).toBeUndefined()
   })
 
+  it('asks the server again when the browser cache answers with the page', async () => {
+    // The first answer stands for the browser's HTTP cache, the second for the server.
+    let n = 0
+    const sw = worker(() => (n++ === 0 ? page() : script()))
+    expect(await (await sw.get(FILE)).text()).toBe('export {}')
+    expect(sw.asked()).toBe(2)
+    expect((await sw.held())?.headers.get('content-type')).toBe('text/javascript')
+  })
+
   it('serves a kept file without asking', async () => {
     const sw = worker(script)
     await sw.hold(script())

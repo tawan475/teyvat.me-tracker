@@ -84,7 +84,7 @@ const isPage = (response) => (response.headers.get('content-type') ?? '').includ
 async function addAssets(cache, paths) {
   await Promise.all(
     paths.map(async (path) => {
-      const response = await fetch(path, { cache: 'no-cache' })
+      const response = await fetch(path, { cache: 'reload' })
       if (!response.ok || isPage(response)) throw new Error(`not a file yet: ${path}`)
       await cache.put(path, response)
     }),
@@ -206,7 +206,12 @@ async function cacheFirst(request, cacheName) {
   const hashed = cacheName === ASSETS
   if (hit && !(hashed && isPage(hit))) return hit
   if (hit) await cache.delete(request, { ignoreVary: true })
-  const response = await fetch(request, hit ? { cache: 'reload' } : undefined)
+  let response = await fetch(request, hit ? { cache: 'reload' } : undefined)
+  if (hashed && isPage(response)) {
+    // The browser's own cache may hold the page under this name for a year: the
+    // site's /assets/ headers (immutable) go out with the fallback page too. Ask the server.
+    response = await fetch(request.url, { cache: 'reload' })
+  }
   if (hashed && isPage(response)) {
     // Not deployed yet (or gone): an error the page can retry, never the HTML page as a script.
     return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   borderGeometry,
-  cloudFeature,
+  borderSteps,
   edgeStride,
+  edgeStrands,
   EDGE_CHUNK,
   EDGE_SHAPE,
-  fadeAlphas,
-  fadeDarkness,
-  fadeSteps,
+  glowFeature,
+  innerLine,
+  INNER_SHAPE,
   insideRings,
+  MAX_STRIDE,
   mapOnLeft,
   noiseTile,
   outsideRect,
@@ -16,13 +18,14 @@ import {
   parseBorderIndex,
   resampleRing,
   ringChunks,
+  ringNoise,
   ringToPx,
   smoothRing,
   softEdge,
   softenRing,
   starsInCell,
-  fadeWidth,
   twinkle,
+  zoomPx,
   BORDER_LOOK,
   MAX_STARS_PER_CELL,
   STAR_FIELDS,
@@ -136,8 +139,28 @@ describe('geometry', () => {
     expect(geo.edge).toHaveLength(2)
     expect(geo.inner).toHaveLength(1)
     expect([...geo.edge[0]!]).toEqual([...ringToPx(MAP, square)])
-    expect(geo.soft).toHaveLength(2)
-    expect([...geo.soft[0]!]).toEqual([...ringToPx(MAP, softEdge(FILE.edge)[0]!)])
+    expect(geo.strands).toHaveLength(2)
+    const left = mapOnLeft(FILE.edge)[0]!
+    const brushed = edgeStrands(softEdge(FILE.edge)[0]!, left, 0)
+    expect([...geo.strands[0]!.middle]).toEqual([...ringToPx(MAP, brushed.middle)])
+    expect([...geo.strands[0]!.outer]).toEqual([...ringToPx(MAP, brushed.outer)])
+    expect([...geo.strands[0]!.inner]).toEqual([...ringToPx(MAP, brushed.inner)])
+    expect([...geo.inner[0]!]).toEqual([...ringToPx(MAP, innerLine(FILE.inner)[0]!)])
+  })
+  it('gives the same geometry built in steps as at once', () => {
+    const file = parseBorderFile(FILE, 'teyvat')!
+    const steps = borderSteps(MAP, file)
+    let n = 0
+    let step = steps.next()
+    while (!step.done) {
+      n++
+      step = steps.next()
+    }
+    // Two steps per edge ring.
+    expect(n).toBe(4)
+    const once = borderGeometry(MAP, file)
+    expect(step.value.strands.map((s) => [...s.middle])).toEqual(once.strands.map((s) => [...s.middle]))
+    expect(step.value.inner.map((r) => [...r])).toEqual(once.inner.map((r) => [...r]))
   })
 })
 
@@ -245,17 +268,20 @@ describe('the smooth edge', () => {
   })
 
   it('keeps points at most the gap apart when far out', () => {
+    // Points 4 units apart.
     expect(edgeStride(2, 2)).toBe(1)
-    expect(edgeStride(0.25, 2)).toBe(1)
-    expect(edgeStride(0.1, 2)).toBe(2)
-    expect(edgeStride(0.046, 2)).toBe(4)
-    expect(edgeStride(0.046, 6)).toBe(16)
-    expect(edgeStride(0.001, 2)).toBe(16)
-    expect(edgeStride(0, 2)).toBe(16)
+    expect(edgeStride(0.25, 2)).toBe(2)
+    expect(edgeStride(0.1, 2)).toBe(4)
+    expect(edgeStride(0.046, 2)).toBe(8)
+    expect(edgeStride(0.046, 6)).toBe(32)
+    expect(edgeStride(0.001, 2)).toBe(MAX_STRIDE)
+    expect(edgeStride(0, 2)).toBe(MAX_STRIDE)
+    // Another spacing (the inner line's).
+    expect(edgeStride(0.25, 2, 8)).toBe(1)
     for (const perUnit of [0.01, 0.05, 0.2, 1, 3]) {
       const stride = edgeStride(perUnit, 3)
       expect(EDGE_CHUNK % stride).toBe(0)
-      if (stride > 1 && stride < 16)
+      if (stride > 1 && stride < MAX_STRIDE)
         expect(stride * EDGE_SHAPE.spacing * perUnit).toBeLessThanOrEqual(3)
     }
   })
@@ -276,51 +302,141 @@ describe('the smooth edge', () => {
   })
 })
 
-describe('the fade', () => {
-  it('follows the zoom between its smallest and largest width', () => {
-    const { units, min, max } = BORDER_LOOK.fade
-    expect(fadeWidth(0)).toBe(min)
-    expect(fadeWidth(0.2)).toBeCloseTo(units * 0.2)
-    expect(fadeWidth(100)).toBe(max)
-  })
-  it('takes one stroke per device px, within its bounds', () => {
-    const { minSteps, maxSteps } = BORDER_LOOK.fade
-    expect(fadeSteps(10, 1)).toBe(10)
-    expect(fadeSteps(6, 2)).toBe(12)
-    expect(fadeSteps(1, 1)).toBe(minSteps)
-    expect(fadeSteps(BORDER_LOOK.fade.max, 3)).toBe(maxSteps)
-    // One per `step` CSS px.
-    expect(fadeSteps(BORDER_LOOK.fade.max, 1 / BORDER_LOOK.fade.step)).toBe(16)
-  })
-  it('is fully dark on the edge, untouched at its far end, and only ever lighter inwards', () => {
-    expect(fadeDarkness(0)).toBe(1)
-    expect(fadeDarkness(1)).toBe(0)
-    for (let u = 0; u < 1; u += 0.01) {
-      expect(fadeDarkness(u + 0.01)).toBeLessThanOrEqual(fadeDarkness(u))
+/** Whether two segments cross (not at a shared end). */
+const cross = (r: ArrayLike<number>, i: number, k: number) => {
+  const n = r.length / 2
+  const p = (j: number) => [r[(j % n) * 2]!, r[(j % n) * 2 + 1]!] as const
+  const [ax, ay] = p(i)
+  const [bx, by] = p(i + 1)
+  const [cx, cy] = p(k)
+  const [dx, dy] = p(k + 1)
+  const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+  const d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax)
+  const d3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx)
+  const d4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx)
+  return d1 * d2 < 0 && d3 * d4 < 0
+}
+const selfCrossings = (r: ArrayLike<number>) => {
+  const n = r.length / 2
+  let count = 0
+  for (let i = 0; i < n; i++)
+    for (let k = i + 2; k < n; k++) if (!(i === 0 && k === n - 1) && cross(r, i, k)) count++
+  return count
+}
+
+describe('the brushed edge', () => {
+  it('takes noise that stays in 0..1, is the same every time and closes with no seam', () => {
+    const a = ringNoise(500, 4, 40, 9)
+    expect(a).toEqual(ringNoise(500, 4, 40, 9))
+    expect(a).not.toEqual(ringNoise(500, 4, 40, 10))
+    let step = 0
+    for (let k = 0; k < 500; k++) {
+      expect(a[k]).toBeGreaterThanOrEqual(0)
+      expect(a[k]).toBeLessThanOrEqual(1)
+      if (k) step = Math.max(step, Math.abs(a[k]! - a[k - 1]!))
     }
-    // Light over its inner half: a quarter dark at the middle.
-    expect(fadeDarkness(0.5)).toBeCloseTo(0.25, 9)
-    expect(fadeDarkness(0.75)).toBeLessThan(0.05)
+    expect(Math.abs(a[0]! - a[499]!)).toBeLessThanOrEqual(step + 1e-9)
+    // It varies: not flat.
+    expect(Math.max(...a) - Math.min(...a)).toBeGreaterThan(0.3)
+    // Sharp noise is straight between its lattice points.
+    const sharp = ringNoise(500, 4, 40, 9, true)
+    expect(sharp[0]! + sharp[10]!).toBeCloseTo(2 * sharp[5]!, 9)
   })
-  it('gives stroke alphas that build up exactly the eased darkness, band by band', () => {
-    for (const n of [6, 13, 36, 40]) {
-      const alphas = fadeAlphas(n)
-      expect(alphas[0]).toBe(1)
-      for (let band = 0; band < n; band++) {
-        // Band `band` is covered by strokes band..n-1.
-        let through = 1
-        for (let i = band; i < n; i++) {
-          expect(alphas[i]).toBeGreaterThanOrEqual(0)
-          expect(alphas[i]).toBeLessThanOrEqual(1)
-          through *= 1 - alphas[i]!
-        }
-        expect(1 - through).toBeCloseTo(fadeDarkness(band / n), 9)
+
+  for (const [name, ring] of [
+    ['anticlockwise', COAST],
+    ['clockwise', reversed(COAST)],
+  ] as const) {
+    it(`crinkles into the map only, widens both ways within bounds, and never crosses itself (${name})`, () => {
+      const left = mapOnLeft([ring])[0]!
+      const soft = softenRing(ring, left, 0).ring
+      const s = edgeStrands(soft, left, 0)
+      const m = soft.length / 2
+      expect(s.middle.length).toBe(soft.length)
+      let thinOut = 0
+      let deep = 0
+      for (let k = 0; k < m; k++) {
+        const x = s.middle[k * 2]!
+        const y = s.middle[k * 2 + 1]!
+        const d = Math.hypot(x - soft[k * 2]!, y - soft[k * 2 + 1]!)
+        // At most the crinkle and the deepest nick.
+        expect(d).toBeLessThanOrEqual(
+          EDGE_SHAPE.crinkle.units + EDGE_SHAPE.crinkle.nick.depth[1] + 1e-9,
+        )
+        deep = Math.max(deep, d)
+        const o = Math.hypot(s.outer[k * 2]! - x, s.outer[k * 2 + 1]! - y)
+        const i = Math.hypot(s.inner[k * 2]! - x, s.inner[k * 2 + 1]! - y)
+        expect(o).toBeLessThanOrEqual(EDGE_SHAPE.outer.units + 1e-9)
+        expect(i).toBeLessThanOrEqual(EDGE_SHAPE.inner.units + 1e-9)
+        if (o < 0.05) thinOut++
+        // The outer strand lies to the outside of the middle, the inner one to the map side.
+        const a = ((k - 1 + m) % m) * 2
+        const b = ((k + 1) % m) * 2
+        const tx = soft[b]! - soft[a]!
+        const ty = soft[b + 1]! - soft[a + 1]!
+        const nx = left ? -ty : ty
+        const ny = left ? tx : -tx
+        if (o > 0.01) expect((s.outer[k * 2]! - x) * nx + (s.outer[k * 2 + 1]! - y) * ny).toBeLessThan(0)
+        if (i > 0.01) expect((s.inner[k * 2]! - x) * nx + (s.inner[k * 2 + 1]! - y) * ny).toBeGreaterThan(0)
       }
-      // No band steps by more than a few hundredths: no visible stair.
-      for (let band = 1; band < n; band++) {
-        expect(fadeDarkness((band - 1) / n) - fadeDarkness(band / n)).toBeLessThan(2.1 / n)
-      }
+      expect(deep).toBeGreaterThan(1)
+      // Long stretches stay thin: the width comes and goes.
+      expect(thinOut / m).toBeGreaterThan(0.1)
+      expect(thinOut / m).toBeLessThan(0.7)
+      // Nothing past the file's edge but at the spike's tip.
+      let outside = 0
+      for (let k = 0; k < m; k++) if (!insideRings([ring], s.middle[k * 2]!, s.middle[k * 2 + 1]!)) outside++
+      expect(outside / m).toBeLessThan(0.01)
+      for (const r of [s.middle, s.outer, s.inner]) expect(selfCrossings(r)).toBe(0)
+    })
+  }
+
+  it('is the same every time, and differs between rings', () => {
+    const left = mapOnLeft([COAST])[0]!
+    const soft = softenRing(COAST, left, 0).ring
+    expect([...edgeStrands(soft, left, 0).middle]).toEqual([...edgeStrands(soft, left, 0).middle])
+    expect([...edgeStrands(soft, left, 1).middle]).not.toEqual([...edgeStrands(soft, left, 0).middle])
+  })
+
+  it('makes the inner line smooth, round-cornered and uncrossed', () => {
+    const inner = [100, 100, 1900, 100, 1900, 1900, 100, 1900]
+    const [line] = innerLine([inner])
+    const m = line!.length / 2
+    expect(m).toBe(Math.round(7200 / INNER_SHAPE.spacing))
+    let worstTurn = 0
+    for (let k = 0; k < m; k++) {
+      const a = ((k - 1 + m) % m) * 2
+      const b = ((k + 1) % m) * 2
+      const t1 = Math.atan2(line![k * 2 + 1]! - line![a + 1]!, line![k * 2]! - line![a]!)
+      const t2 = Math.atan2(line![b + 1]! - line![k * 2 + 1]!, line![b]! - line![k * 2]!)
+      let turn = Math.abs(t2 - t1)
+      if (turn > Math.PI) turn = 2 * Math.PI - turn
+      worstTurn = Math.max(worstTurn, turn)
     }
+    expect(worstTurn).toBeLessThan(0.3)
+    expect(selfCrossings(line!)).toBe(0)
+    // The corner is rounded off, the sides stay where they were.
+    let corner = Infinity
+    for (let k = 0; k < m; k++)
+      corner = Math.min(corner, Math.hypot(line![k * 2]! - 1900, line![k * 2 + 1]! - 100))
+    expect(corner).toBeGreaterThan(5)
+    expect(corner).toBeLessThan(INNER_SHAPE.sigma)
+    expect(innerLine([])).toEqual([])
+  })
+})
+
+describe('the look', () => {
+  it('sizes things by the zoom between their smallest and largest', () => {
+    const { units, min, max } = BORDER_LOOK.line
+    expect(zoomPx(BORDER_LOOK.line, 0)).toBe(min)
+    expect(zoomPx(BORDER_LOOK.line, 1)).toBeCloseTo(units)
+    expect(zoomPx(BORDER_LOOK.line, 100)).toBe(max)
+    expect(zoomPx(BORDER_LOOK.line, Number.NaN)).toBe(min)
+    // The glow grows slower than the zoom: a base plus a share.
+    const glow = BORDER_LOOK.glow
+    expect(zoomPx(glow, 1)).toBeCloseTo(glow.base + glow.units)
+    expect(zoomPx(glow, 0)).toBe(Math.max(glow.min, glow.base))
+    expect(zoomPx(glow, 1000)).toBe(glow.max)
   })
 })
 
@@ -452,10 +568,10 @@ describe('the clouds', () => {
     }
     expect(wrap).toBeLessThanOrEqual(inside)
   })
-  it('grow with a wide fade and keep their size otherwise', () => {
-    const { feature, reach } = BORDER_LOOK.clouds
-    expect(cloudFeature(10)).toBe(feature)
-    expect(cloudFeature(1000)).toBe(1000 * reach)
+  it('grow with a wide glow and keep their size otherwise', () => {
+    const { feature, reach } = BORDER_LOOK.glow
+    expect(glowFeature(10)).toBe(feature)
+    expect(glowFeature(1000)).toBe(1000 * reach)
   })
 })
 

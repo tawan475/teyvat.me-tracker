@@ -1131,19 +1131,25 @@ answers 503 `import_unavailable`.
 **Never deploy a Worker older than this one once Capture sends `gi_chests`:**
 older code cannot read snapshot metas that name the 17th switch.
 
-**The map border.** Outside the open world the map is opaque dark (nothing of the tiles shows)
-with stars that twinkle one by one. The edge is drawn smooth: the file's ring is resampled every
-8 game units, smoothed (Gaussian, 16 units), moved into the map by the farthest the smoothing
-pushed it out plus a gentle wobble, and drawn as curves through midpoints (`softEdge`, built once
-per file; its paths are built once per zoom step and stroked whole). A thin pale line with a faint
-glow follows it, and the map fades into the dark over about 95 game units (10-48 CSS px): one
-wide stroke painted with a cloud noise fixed to the map and blurred (`ctx.filter`), so it comes in
-deeper here and shallower there, then a narrow blurred one so it is dark at the edge (without
-canvas blur: stacked thin strokes). The file's `inner` rings are unused. The stars are two
-canvases under the map's (steady ones, and twinkling ones repainted 15 times a second), placed per
-cell of the sky from a hash (no repeating tile), and show only where the map's canvas is cut away
-outside the edge; only they animate, only while the outside is in view, the tab is visible and
-motion is allowed (reduced motion: drawn once, still); the map is never redrawn on a timer
+**The map border.** Outside the open world the map is opaque (nothing of the tiles shows): a dark
+navy with large soft clouds (two noise layers on the steady stars' canvas, painted only when the
+sky is laid out) and stars that twinkle one by one. The map keeps its full colour up to the edge,
+like the game's. The edge is one bright teal line that looks brushed: the file's ring is resampled
+every 4 game units and smoothed (Gaussian, 11 units, moved into the map by the farthest the
+smoothing pushed it out plus a gentle wobble: `softenRing`), then crinkled into the map by noise
+(three waves, the finest with straight kinks, plus a nick here and there; up to about 11 units,
+never out past the file's edge) and given two more strands, moved out (0-5 units) and in (0-2.4
+units) by slow noise that is zero over long stretches (`edgeStrands`). The band between the two
+strands is filled and the middle stroked (1.4-9 CSS px, growing with the zoom), so the line's width
+comes and goes like a brush stroke. Moves towards the side a curve bends to stop at 0.3 of the
+bend's radius, the least within 24 units, so nothing folds. A patchy teal glow (a noise picture
+fixed to the map) reaches out from it: a wide blurred stroke laid behind what is left of the map
+after the cut (`destination-over`), so it is only outside, and a narrow one over both sides. The
+file's `inner` rings (the game's second line, about 105-126 units inside the edge) are smoothed
+(`innerLine`, Gaussian 30 units) and drawn as a soft pale line. Everything is built once per file
+in steps, one task each (`borderSteps`), into paths for six point strides; only the stars animate,
+only while the outside is in view, the tab is visible and motion is allowed (reduced motion: drawn
+once, still); the map is never redrawn on a timer
 (`src/data/map-border.ts`, drawn by `MapCanvas.vue`), from gi-cdn's static `border/index.json`
 (`{rev, maps}`, 5 minutes) and `border/<rev>/<map>.json` (`{v: 1, map, edge, inner}`, game units).
 A map the pointer doesn't list, or a file that fails or can't be read, draws no border: the map is

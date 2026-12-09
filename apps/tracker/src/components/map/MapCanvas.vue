@@ -124,19 +124,21 @@ import {
   BORDER_LOOK,
   MAX_STARS_PER_CELL,
   STAR_FIELDS,
-  borderGeometry,
-  cloudFeature,
+  EDGE_SHAPE,
+  INNER_SHAPE,
+  borderSteps,
   edgeStride,
-  fadeAlphas,
-  fadeSteps,
-  fadeWidth,
+  glowFeature,
   insideRings,
   noiseTile,
   ringChunks,
   starsInCell,
   twinkle,
+  zoomPx,
+  type BorderFile,
 } from '@/data/map-border'
 import { loadMapBorder } from '@/data/map-border-data'
+import { yieldToMain } from '@/lib/yield'
 import { LONG_PRESS_MS, SecondaryPress } from './secondary-press'
 
 const props = defineProps<{
@@ -513,20 +515,24 @@ function draw() {
   prune()
 }
 
-// ---- the border (design A: outside the open world dark and starry, a smooth edge with a soft cloudy fade) ----
+// ---- the border (design A, after the game's own edge: dark starry outside, a brushed bright line with a patchy glow, a pale inner line) ----
 
-/** The smooth edge kept at every `stride`-th point (`edgeStride`): its paths, one per stride. */
-const EDGE_STRIDES = [1, 2, 4, 8, 16] as const
+/** The rings kept at every `stride`-th point (`edgeStride`): their paths, one per stride. */
+const EDGE_STRIDES = [1, 2, 4, 8, 16, 32] as const
 const strideIndex = (stride: number) =>
   EDGE_STRIDES.indexOf(stride as (typeof EDGE_STRIDES)[number])
 
-/** A map's border in its picture px, built once per loaded file. */
+/** A map's border in its picture px, built once per loaded file. Every `Path2D[]` holds one path per EDGE_STRIDES. */
 interface BuiltBorder {
-  /** The big rectangle plus the smooth edge, filled even-odd: everything outside. One per EDGE_STRIDES. */
+  /** The big rectangle plus the brushed edge, filled even-odd: everything outside. */
   outside: Path2D[]
-  /** The smooth edge alone, closed (stroked whole: built once, it costs far less than tracing the part in view every frame). One per EDGE_STRIDES. */
-  lines: Path2D[]
-  /** The smooth edge rings' chunks' boxes (`ringChunks`): whether the edge is near the view. */
+  /** The brushed edge alone, closed: the line's middle (stroked whole: built once, it costs far less than tracing the part in view every frame). */
+  middle: Path2D[]
+  /** The line's body: its outer and inner strands (`edgeStrands`) as two closed rings, filled even-odd (the band between). */
+  band: Path2D[]
+  /** The pale inner line (none when the file has no inner rings). */
+  innerLine: Path2D[] | null
+  /** The brushed edge rings' chunks' boxes (`ringChunks`): whether the edge is near the view. */
   chunks: Float64Array[]
   /** The file's own edge rings (far fewer points: whether the view's centre is on the map). */
   raw: Float64Array[]
@@ -552,28 +558,61 @@ function traceStretch(p: Path2D, r: Float64Array, stride: number, from: number, 
   }
 }
 
+/** Closed rings as one path at `stride`. */
+function ringsPath(rings: readonly Float64Array[], stride: number): Path2D {
+  const path = new Path2D()
+  for (const r of rings) {
+    traceStretch(path, r, stride, 0, Math.ceil(r.length / 2 / stride) - 1)
+    path.closePath()
+  }
+  return path
+}
+
+/** The file's border built in steps, one per task (`borderSteps`, then the paths a stride at a time), then drawn. */
+async function buildBorder(map: MapInfo, file: BorderFile) {
+  const t0 = performance.now()
+  const steps = borderSteps(map, file)
+  let step = steps.next()
+  while (!step.done) {
+    await yieldToMain()
+    step = steps.next()
+  }
+  const geo = step.value
+  const middles = geo.strands.map((s) => s.middle)
+  const built: BuiltBorder = {
+    outside: [],
+    middle: [],
+    band: [],
+    innerLine: geo.inner.length ? [] : null,
+    chunks: middles.map(ringChunks),
+    raw: geo.edge,
+  }
+  for (const stride of EDGE_STRIDES) {
+    await yieldToMain()
+    const middle = ringsPath(middles, stride)
+    built.middle.push(middle)
+    const outside = new Path2D()
+    outside.rect(geo.rect.x, geo.rect.y, geo.rect.w, geo.rect.h)
+    outside.addPath(middle)
+    built.outside.push(outside)
+    built.band.push(ringsPath(geo.strands.flatMap((s) => [s.outer, s.inner]), stride))
+    built.innerLine?.push(ringsPath(geo.inner, stride))
+  }
+  if (import.meta.env.DEV) {
+    // The perf scripts read the build's time here (its tasks' sum, yields included).
+    ;(globalThis as { __mapBorderBuildMs?: number }).__mapBorderBuildMs = performance.now() - t0
+  }
+  if (borders.has(map.id)) return
+  borders.set(map.id, built)
+  dirty()
+}
+
 function askBorder(map: MapInfo) {
   borderAsked = map.id
   if (borders.has(map.id)) return
   void loadMapBorder(map.id).then((file) => {
     if (!file || borders.has(map.id)) return
-    const geo = borderGeometry(map, file)
-    const lines = EDGE_STRIDES.map((stride) => {
-      const path = new Path2D()
-      for (const r of geo.soft) {
-        traceStretch(path, r, stride, 0, Math.ceil(r.length / 2 / stride) - 1)
-        path.closePath()
-      }
-      return path
-    })
-    const outside = lines.map((line) => {
-      const path = new Path2D()
-      path.rect(geo.rect.x, geo.rect.y, geo.rect.w, geo.rect.h)
-      path.addPath(line)
-      return path
-    })
-    borders.set(map.id, { outside, lines, chunks: geo.soft.map(ringChunks), raw: geo.edge })
-    dirty()
+    return buildBorder(map, file)
   })
 }
 
@@ -581,13 +620,7 @@ function askBorder(map: MapInfo) {
 let motionQuery: MediaQueryList | null = null
 const motion = () => !motionQuery?.matches
 
-/** `fadeAlphas(n)` by n, made once each. */
-const fadeAlphaCache: Float64Array[] = []
-const alphasFor = (n: number) => (fadeAlphaCache[n] ??= fadeAlphas(n))
-/** How far the edge line's glow reaches past the edge (CSS px). */
-const LINE_REACH = Math.max(...BORDER_LOOK.line.strokes.map(([w]) => w)) / 2
-
-/** Whether any chunk of the smooth edge (`ringChunks`) touches the box (picture px). */
+/** Whether any chunk of the brushed edge (`ringChunks`) touches the box (picture px). */
 function edgeNear(b: BuiltBorder, x0: number, y0: number, x1: number, y1: number): boolean {
   for (const box of b.chunks) {
     for (let c = 0; c < box.length; c += 4) {
@@ -597,37 +630,47 @@ function edgeNear(b: BuiltBorder, x0: number, y0: number, x1: number, y1: number
   return false
 }
 
-/**
- * The clouds: one noise picture (`noiseTile`) in the outside colour, its
- * alpha between `clouds.low` and 1, as the fade's paint, fixed to the map, so
- * the dark comes in deeper here and shallower there.
- */
-let cloudPattern: CanvasPattern | null = null
-let cloudsTried = false
-const cloudMatrix = typeof DOMMatrix === 'function' ? new DOMMatrix() : null
-function clouds(g: CanvasRenderingContext2D): CanvasPattern | null {
-  if (cloudsTried) return cloudPattern
-  cloudsTried = true
-  const { size, cells, low } = BORDER_LOOK.clouds
-  const alpha = noiseTile(size, cells, 0x7f4a7c15)
+/** A noise picture (`noiseTile`) in `rgb`, its alpha from `low` to `high` (0-1), as a repeating pattern on `g`; null where canvases can't. */
+function noisePattern(
+  g: CanvasRenderingContext2D,
+  size: number,
+  cells: number,
+  seed: number,
+  rgb: readonly number[],
+  low: number,
+  high: number,
+): CanvasPattern | null {
+  const alpha = noiseTile(size, cells, seed)
   const tile = document.createElement('canvas')
   tile.width = tile.height = size
   const t = tile.getContext('2d')
   if (!t) return null
   const pixels = t.createImageData(size, size)
-  const [r, gr, bl] = BORDER_LOOK.outsideRgb
   for (let i = 0; i < alpha.length; i++) {
-    pixels.data[i * 4] = r
-    pixels.data[i * 4 + 1] = gr
-    pixels.data[i * 4 + 2] = bl
-    pixels.data[i * 4 + 3] = Math.round(255 * low + (1 - low) * alpha[i]!)
+    pixels.data[i * 4] = rgb[0]!
+    pixels.data[i * 4 + 1] = rgb[1]!
+    pixels.data[i * 4 + 2] = rgb[2]!
+    pixels.data[i * 4 + 3] = Math.round(255 * (low + ((high - low) * alpha[i]!) / 255))
   }
   t.putImageData(pixels, 0, 0)
-  cloudPattern = g.createPattern(tile, 'repeat')
-  return cloudPattern
+  return g.createPattern(tile, 'repeat')
 }
 
-/** Whether canvases blur what they draw (`ctx.filter`); without it the fade is many thin strokes. */
+/** The glow's paint: the glow colour with a noise in its alpha, fixed to the map, made once. */
+let glowPattern: CanvasPattern | null = null
+let glowTried = false
+const glowMatrix = typeof DOMMatrix === 'function' ? new DOMMatrix() : null
+function glowPaint(g: CanvasRenderingContext2D): CanvasPattern | null {
+  if (!glowTried) {
+    glowTried = true
+    const { size, cells, color, low } = BORDER_LOOK.glow
+    glowPattern = noisePattern(g, size, cells, 0x7f4a7c15, color, low, 1)
+  }
+  return glowPattern
+}
+const GLOW_FLAT = `rgb(${BORDER_LOOK.glow.color.join(', ')})`
+
+/** Whether canvases blur what they draw (`ctx.filter`); without it the glow is a few stacked strokes. */
 const CAN_BLUR =
   typeof CanvasRenderingContext2D === 'function' && 'filter' in CanvasRenderingContext2D.prototype
 /** `blur(<n>px)` strings by half px, made once each. */
@@ -639,69 +682,45 @@ function blurOf(px: number): string {
   return found
 }
 
-/** Without blur: strokes of `edge` building a fade `width` CSS px wide (`fadeAlphas`); the transform is the view's at `k`. */
-function strokeRamp(g: CanvasRenderingContext2D, edge: Path2D, width: number, k: number) {
-  const n = fadeSteps(width, 1 / BORDER_LOOK.fade.step)
-  const alphas = alphasFor(n)
-  for (let i = 0; i < n; i++) {
-    g.globalAlpha = alphas[i]!
-    g.lineWidth = (2 * width * (i + 1)) / n / k
-    g.stroke(edge)
-  }
-  g.globalAlpha = 1
-}
-
 /**
- * The fade over the map (the transform is the view's; the whole smooth edge
- * is stroked, a path built once, which costs far less than tracing the part
- * in view every frame): one wide stroke painted with
- * the clouds and blurred, so the dark eases in like soft cloud, then a
- * narrow one blurred less, so it is dark right at the edge. Without canvas
- * blur, stacked thin strokes of the same two (`strokeRamp`).
+ * One stroke of the glow along `edge` (the transform is the view's at `k`):
+ * `half` CSS px each side, blurred by `soft` CSS px, at `alpha`. Without
+ * canvas blur, four strokes out to `half + soft`, each fainter.
  */
-function drawFade(g: CanvasRenderingContext2D, b: BuiltBorder, k: number, width: number) {
-  const { body, soft, core, coreSoft, gap } = BORDER_LOOK.fade
-  const edge = b.lines[strideIndex(edgeStride(props.map.ppu * k, gap))]!
-  g.lineJoin = 'round'
-  g.lineCap = 'round'
-  const pattern = clouds(g)
-  if (pattern && cloudMatrix) {
-    // Texture px → picture px: one lattice cell is `cloudFeature` game units.
-    const { size, cells, turn } = BORDER_LOOK.clouds
-    const c = (cells * cloudFeature(width / (props.map.ppu * k)) * props.map.ppu) / size
-    cloudMatrix.a = Math.cos(turn) * c
-    cloudMatrix.b = Math.sin(turn) * c
-    cloudMatrix.c = -Math.sin(turn) * c
-    cloudMatrix.d = Math.cos(turn) * c
-    cloudMatrix.e = 0
-    cloudMatrix.f = 0
-    pattern.setTransform(cloudMatrix)
-  }
-  g.strokeStyle = pattern ?? BORDER_LOOK.outside
+function glowStroke(
+  g: CanvasRenderingContext2D,
+  edge: Path2D,
+  k: number,
+  half: number,
+  soft: number,
+  alpha: number,
+) {
   if (CAN_BLUR) {
-    g.filter = blurOf(width * soft * dpr)
-    g.lineWidth = (2 * width * body) / k
-    g.stroke(edge)
-    g.strokeStyle = BORDER_LOOK.outside
-    g.filter = blurOf(width * coreSoft * dpr)
-    g.lineWidth = (2 * width * core) / k
+    g.filter = blurOf(soft * dpr)
+    g.globalAlpha = alpha
+    g.lineWidth = (2 * half) / k
     g.stroke(edge)
     g.filter = 'none'
-  } else {
-    strokeRamp(g, edge, width * (body + 2 * soft), k)
-    g.strokeStyle = BORDER_LOOK.outside
-    strokeRamp(g, edge, width * (core + 2 * coreSoft), k)
+    return
+  }
+  for (let i = 1; i <= 4; i++) {
+    g.globalAlpha = alpha * 0.3
+    g.lineWidth = (2 * (half + (soft * (i - 1)) / 3)) / k
+    g.stroke(edge)
   }
 }
 
 /**
- * Over the tiles and floor pictures, under everything else: the map fading
- * into the dark inside the smooth edge, then the outside cut out of this
- * canvas (nothing of the tiles shows past the edge; the stars' canvases under
- * it and the dark behind both show there), then the thin pale line on the
- * edge with its faint glow, under the names and pins drawn after. Only the
- * stretches of the edge near the view are stroked, with fewer points far
- * out (`edgeStride`). No shadows or filters.
+ * Over the tiles and floor pictures, under everything else: the outside cut
+ * out of this canvas (nothing of the tiles shows past the edge; the stars'
+ * canvases under it and the dark behind both show there), then the glow (a
+ * blurred stroke laid behind what is left, so it lands only in the cut-away
+ * outside: the map keeps its colours up to the line), the pale inner line, and
+ * the brushed line on top: the band between its two strands and its middle
+ * stroked (so it is never thinner than the line's width), one opaque colour,
+ * under the names and pins drawn after. The map itself is not shaded. Only
+ * drawn while the edge is near the view, with fewer points far out
+ * (`edgeStride`).
  */
 function drawBorder(g: CanvasRenderingContext2D, k: number) {
   const b =
@@ -715,14 +734,14 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
   const e = W / 2 - cx * k
   const f = H / 2 - cy * k
   const perUnit = props.map.ppu * k
-  const width = fadeWidth(perUnit)
-  // The view in picture px, grown by what a stroke can reach.
-  const { body, soft } = BORDER_LOOK.fade
-  const grow = (width * (body + 2 * soft) + LINE_REACH + 2) / k
+  const reach = zoomPx(BORDER_LOOK.glow, perUnit)
+  const lineWidth = zoomPx(BORDER_LOOK.line, perUnit)
+  const { wide, soft } = BORDER_LOOK.glow
+  // The view in picture px, grown by what a stroke can reach, and by the inner line's distance from the edge.
+  const grow = (reach * (wide + 2 * soft) + lineWidth * 3 + 2) / k + INNER_REACH * props.map.ppu
   const near = edgeNear(b, -e / k - grow, -f / k - grow, (W - e) / k + grow, (H - f) / k + grow)
-  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
-  if (near) drawFade(g, b, k, width)
   const stride = strideIndex(edgeStride(perUnit, BORDER_LOOK.line.gap))
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * e, dpr * f)
   g.globalAlpha = 1
   g.globalCompositeOperation = 'destination-out'
   g.fillStyle = '#000'
@@ -731,13 +750,50 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
   if (near) {
     g.lineJoin = 'round'
     g.lineCap = 'round'
-    g.strokeStyle = BORDER_LOOK.line.color
-    for (const [lineWidth, alpha] of BORDER_LOOK.line.strokes) {
-      g.globalAlpha = alpha
-      g.lineWidth = lineWidth / k
-      g.stroke(b.lines[stride]!)
+    const glow = BORDER_LOOK.glow
+    const pattern = glowPaint(g)
+    if (pattern && glowMatrix) {
+      // Texture px → picture px: one lattice cell is `glowFeature` game units.
+      const c = (glow.cells * glowFeature(reach / perUnit) * props.map.ppu) / glow.size
+      glowMatrix.a = Math.cos(glow.turn) * c
+      glowMatrix.b = Math.sin(glow.turn) * c
+      glowMatrix.c = -Math.sin(glow.turn) * c
+      glowMatrix.d = Math.cos(glow.turn) * c
+      glowMatrix.e = 0
+      glowMatrix.f = 0
+      pattern.setTransform(glowMatrix)
+    }
+    g.strokeStyle = pattern ?? GLOW_FLAT
+    const glowEdge = b.middle[strideIndex(edgeStride(perUnit, glow.gap))]!
+    // Behind what is left of the map: only in the cut-away outside.
+    g.globalCompositeOperation = 'destination-over'
+    glowStroke(g, glowEdge, k, reach * glow.wide, reach * glow.soft, glow.alpha)
+    g.globalCompositeOperation = 'source-over'
+    if (b.innerLine) {
+      const inner = BORDER_LOOK.inner
+      const width = zoomPx(inner, perUnit)
+      const path = b.innerLine[strideIndex(edgeStride(perUnit, inner.gap, INNER_SHAPE.spacing))]!
+      g.strokeStyle = inner.color
+      if (width < INNER_SOFT_FROM) {
+        // Too thin for a soft edge to show: one stroke at the strokes' middle strength.
+        g.globalAlpha = INNER_THIN_ALPHA
+        g.lineWidth = width / k
+        g.stroke(path)
+      } else {
+        for (const [share, alpha] of inner.strokes) {
+          g.globalAlpha = alpha
+          g.lineWidth = (width * share) / k
+          g.stroke(path)
+        }
+      }
     }
     g.globalAlpha = 1
+    g.fillStyle = BORDER_LOOK.line.color
+    // The strands lie at most this far off the middle: under half a px they add nothing to see.
+    if (EDGE_SHAPE.outer.units * perUnit >= 0.5) g.fill(b.band[stride]!, 'evenodd')
+    g.strokeStyle = BORDER_LOOK.line.color
+    g.lineWidth = lineWidth / k
+    g.stroke(b.middle[stride]!)
     g.lineJoin = 'miter'
     g.lineCap = 'butt'
   }
@@ -746,9 +802,17 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
   skyAfterDraw()
 }
 
+/** The inner line is drawn with its soft strokes from this many CSS px wide; thinner, one stroke at this alpha. */
+const INNER_SOFT_FROM = 3
+const INNER_THIN_ALPHA = 0.26
+
+/** How far inside the edge the inner line can be (game units; the files put it about 105-126 in). */
+const INNER_REACH = 160
+
 // The stars: two canvases under the map's (which is cut away outside the
 // edge), on the dark of the box behind them, so they show only outside: the
-// steady stars on one, painted when laid out, and the twinkling ones on the
+// large soft clouds and the steady stars on one, painted when laid out
+// (`paintNebula`), and the twinkling ones on the
 // other, repainted on every tick. Laid out from `starsInCell` for the sky's
 // cells in view plus a margin, and moved by a CSS translate as the sky
 // follows the pans (`parallax`), laid out again only when it has moved past
@@ -857,7 +921,7 @@ function skyAfterDraw() {
     layoutStars(still)
     placeStars()
     lastStarT = performance.now()
-    paintStars(still, stillFrom, starCap, null)
+    paintStars(still, stillFrom, starCap, null, true)
     paintStars(c, 0, twinkleN, motion() ? lastStarT / 1000 : null)
     starsDrawn = true
     sky.style.transform = ''
@@ -935,11 +999,18 @@ function placeStars() {
  * the small ones are squares of the same area (far cheaper than arcs, the
  * same at that size).
  */
-function paintStars(c: HTMLCanvasElement, from: number, to: number, t: number | null) {
+function paintStars(
+  c: HTMLCanvasElement,
+  from: number,
+  to: number,
+  t: number | null,
+  clouds = false,
+) {
   const s = c.getContext('2d')
   if (!s) return
   s.setTransform(1, 0, 0, 1, 0, 0)
   s.clearRect(0, 0, c.width, c.height)
+  if (clouds) paintNebula(s, c.width, c.height)
   if (to <= from) return
   levelStart.fill(0)
   for (let i = from; i < to; i++) {
@@ -977,6 +1048,42 @@ function paintStars(c: HTMLCanvasElement, from: number, to: number, t: number | 
     s.globalAlpha = level / STAR_LEVELS
     s.fill()
   }
+  s.globalAlpha = 1
+}
+
+/** The clouds' paints (`nebula` layers), made once on the still stars' canvas. */
+let nebulaPatterns: (CanvasPattern | null)[] | null = null
+const nebulaMatrix = typeof DOMMatrix === 'function' ? new DOMMatrix() : null
+
+/**
+ * The large soft clouds of the outside, under the steady stars, painted with
+ * them (once per layout, never on a tick): each `nebula` layer a noise
+ * picture filling the canvas, fixed to the sky (it follows the parallax like
+ * the stars). Two layers of other sizes and turns, so no repeat shows.
+ */
+function paintNebula(s: CanvasRenderingContext2D, w: number, h: number) {
+  const { size, cells, color, layers } = BORDER_LOOK.nebula
+  nebulaPatterns ??= layers.map((_, i) =>
+    noisePattern(s, size, cells, 0x2545f491 + i * 0x9e37, color, 0, 1),
+  )
+  // Canvas px of sky point 0: the stars' `ox`, `oy` (placeStars) in device px.
+  const ox = (laidX + STAR_MARGIN) * dpr
+  const oy = (laidY + STAR_MARGIN) * dpr
+  layers.forEach(([cellPx, turn, alpha], i) => {
+    const pattern = nebulaPatterns![i]
+    if (!pattern || !nebulaMatrix) return
+    const c = (cellPx * cells * dpr) / size
+    nebulaMatrix.a = Math.cos(turn) * c
+    nebulaMatrix.b = Math.sin(turn) * c
+    nebulaMatrix.c = -Math.sin(turn) * c
+    nebulaMatrix.d = Math.cos(turn) * c
+    nebulaMatrix.e = ox
+    nebulaMatrix.f = oy
+    pattern.setTransform(nebulaMatrix)
+    s.globalAlpha = alpha
+    s.fillStyle = pattern
+    s.fillRect(0, 0, w, h)
+  })
   s.globalAlpha = 1
 }
 
@@ -2080,7 +2187,7 @@ defineExpose({ centreOn })
     class="relative h-full w-full overflow-hidden"
     :style="{ background: BORDER_LOOK.outside }"
   >
-    <!-- The border's stars (steady, then twinkling), under the map's canvas: they show where it is cut away outside the edge. -->
+    <!-- The border's clouds and stars (steady, then twinkling), under the map's canvas: they show where it is cut away outside the edge. -->
     <div ref="sky" aria-hidden="true" class="pointer-events-none absolute top-0 left-0">
       <canvas ref="starsStill" class="absolute top-0 left-0 block" />
       <canvas ref="stars" class="absolute top-0 left-0 block" />

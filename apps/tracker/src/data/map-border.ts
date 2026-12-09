@@ -109,39 +109,87 @@ export interface BorderGeometry {
   mapId: string
   rect: { x: number; y: number; w: number; h: number }
   edge: Float64Array[]
-  /** The edge made smooth (`softEdge`): what is drawn and cut. */
-  soft: Float64Array[]
+  /** The edge's brushed line (`edgeStrands`): its middle is what is cut and drawn, the two others widen it. */
+  strands: EdgeStrands<Float64Array>[]
+  /** The file's inner rings made smooth (`innerLine`), or none. */
   inner: Float64Array[]
 }
 
 export function borderGeometry(map: MapInfo, file: BorderFile): BorderGeometry {
-  return {
-    mapId: map.id,
-    rect: outsideRect(map),
-    edge: file.edge.map((r) => ringToPx(map, r)),
-    soft: softEdge(file.edge).map((r) => ringToPx(map, r)),
-    inner: file.inner.map((r) => ringToPx(map, r)),
+  const steps = borderSteps(map, file)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
   }
 }
 
 /**
- * How the edge is drawn smooth (game units): the ring is resampled every
- * `spacing`, smoothed with a Gaussian of `sigma` (no polygon corner shows at
- * the nearest zoom), moved into the map by the farthest the smoothing pushed
- * it outside the file's edge (`slip`; so the cut never shows anything past
- * the edge), then by a gentle wobble of 0 to 2 × `wobble` made of `waves`
- * (wavelength, share), each a whole number of times around the ring.
+ * `borderGeometry` in steps (one ring's smoothing, its brushing, the inner
+ * line): the page runs one per task, so building a big map's border (tens of
+ * ms, more on a slow phone) never holds a frame.
+ */
+export function* borderSteps(map: MapInfo, file: BorderFile): Generator<void, BorderGeometry> {
+  const left = mapOnLeft(file.edge)
+  const strands: EdgeStrands<Float64Array>[] = []
+  for (let i = 0; i < file.edge.length; i++) {
+    const soft = softenRing(file.edge[i]!, left[i]!, i).ring
+    yield
+    const s = edgeStrands(soft, left[i]!, i)
+    strands.push({
+      middle: ringToPx(map, s.middle),
+      outer: ringToPx(map, s.outer),
+      inner: ringToPx(map, s.inner),
+    })
+    yield
+  }
+  return {
+    mapId: map.id,
+    rect: outsideRect(map),
+    edge: file.edge.map((r) => ringToPx(map, r)),
+    strands,
+    inner: innerLine(file.inner).map((r) => ringToPx(map, r)),
+  }
+}
+
+/**
+ * How the edge is drawn (game units): the ring is resampled every `spacing`,
+ * smoothed with a Gaussian of `sigma` (no polygon corner shows at the nearest
+ * zoom), moved into the map by the farthest the smoothing pushed it outside
+ * the file's edge (`slip`; so the cut never shows anything past the edge),
+ * then by a gentle wobble of 0 to 2 × `wobble` made of `waves` (wavelength,
+ * share), each a whole number of times around the ring. `edgeStrands` then
+ * brushes it: `crinkle` (`units` deep, from `waves` of noise plus a `nick`
+ * here and there), and the line's two other strands `outer` and `inner`,
+ * moved off the middle by noise up to `units` with `wavelength`, shaped by
+ * `from`..`to` (a smoothstep of the noise, so long stretches stay thin).
  */
 export const EDGE_SHAPE = {
-  spacing: 8,
-  sigma: 16,
+  spacing: 4,
+  sigma: 11,
   wobble: 2.5,
   waves: [
     [160, 0.5],
     [90, 0.33],
     [50, 0.17],
   ],
+  crinkle: {
+    units: 11,
+    gain: 2,
+    /** [wavelength, share, sharp]. */
+    waves: [
+      [16, 0.22, true],
+      [44, 0.38, false],
+      [130, 0.4, false],
+    ],
+    /** A nick every `every` units on average (one chance per cell), `depth` and `half` width ranges. */
+    nick: { every: 200, chance: 0.5, depth: [2.5, 7], half: [3, 8] },
+  },
+  outer: { units: 5, wavelength: 110, from: 0.3, to: 0.95 },
+  inner: { units: 2.4, wavelength: 70, from: 0.4, to: 1 },
 } as const
+
+/** How the file's inner rings are drawn: resampled every `spacing`, smoothed with a Gaussian of `sigma` (game units). */
+export const INNER_SHAPE = { spacing: 8, sigma: 30 } as const
 
 /** A closed ring resampled every `spacing` along it, and the ring's segment each new point lies on. */
 export function resampleRing(
@@ -361,16 +409,203 @@ export function softEdge(rings: readonly ArrayLike<number>[]): Float64Array[] {
   return rings.map((r, i) => softenRing(r, left[i]!, i).ring)
 }
 
+/** Catmull-Rom between lattice values b and c (a before, d after) at t, kept in 0..1. */
+function catmull(a: number, b: number, c: number, d: number, t: number): number {
+  const v =
+    b +
+    0.5 *
+      t *
+      (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+  return Math.min(1, Math.max(0, v))
+}
+
+/**
+ * Smooth noise (0-1) at each of `m` points of a closed ring `spacing` apart:
+ * random values on a lattice about `wavelength` apart (a whole number of cells
+ * round the ring, so it closes with no seam), joined by Catmull-Rom curves,
+ * or by straight lines when `sharp` (kinks, like a drawn outline).
+ * Same `seed`, same noise.
+ */
+export function ringNoise(
+  m: number,
+  spacing: number,
+  wavelength: number,
+  seed: number,
+  sharp = false,
+): Float64Array {
+  const cells = Math.max(3, Math.round((m * spacing) / wavelength))
+  const at = (i: number) => cellHash(((i % cells) + cells) % cells, 0, seed) / 0x1_0000_0000
+  const out = new Float64Array(m)
+  for (let k = 0; k < m; k++) {
+    const f = (k * cells) / m
+    const i = Math.floor(f)
+    out[k] = sharp
+      ? at(i) + (at(i + 1) - at(i)) * (f - i)
+      : catmull(at(i - 1), at(i), at(i + 1), at(i + 2), f - i)
+  }
+  return out
+}
+
+/** The three strands of the edge's line, as flat `[x0, y0, …]` rings. */
+export interface EdgeStrands<T> {
+  /** The brushed edge itself: the cut, and the line's middle. */
+  middle: T
+  /** The middle moved outwards by noise: where it is away from the middle, the line is wider out. */
+  outer: T
+  /** The middle moved inwards by noise. */
+  inner: T
+}
+
+/**
+ * The bend at point k of a closed ring: its radius (the two neighbours'
+ * spacing over the turn) and whether the curve turns towards the left of its
+ * direction. Infinity when straight.
+ */
+function bendAt(ring: Float64Array, k: number): { radius: number; left: boolean } {
+  const m = ring.length / 2
+  const a = ((k - 1 + m) % m) * 2
+  const b = ((k + 1) % m) * 2
+  const ux = ring[k * 2]! - ring[a]!
+  const uy = ring[k * 2 + 1]! - ring[a + 1]!
+  const vx = ring[b]! - ring[k * 2]!
+  const vy = ring[b + 1]! - ring[k * 2 + 1]!
+  const cross = ux * vy - uy * vx
+  if (cross === 0) return { radius: Infinity, left: true }
+  const angle = Math.abs(Math.atan2(cross, ux * vx + uy * vy))
+  return { radius: (0.5 * (Math.hypot(ux, uy) + Math.hypot(vx, vy))) / angle, left: cross > 0 }
+}
+
+/**
+ * A smooth edge ring (`softenRing`, game units, points `EDGE_SHAPE.spacing`
+ * apart) brushed like the game's edge: the middle moved into the map by a
+ * fine noise (`crinkle`: two waves and a few nicks; never out, so the cut
+ * still hides nothing past the edge), and two strands moved off it along the
+ * smooth curve's normals, out (`outer`) and in (`inner`), by slow noise that
+ * is zero over long stretches: stroked together they make one line whose
+ * width comes and goes like a brush stroke. Where the curve bends towards a
+ * side by less than a few units, the moves towards that side stop at a share
+ * of the bend's radius, so nothing folds. `index` picks the noise.
+ */
+export function edgeStrands(
+  soft: Float64Array,
+  mapLeft: boolean,
+  index: number,
+  shape: typeof EDGE_SHAPE = EDGE_SHAPE,
+): EdgeStrands<Float64Array> {
+  const m = soft.length / 2
+  const { spacing, crinkle, outer, inner } = shape
+  const seed = Math.imul(index + 1, 0x9e3779b1)
+  // The crinkle: noise waves, then nicks.
+  // The waves summed about zero (-1..1), spread by `gain` (a sum of noises keeps near its middle), then 0..units.
+  const sum = new Float64Array(m)
+  crinkle.waves.forEach(([wavelength, share, sharp], w) => {
+    const noise = ringNoise(m, spacing, wavelength, seed ^ (0x3c6ef372 + w), sharp)
+    for (let k = 0; k < m; k++) sum[k]! += share * (2 * noise[k]! - 1)
+  })
+  const depth = new Float64Array(m)
+  for (let k = 0; k < m; k++)
+    depth[k] = (crinkle.units * (1 + Math.min(1, Math.max(-1, crinkle.gain * sum[k]!)))) / 2
+  const { every, chance, depth: deep, half } = crinkle.nick
+  const nickCells = Math.max(1, Math.round((m * spacing) / every))
+  for (let c = 0; c < nickCells; c++) {
+    const h = (salt: number) => cellHash(c, index, seed ^ salt) / 0x1_0000_0000
+    if (h(0x11) >= chance) continue
+    const centre = ((c + h(0x22)) * m) / nickCells
+    const d = deep[0] + (deep[1] - deep[0]) * h(0x33)
+    const w = (half[0] + (half[1] - half[0]) * h(0x44)) / spacing
+    for (let i = Math.floor(centre - w); i <= Math.ceil(centre + w); i++) {
+      const u = (i - centre) / w
+      if (Math.abs(u) >= 1) continue
+      const bump = Math.cos((u * Math.PI) / 2)
+      depth[((i % m) + m) % m]! += d * bump * bump
+    }
+  }
+  const out = ringNoise(m, spacing, outer.wavelength, seed ^ 0x5bd1e995)
+  const ins = ringNoise(m, spacing, inner.wavelength, seed ^ 0x1b873593)
+  const ease = (from: number, to: number, v: number) => {
+    const t = Math.min(1, Math.max(0, (v - from) / (to - from)))
+    return t * t * (3 - 2 * t)
+  }
+  // How far a move may go into the map (inCap) and out (outCap) at each point: a share of the
+  // bend's radius where the curve bends towards that side, the least over the points nearby
+  // (so the cap comes in over a stretch and the moved curve never kinks or folds).
+  const bendIn = new Float64Array(m).fill(Infinity)
+  const bendOut = new Float64Array(m).fill(Infinity)
+  for (let k = 0; k < m; k++) {
+    const bend = bendAt(soft, k)
+    // Bending towards the map (a cape): moves inwards are what could fold; towards the outside, moves out.
+    if (bend.left === mapLeft) bendIn[k] = BEND_SHARE * bend.radius
+    else bendOut[k] = BEND_SHARE * bend.radius
+  }
+  const near = Math.ceil(BEND_REACH / spacing)
+  const leastNear = (v: Float64Array, k: number) => {
+    let low = Infinity
+    for (let j = -near; j <= near; j++) low = Math.min(low, v[(((k + j) % m) + m) % m]!)
+    return low
+  }
+  const middle = new Float64Array(m * 2)
+  const outerRing = new Float64Array(m * 2)
+  const innerRing = new Float64Array(m * 2)
+  // The map side's normal is the left one when the map is on the left.
+  const turn = mapLeft ? 1 : -1
+  for (let k = 0; k < m; k++) {
+    const a = ((k - 1 + m) % m) * 2
+    const b = ((k + 1) % m) * 2
+    const tx = soft[b]! - soft[a]!
+    const ty = soft[b + 1]! - soft[a + 1]!
+    const tl = Math.hypot(tx, ty) || 1
+    // Unit normal into the map.
+    const nx = (-ty / tl) * turn
+    const ny = (tx / tl) * turn
+    const inCap = leastNear(bendIn, k)
+    const outCap = leastNear(bendOut, k)
+    const d = Math.min(depth[k]!, inCap)
+    const x = soft[k * 2]! + nx * d
+    const y = soft[k * 2 + 1]! + ny * d
+    middle[k * 2] = x
+    middle[k * 2 + 1] = y
+    const o = Math.min(outer.units * ease(outer.from, outer.to, out[k]!), outCap)
+    outerRing[k * 2] = x - nx * o
+    outerRing[k * 2 + 1] = y - ny * o
+    const i = Math.min(inner.units * ease(inner.from, inner.to, ins[k]!), Math.max(0, inCap - d))
+    innerRing[k * 2] = x + nx * i
+    innerRing[k * 2 + 1] = y + ny * i
+  }
+  return { middle, outer: outerRing, inner: innerRing }
+}
+
+/** Moves off the smooth edge stop at this share of a bend's radius towards their side, the least within `BEND_REACH` game units. */
+const BEND_SHARE = 0.3
+const BEND_REACH = 24
+
+/**
+ * The file's inner rings (the game's second line, at a steady distance
+ * inside the edge) made smooth: resampled every `INNER_SHAPE.spacing` and
+ * smoothed with a Gaussian of `sigma`, so its corners are round like the
+ * game's. Game units.
+ */
+export function innerLine(rings: readonly ArrayLike<number>[]): Float64Array[] {
+  const { spacing, sigma } = INNER_SHAPE
+  return rings.map((r) => smoothRing(resampleRing(r, spacing).points, sigma / spacing))
+}
+
+/** The most points a stride (`edgeStride`) skips. */
+export const MAX_STRIDE = 32
+
 /**
  * Which point of the smooth edge to keep (every `stride`-th, a power of two
- * up to 16) at `screenPerUnit` CSS px per game unit: points at most `gap` CSS
- * px apart (curves through their midpoints stay smooth), so the far views
- * stroke and fill far fewer.
+ * up to `MAX_STRIDE`) at `screenPerUnit` CSS px per game unit for points
+ * `spacing` units apart: points at most `gap` CSS px apart (curves through
+ * their midpoints stay smooth), so the far views stroke and fill far fewer.
  */
-export function edgeStride(screenPerUnit: number, gap: number): number {
-  const apart = EDGE_SHAPE.spacing * screenPerUnit
-  if (!(apart > 0)) return 16
-  return Math.min(16, Math.max(1, 2 ** Math.floor(Math.log2(gap / apart))))
+export function edgeStride(
+  screenPerUnit: number,
+  gap: number,
+  spacing: number = EDGE_SHAPE.spacing,
+): number {
+  const apart = spacing * screenPerUnit
+  if (!(apart > 0)) return MAX_STRIDE
+  return Math.min(MAX_STRIDE, Math.max(1, 2 ** Math.floor(Math.log2(gap / apart))))
 }
 
 /** Points per chunk of a smooth ring in `ringChunks` (a multiple of every stride). */
@@ -410,56 +645,78 @@ export function ringChunks(ring: Float64Array): Float64Array {
 }
 
 /**
- * The border's look (CSS px, not scaled by the zoom). Design A, fourth round
- * of the user's review: the outside is opaque (nothing of the tiles shows),
- * the edge is a smooth curve with a thin pale line on it, the map fades
- * into the dark like soft cloud over a wide band inside the edge, and the
- * stars outside twinkle one by one.
+ * The border's look, after the game's own edge (the user's video of it,
+ * 2026-12-09). The map keeps its full colour up to the edge (no fade). The
+ * edge is one bright line that looks brushed: its middle crinkles, its width
+ * comes and goes (`edgeStrands`), and it grows with the zoom between `min`
+ * and `max` CSS px (`units` game units). Around it a soft teal glow reaching
+ * mostly out into the dark, stronger in some stretches than others (a noise
+ * picture fixed to the map). A pale second line follows the file's inner
+ * rings, smooth. The outside is a dark navy with large soft clouds and stars
+ * that twinkle one by one.
  */
 export const BORDER_LOOK = {
-  outside: 'rgb(7, 10, 26)',
-  /** `outside` as numbers (the clouds' picture is painted in it). */
-  outsideRgb: [7, 10, 26],
-  /**
-   * The fade: `units` game units inside the edge, shown between `min` and
-   * `max` CSS px wide (the width), through edge points at most `gap` CSS px
-   * apart. One stroke painted with the clouds, `body` of the width each side
-   * of the edge, blurred by `soft` of the width; then one in the plain
-   * outside colour, `core` of the width, blurred by `coreSoft`, so it is dark
-   * right at the edge. Where canvases can't blur, each is stacked thin
-   * strokes instead, one per `step` CSS px (`minSteps`-`maxSteps`), alphas
-   * from `fadeAlphas`.
-   */
-  fade: {
-    units: 95,
-    min: 10,
-    max: 48,
-    gap: 6,
-    body: 0.6,
-    soft: 0.4,
-    core: 0.3,
-    coreSoft: 0.15,
-    step: 3,
-    minSteps: 4,
-    maxSteps: 24,
+  outside: 'rgb(15, 20, 32)',
+  /** The line, through points at most `gap` CSS px apart: its middle this wide, the band between its strands filled. */
+  line: {
+    color: 'rgb(78, 212, 214)',
+    units: 3.4,
+    min: 1.4,
+    max: 9,
+    gap: 5,
   },
   /**
-   * The clouds: a tiling noise picture (`size` px, `cells` lattice cells a
-   * side), its alpha between `low` and 1, laid over the map turned by `turn`
+   * The glow, `base` CSS px plus `units` game units (`min`-`max` CSS px; the
+   * game's own glow grows slower than its zoom) out from the line,
+   * through points at most `gap` CSS px apart: a stroke `wide` of that each
+   * side of the line, blurred by `soft` of it, at `alpha`, laid only where
+   * the map is cut away (so it is all outside), painted with a noise picture
+   * (`size` px, `cells` lattice cells a side, alpha `low` to 1, turned `turn`
    * radians, each lattice cell `feature` game units or `reach` times the
-   * fade's width in game units, whichever is more.
+   * glow's width in game units, whichever is more), so it is patchy along
+   * the edge.
    */
-  clouds: { size: 256, cells: 16, feature: 110, reach: 1.2, low: 0.5, turn: 0.5 },
-  /**
-   * The line on the edge, through edge points at most `gap` CSS px apart:
-   * strokes from the widest (glow) to the line itself, [CSS px, alpha].
-   */
-  line: {
-    color: 'rgb(86, 206, 176)',
-    gap: 3,
+  glow: {
+    color: [44, 200, 214],
+    base: 15,
+    units: 90,
+    min: 18,
+    max: 300,
+    gap: 8,
+    wide: 0.36,
+    soft: 0.45,
+    alpha: 1,
+    size: 256,
+    cells: 16,
+    feature: 150,
+    reach: 3,
+    low: 0.15,
+    turn: 0.5,
+  },
+  /** The inner line: `units` game units wide (`min`-`max` CSS px), soft strokes [share of that width, alpha]. */
+  inner: {
+    color: 'rgb(228, 236, 242)',
+    units: 9,
+    min: 1.3,
+    max: 22,
+    gap: 6,
     strokes: [
-      [8, 0.07],
-      [1.5, 0.6],
+      [1, 0.13],
+      [0.5, 0.18],
+    ],
+  },
+  /**
+   * The clouds outside: noise pictures (`size` px, `cells` cells a side) in
+   * `color`, each layer [cell CSS px, turn, alpha], fixed to the sky (they
+   * move with the stars' parallax).
+   */
+  nebula: {
+    color: [50, 68, 88],
+    size: 256,
+    cells: 8,
+    layers: [
+      [230, 0.4, 0.5],
+      [520, -0.9, 0.4],
     ],
   },
   /**
@@ -469,56 +726,23 @@ export const BORDER_LOOK = {
   stars: { cell: 56, fps: 15, parallax: 0.04, color: 'rgb(220, 245, 255)' },
 } as const
 
-/** The fade's width in CSS px at `screenPerUnit` screen px per game unit. */
-export function fadeWidth(screenPerUnit: number): number {
-  const { units, min, max } = BORDER_LOOK.fade
-  return Math.min(max, Math.max(min, units * screenPerUnit))
+/** A size of `base` CSS px plus `units` game units at `screenPerUnit` CSS px per game unit, kept between `min` and `max` CSS px. */
+export function zoomPx(
+  look: { base?: number; units: number; min: number; max: number },
+  screenPerUnit: number,
+): number {
+  const v = (look.base ?? 0) + look.units * screenPerUnit
+  return Math.min(look.max, Math.max(look.min, Number.isFinite(v) ? v : look.min))
 }
 
-/** How many strokes draw a fade `width` CSS px wide at `perPx` px per CSS px (one per px, clamped). */
-export function fadeSteps(width: number, perPx: number): number {
-  const { minSteps, maxSteps } = BORDER_LOOK.fade
-  return Math.min(maxSteps, Math.max(minSteps, Math.ceil(width * perPx)))
-}
-
-/**
- * The fade's darkness at `u` (0 on the edge, 1 where the map is untouched):
- * 1 at the edge, eased to 0 with no slope at either end, and light over its
- * inner half (a quarter dark at the middle).
- */
-export function fadeDarkness(u: number): number {
-  const t = Math.min(1, Math.max(0, u))
-  const light = 1 - t * t * (3 - 2 * t)
-  return light * light
-}
-
-/**
- * The alphas of `n` strokes of one colour along the edge, stroke `i` (0-based)
- * reaching `(i + 1) / n` of the fade's width in: drawn over each other they
- * leave the band `i` (between `i / n` and `(i + 1) / n`) at
- * `fadeDarkness(i / n)`, so it is fully dark on the edge. The innermost
- * stroke is opaque.
- */
-export function fadeAlphas(n: number): Float64Array {
-  const out = new Float64Array(n)
-  // Light let through by the strokes wider than the current one.
-  let after = 1
-  for (let i = n - 1; i >= 0; i--) {
-    const through = 1 - fadeDarkness(i / n)
-    out[i] = after > 0 ? 1 - through / after : 0
-    after = through
-  }
-  return out
-}
-
-/** The clouds' lattice cell in game units for a fade `reachUnits` game units wide. */
-export function cloudFeature(reachUnits: number): number {
-  const { feature, reach } = BORDER_LOOK.clouds
+/** The glow's lattice cell in game units for a glow `reachUnits` game units wide. */
+export function glowFeature(reachUnits: number): number {
+  const { feature, reach } = BORDER_LOOK.glow
   return Math.max(feature, reach * reachUnits)
 }
 
 /**
- * The clouds' picture: `size` × `size` alphas (0-255) of value noise on a
+ * A noise picture (the glow's patches and the clouds outside): `size` × `size` alphas (0-255) of value noise on a
  * `cells` × `cells` lattice plus one at twice that, wrapping at the picture's
  * edges (so it tiles with no seam), softened at both ends so there are clear
  * gaps and thick patches. Same `seed`, same picture.

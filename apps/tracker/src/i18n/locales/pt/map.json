@@ -121,13 +121,7 @@
     "openedBy": "{n} abriram",
     "sawBy": "{n} viram",
     "gotOne": "O que deu",
-    "typical": "Típico de um {chest}",
-    "openings": "{n} aberturas",
-    "typicalTitle": "O que os baús deste tipo deram: {n} aberturas de pelo menos {players} jogadores",
-    "inShare": "Em {pct} de {n} aberturas",
-    "other": "resto",
-    "none": "nada",
-    "mean": "média {n}"
+    "notOpened": "Ninguém abriu ainda"
   },
   "bulk": {
     "button": "Marcar tudo o que aparece…",

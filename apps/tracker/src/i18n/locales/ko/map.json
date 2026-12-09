@@ -121,13 +121,7 @@
     "openedBy": "{n}명이 열어 봄",
     "sawBy": "{n}명이 확인",
     "gotOne": "얻은 것",
-    "typical": "{chest} 일반 구성",
-    "openings": "{n}회 열림",
-    "typicalTitle": "이 종류의 보물상자에서 나온 것: {players}명 이상, {n}회 열림",
-    "inShare": "{n}회 중 {pct}",
-    "other": "기타",
-    "none": "없음",
-    "mean": "평균 {n}"
+    "notOpened": "아직 아무도 열어 보지 않음"
   },
   "bulk": {
     "button": "표시된 것 모두 표시…",

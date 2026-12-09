@@ -121,13 +121,7 @@
     "openedBy": "{n} 人开启过",
     "sawBy": "{n} 人看到",
     "gotOne": "获得了",
-    "typical": "{chest}的常见内容",
-    "openings": "开启 {n} 次",
-    "typicalTitle": "此类宝箱开出的物品：开启 {n} 次，至少 {players} 名玩家",
-    "inShare": "{n} 次开启中占 {pct}",
-    "other": "其他",
-    "none": "无",
-    "mean": "平均 {n}"
+    "notOpened": "尚无人开启过"
   },
   "bulk": {
     "button": "标记全部显示的…",

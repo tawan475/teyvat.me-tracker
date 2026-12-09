@@ -145,21 +145,10 @@ import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
-import MapDetail, {
-  type ChestCapture,
-  type ChestDrop,
-  type ChestPool,
-  type ChestTypical,
-} from './MapDetail.vue'
-import {
-  orderPoolItems,
-  poolChestOf,
-  poolItemsShown,
-  typicalFigure,
-  typicalRow,
-} from '@/data/map-pool'
+import MapDetail, { type ChestCapture, type ChestDrop, type ChestPool } from './MapDetail.vue'
+import { orderPoolItems, poolChestOf, poolItemsShown } from '@/data/map-pool'
 import { farmingRouteUrl } from '@/data/map-routes'
-import { POOL_ARTIFACTS, REMARKABLE_LOOK, poolItem } from '@gdt/shared/map-pool'
+import { POOL_ARTIFACTS, poolItem } from '@gdt/shared/map-pool'
 import { useMapPool } from './use-map-pool'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapMarksImportDialog from './MapMarksImportDialog.vue'
@@ -1101,13 +1090,11 @@ const poolSubject = computed<{ marker: number | null; key: string | null } | nul
     ? { marker: m.n, key: null }
     : null
 })
-// The scene's list is asked for when the first chest card of the scene opens, the chest
-// types' figures when the first chest card opens at all.
+// The scene's list is asked for when the first chest card of the scene opens.
 watch(
   [poolSubject, () => map.value?.scene],
   ([subject, scene]) => {
     if (!subject) return
-    pool.wantTypes()
     if (scene !== undefined) pool.want(scene)
   },
   { immediate: true },
@@ -1164,70 +1151,6 @@ const poolShown = computed<ChestPool | null>(() => {
     }
   })
   return { seen, opened, openers: answer.opened, got }
-})
-
-/**
- * The card's chest type: its gadget (the account's record, else the pool
- * list's, else the chest answer's; 0 = unknown) and look (1 Common …
- * 5 Remarkable: the record's `chestLook`, else the seed kind's tier, the
- * Remarkable seed kind 5; null = none, e.g. a puzzle).
- */
-const typicalSubject = computed<{ gadget: number; look: number | null } | null>(() => {
-  if (!poolSubject.value) return null
-  const own = selectedOwn.value
-  if (own) return { gadget: own.gadget, look: chestLook(own) }
-  const m = selectedMarker.value
-  if (!m) return null
-  const stored = storedChestOf(m.n)
-  if (stored) return { gadget: stored.gadget, look: chestLook(stored) }
-  const kind = markerKind(m.kind)
-  const look = kind?.tier ?? (kind?.ref === 'chest.remarkable' ? REMARKABLE_LOOK : null)
-  const held = poolRow.value
-  const answer = held ? pool.chests.value.get(`${held.scene}/${held.row[0]}`) : undefined
-  return { gadget: held?.row[6] || answer?.gadget || 0, look }
-})
-/** The card's "Typical" box (T21, design A): its type's figure, the items in "You got"'s order. */
-const typicalShown = computed<ChestTypical | null>(() => {
-  const subject = typicalSubject.value
-  if (!subject) return null
-  const figure = typicalFigure(pool.types.value, subject.gadget, subject.look)
-  if (!figure) return null
-  const seed = ownKinds.value.seedOf.get(OWN_KIND_BASE + figure.look)
-  const chest = (seed && markerName(seed)) || t('map.group.chests')
-  if (figure.items.length) wantDropTable()
-  const table = dropTable.value
-  const rarity = (id: number) => {
-    const item = table?.get(id)
-    if (!item) return undefined
-    return (item.weapon ? weaponInfo(item.key)?.rarity : materialRarity(item.key)) ?? 0
-  }
-  const byItem = new Map(figure.items.map((item) => [item.item, item]))
-  // The order of "You got" (orderPoolItems wants [item, n, lo, hi]; only the ids count here).
-  const order = orderPoolItems(
-    figure.items.map((item) => [item.item, item.n, 0, 0]),
-    rarity,
-  )
-  return {
-    chest,
-    openings: figure.openings,
-    players: figure.players,
-    rows: table
-      ? order.map((row) => {
-          const view = typicalRow(byItem.get(row.id)!, figure.openings)
-          // Weapons and artifacts counted as one each: the site's word and the bag tab's icon.
-          if (row.pooled)
-            return { ...view, name: t(`game.${row.pooled}`), icon: '', glyph: row.pooled }
-          const item = table.get(row.id)
-          if (!item) return { ...view, name: '', icon: '' }
-          return {
-            ...view,
-            name: item.weapon ? itemName(item.key) : materialName(item.key),
-            icon: item.weapon ? weaponIcon(item.key) : materialIcon(item.key),
-            rarity: rarity(row.id) || undefined,
-          }
-        })
-      : undefined,
-  }
 })
 
 /** Which groups the canvas draws: those with a kind on, each under the region filter. */
@@ -1888,7 +1811,6 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             <MapDetail
               v-bind="detail"
               :pool="poolShown"
-              :typical="typicalShown"
               sheet
               @close="selected = null"
               @copy="copyLink"
@@ -1907,7 +1829,6 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
           <MapDetail
             v-bind="detail"
             :pool="poolShown"
-            :typical="typicalShown"
             @close="selected = null"
             @copy="copyLink"
             @mark="markSelected"

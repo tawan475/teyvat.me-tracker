@@ -121,13 +121,7 @@
     "openedBy": "{n} opened it",
     "sawBy": "{n} saw it",
     "gotOne": "What they got",
-    "typical": "Typical {chest}",
-    "openings": "{n} openings",
-    "typicalTitle": "What chests of this type gave: {n} openings by at least {players} players",
-    "inShare": "In {pct} of {n} openings",
-    "other": "other",
-    "none": "none",
-    "mean": "avg {n}"
+    "notOpened": "Not opened by anyone yet"
   },
   "bulk": {
     "button": "Mark all shown…",

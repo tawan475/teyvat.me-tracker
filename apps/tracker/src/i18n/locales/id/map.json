@@ -121,13 +121,7 @@
     "openedBy": "{n} membukanya",
     "sawBy": "{n} melihatnya",
     "gotOne": "Yang didapat",
-    "typical": "Isi biasa {chest}",
-    "openings": "{n} pembukaan",
-    "typicalTitle": "Isi peti jenis ini: {n} pembukaan oleh minimal {players} pemain",
-    "inShare": "Di {pct} dari {n} pembukaan",
-    "other": "lainnya",
-    "none": "tidak ada",
-    "mean": "rata-rata {n}"
+    "notOpened": "Belum ada yang membukanya"
   },
   "bulk": {
     "button": "Tandai semua yang tampil…",

@@ -121,13 +121,7 @@
     "openedBy": "{n} l’ont ouvert",
     "sawBy": "{n} l’ont vu",
     "gotOne": "Ce qu’il a donné",
-    "typical": "Typique d’un {chest}",
-    "openings": "{n} ouvertures",
-    "typicalTitle": "Ce qu’ont donné les coffres de ce type : {n} ouvertures par au moins {players} joueurs",
-    "inShare": "Dans {pct} de {n} ouvertures",
-    "other": "reste",
-    "none": "aucun",
-    "mean": "moy. {n}"
+    "notOpened": "Personne ne l’a encore ouvert"
   },
   "bulk": {
     "button": "Marquer tout ce qui est affiché…",

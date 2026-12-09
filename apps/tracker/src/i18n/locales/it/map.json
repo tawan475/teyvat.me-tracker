@@ -121,13 +121,7 @@
     "openedBy": "{n} l’hanno aperto",
     "sawBy": "{n} l’hanno visto",
     "gotOne": "Cosa ha dato",
-    "typical": "Tipico di un {chest}",
-    "openings": "{n} aperture",
-    "typicalTitle": "Cosa hanno dato i bauli di questo tipo: {n} aperture di almeno {players} giocatori",
-    "inShare": "In {pct} di {n} aperture",
-    "other": "resto",
-    "none": "nessuno",
-    "mean": "media {n}"
+    "notOpened": "Nessuno l’ha ancora aperto"
   },
   "bulk": {
     "button": "Segna tutto ciò che è mostrato…",

@@ -1,4 +1,4 @@
-import type { MapPoolChestResponse, MapPoolTypesResponse } from '@gdt/shared/map-pool'
+import type { MapPoolChestResponse } from '@gdt/shared/map-pool'
 import { shallowRef, watch } from 'vue'
 import { api } from '@/api'
 import { chestCandidates, chestMatchOf, type ChestMatch } from '@/data/map-chests'
@@ -101,21 +101,5 @@ export function useMapPool(options: {
     )
   }
 
-  /**
-   * Every chest type's figures ("Typical" on the card): asked for once, when
-   * the first chest card opens, kept in memory; tried again on the next card
-   * after a failed read.
-   */
-  const types = shallowRef<MapPoolTypesResponse | null>(null)
-  let askedTypes = false
-  function wantTypes() {
-    if (askedTypes) return
-    askedTypes = true
-    api.mapPoolTypes().then(
-      (answer) => (types.value = answer),
-      () => (askedTypes = false),
-    )
-  }
-
-  return { scenes, match, want, chests, wantChest, types, wantTypes }
+  return { scenes, match, want, chests, wantChest }
 }

@@ -1047,17 +1047,14 @@ Both, and the import id table below, live in the `gdt-map` database
 **The players' chest figures (the pool, tracker 1.21.3).** A chest's card on
 the map shows "This chest" (was "From players"): how many players' Capture saw it and opened
 it, and what the openers got (one opening: its items as tiles, exact; more:
-each item with its least–most amount and how many openers had it). Under it
-"Typical <chest>" (the chest types below, design A of the 2026-12-09 mockups):
-per item its share of the type's openings and a stacked bar of its amounts,
-segments told apart by lightness with every share written (the three
-commonest exact amounts, or for bucketed amounts like Mora the two
-commonest buckets holding 15% or more, else the whole range with the mean;
-the rest as one striped "other" segment; `typicalRow` in
-`apps/tracker/src/data/map-pool.ts`). The figure is the chest's gadget's when
-known and past the floors, else its look's, else none (`typicalFigure`).
-Both boxes fold to a one-line header (folded until opened once, remembered
-per device: `map:pool-chest-open`, `map:pool-typical-open`). Two tables in `gdt-map`, both WITHOUT ROWID:
+each item with its least–most amount and how many openers had it; a chest
+seen but never opened says "Not opened by anyone yet"). Since 1.21.15 the
+card shows only that chest's own figures, never its type's: the "Typical
+<chest>" box is gone and the page no longer asks for `/api/map/pool/types`,
+which stays and keeps its figures (below). The box folds to a one-line header
+(open until folded, remembered per device: `map:pool-chest-open` = '0' when
+folded; 1.21.14 stored '1' for open and nothing for folded, so nothing it left
+reads as folded). Two tables in `gdt-map`, both WITHOUT ROWID:
 `map_pool_chests` (scene, chest key `group:config` → place, gadget, `seen`,
 `opened`) and `map_pool_items` (scene, chest, item → `n` openers, total, least,
 most); every weapon counts as one item `-2` and every artifact as `-1`

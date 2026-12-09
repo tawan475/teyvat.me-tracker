@@ -121,13 +121,7 @@
     "openedBy": "{n} lo abrieron",
     "sawBy": "{n} lo vieron",
     "gotOne": "Lo que obtuvo",
-    "typical": "Lo típico de un {chest}",
-    "openings": "{n} aperturas",
-    "typicalTitle": "Lo que dieron los cofres de este tipo: {n} aperturas de al menos {players} jugadores",
-    "inShare": "En el {pct} de {n} aperturas",
-    "other": "resto",
-    "none": "nada",
-    "mean": "media {n}"
+    "notOpened": "Nadie lo ha abierto todavía"
   },
   "bulk": {
     "button": "Marcar todo lo mostrado…",

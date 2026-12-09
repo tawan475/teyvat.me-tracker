@@ -121,13 +121,7 @@
     "openedBy": "{n} kişi açtı",
     "sawBy": "{n} kişi gördü",
     "gotOne": "Çıkanlar",
-    "typical": "{chest}: genelde",
-    "openings": "{n} açılış",
-    "typicalTitle": "Bu türdeki sandıkların verdikleri: en az {players} oyuncudan {n} açılış",
-    "inShare": "{n} açılışın {pct} kadarında",
-    "other": "diğer",
-    "none": "yok",
-    "mean": "ort. {n}"
+    "notOpened": "Henüz kimse açmadı"
   },
   "bulk": {
     "button": "Gösterilenlerin hepsini işaretle…",

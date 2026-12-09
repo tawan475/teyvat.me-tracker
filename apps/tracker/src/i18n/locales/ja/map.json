@@ -121,13 +121,7 @@
     "openedBy": "{n}人が開封",
     "sawBy": "{n}人が確認",
     "gotOne": "得たもの",
-    "typical": "{chest}の傾向",
-    "openings": "{n}回開封",
-    "typicalTitle": "この種類の宝箱の中身：{n}回の開封、{players}人以上",
-    "inShare": "{n}回中{pct}",
-    "other": "その他",
-    "none": "なし",
-    "mean": "平均{n}"
+    "notOpened": "まだ誰も開封していません"
   },
   "bulk": {
     "button": "表示中をすべてマーク…",

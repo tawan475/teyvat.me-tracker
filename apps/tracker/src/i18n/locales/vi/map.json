@@ -121,13 +121,7 @@
     "openedBy": "{n} người đã mở",
     "sawBy": "{n} người đã thấy",
     "gotOne": "Đã nhận được",
-    "typical": "Thường có trong {chest}",
-    "openings": "{n} lần mở",
-    "typicalTitle": "Những gì rương loại này cho: {n} lần mở từ ít nhất {players} người chơi",
-    "inShare": "Trong {pct} của {n} lần mở",
-    "other": "khác",
-    "none": "không có",
-    "mean": "TB {n}"
+    "notOpened": "Chưa ai mở"
   },
   "bulk": {
     "button": "Đánh dấu tất cả đang hiện…",

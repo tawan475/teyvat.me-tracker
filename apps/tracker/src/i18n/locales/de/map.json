@@ -121,13 +121,7 @@
     "openedBy": "{n} haben sie geöffnet",
     "sawBy": "{n} haben sie gesehen",
     "gotOne": "Was es gab",
-    "typical": "Typische {chest}",
-    "openings": "{n} Öffnungen",
-    "typicalTitle": "Was Truhen dieser Art gaben: {n} Öffnungen von mindestens {players} Spielern",
-    "inShare": "In {pct} von {n} Öffnungen",
-    "other": "sonst",
-    "none": "keine",
-    "mean": "Ø {n}"
+    "notOpened": "Noch von niemandem geöffnet"
   },
   "bulk": {
     "button": "Alle gezeigten markieren…",

@@ -19,15 +19,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiProgress from '@/components/ui/UiProgress.vue'
 import { mapMarkUrl } from '@/data/map-host'
-import {
-  POOL_FOLD_KEY,
-  foldOpen,
-  foldStored,
-  percentText,
-  type AmountSegment,
-  type PoolBox,
-  type TypicalRow,
-} from '@/data/map-pool'
+import { POOL_FOLD_KEY, foldOpen, foldStored } from '@/data/map-pool'
 import { ROUTE_SITE } from '@/data/map-routes'
 import { readStorage, writeStorage } from '@/lib/storage'
 import { MAP_MARKS, type PointState } from '@/data/map-model'
@@ -85,25 +77,6 @@ export interface ChestPool {
   got: readonly PoolGot[] | null | undefined
 }
 
-/** One item of "Typical": its figures (data/map-pool.ts `typicalRow`) and what it is. */
-export interface TypicalItem extends TypicalRow {
-  /** '' when game data does not know the id. */
-  name: string
-  icon: string
-  rarity?: number
-  glyph?: 'weapons' | 'artifacts'
-}
-
-/** What a chest of this type usually gives (T21, design A): one chest type's figures. */
-export interface ChestTypical {
-  /** The type's name (the look's: "Common Chest"). */
-  chest: string
-  openings: number
-  players: number
-  /** Undefined: the names on their way (the box keeps its header). */
-  rows: readonly TypicalItem[] | undefined
-}
-
 /**
  * C's detail sidebar (design E): the point's mark large, its name, where it
  * is, whether the account unlocked it (a word and an icon, never colour
@@ -129,13 +102,11 @@ export interface ChestTypical {
  * chest" box: how many saw it and opened it, then what the openers got: one
  * opening as tiles with its exact amounts, several as rows, each item with
  * the amount (one number, or the least–most) and a thin bar with its "N of M"
- * beside it (the text is the value, the bar only repeats it).
- *
- * A chest whose type has figures (T21, `typical`, design A of scratch/D5)
- * adds the "Typical" box: per item its share of the type's openings and a
- * stacked bar of its amounts, segments told apart by lightness and every
- * share written beside them. Both boxes fold to a one-line header that opens
- * on a press (`aria-expanded`), folded by default, each remembered per device.
+ * beside it (the text is the value, the bar only repeats it); a chest seen
+ * but not opened yet says so in one muted line. Only this chest's own
+ * figures: never its type's (the user's ruling, swarm-log D96). The box
+ * folds to a one-line header on a press (`aria-expanded`), open by default,
+ * remembered per device.
  *
  * A resource kind with a farming route (`route`) adds the link out to it on
  * Qiqi's Notebook, under the buttons.
@@ -153,7 +124,6 @@ const props = defineProps<{
   foundMark?: { found: boolean; chest: boolean; canMark: boolean; savedHere: boolean } | null
   capture?: ChestCapture | null
   pool?: ChestPool | null
-  typical?: ChestTypical | null
   /** The kind's farming route on Qiqi's Notebook (data/map-routes.ts). */
   route?: string | null
   noShare?: boolean
@@ -179,14 +149,11 @@ const shareText = (got: PoolGot) =>
   })
 const amount = (got: PoolGot) =>
   got.lo === got.hi ? formatNumber(got.lo) : `${formatNumber(got.lo)}–${formatNumber(got.hi)}`
-/** The two boxes' fold state, per device (data/map-pool.ts). */
-const open = ref<Record<PoolBox, boolean>>({
-  chest: foldOpen(readStorage(POOL_FOLD_KEY.chest)),
-  typical: foldOpen(readStorage(POOL_FOLD_KEY.typical)),
-})
-function toggle(box: PoolBox) {
-  open.value = { ...open.value, [box]: !open.value[box] }
-  writeStorage(POOL_FOLD_KEY[box], foldStored(open.value[box]))
+/** The box's fold state, per device (data/map-pool.ts): open until folded here. */
+const open = ref(foldOpen(readStorage(POOL_FOLD_KEY)))
+function toggle() {
+  open.value = !open.value
+  writeStorage(POOL_FOLD_KEY, foldStored(open.value))
 }
 /** The "This chest" header's figure: how many opened it, else how many saw it. */
 const chestFigure = computed(() => {
@@ -196,37 +163,6 @@ const chestFigure = computed(() => {
     ? t('map.pool.openedBy', { n: formatNumber(p.opened) })
     : t('map.pool.sawBy', { n: formatNumber(p.seen) })
 })
-/** A segment's amount: one number, or its span (a bucket or the folded rest). */
-const span = (lo: number, hi: number) =>
-  lo === hi ? formatNumber(lo) : `${formatNumber(lo)}–${formatNumber(hi)}`
-const pct = (share: number) => `${percentText(share)}%`
-/**
- * Segments by lightness, one hue: the accent, the accent toward the text colour
- * (darker on light, lighter on dark), the accent toward the card (the other
- * way); the folded rest striped in the last shade, so it differs by more than
- * shade alone.
- */
-const SHADES = [
-  'var(--color-accent)',
-  'color-mix(in oklab, var(--color-accent) 50%, var(--color-text-primary))',
-  'color-mix(in oklab, var(--color-accent) 40%, var(--color-surface-raised))',
-]
-function segmentStyle(seg: AmountSegment, i: number) {
-  const colour = seg.other ? SHADES[2]! : (SHADES[i] ?? SHADES[2]!)
-  return seg.other
-    ? {
-        background: `repeating-linear-gradient(135deg, ${colour} 0 3px, var(--color-surface-raised) 3px 5px)`,
-      }
-    : { background: colour }
-}
-const segmentLabel = (seg: AmountSegment) =>
-  seg.other ? `${t('map.pool.other')} ${span(seg.lo, seg.hi)}` : span(seg.lo, seg.hi)
-const typicalAmount = (row: TypicalItem) => span(row.lo, row.hi)
-const typicalBar = (row: TypicalItem) =>
-  [
-    ...row.segments.map((seg) => `${segmentLabel(seg)}: ${pct(seg.share)}`),
-    ...(row.none > 0 ? [`${t('map.pool.none')}: ${pct(row.none)}`] : []),
-  ].join(', ')
 const stateIcon = computed(() =>
   props.state ? { unlocked: LockOpen, locked: Lock, unknown: CircleHelp }[props.state] : null,
 )
@@ -359,10 +295,10 @@ const stateIcon = computed(() =>
         <button
           type="button"
           class="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left hover:bg-surface-sunken/60"
-          :aria-expanded="open.chest"
+          :aria-expanded="open"
           aria-controls="map-pool-chest"
           :title="$t('map.pool.source')"
-          @click="toggle('chest')"
+          @click="toggle()"
         >
           <span class="min-w-0 truncate">{{ $t('map.pool.thisChest') }}</span>
           <span class="tabular ml-auto shrink-0 text-xs font-normal text-text-secondary">{{
@@ -370,24 +306,28 @@ const stateIcon = computed(() =>
           }}</span>
           <ChevronDown
             class="size-4 shrink-0 text-text-secondary transition-transform"
-            :class="open.chest && 'rotate-180'"
+            :class="open && 'rotate-180'"
             aria-hidden="true"
           />
         </button>
       </h3>
-      <div v-if="open.chest" id="map-pool-chest" class="grid gap-[9px]">
+      <div v-if="open" id="map-pool-chest" class="grid gap-[9px]">
         <div class="grid grid-cols-2 gap-[9px]">
           <div class="grid">
             <b class="tabular text-xl leading-tight font-semibold">{{ formatNumber(pool.seen) }}</b>
             <span class="text-xs text-text-secondary">{{ $t('map.pool.saw') }}</span>
           </div>
-          <div class="grid">
+          <div v-if="pool.opened > 0" class="grid">
             <b class="tabular text-xl leading-tight font-semibold">{{
               formatNumber(pool.opened)
             }}</b>
             <span class="text-xs text-text-secondary">{{ $t('map.pool.opened') }}</span>
           </div>
         </div>
+        <!-- Seen, never opened: no items to show, and no other chest's in their place. -->
+        <p v-if="pool.opened === 0" class="text-xs text-text-muted">
+          {{ $t('map.pool.notOpened') }}
+        </p>
         <!-- One opening: what that player got, exact, as "You got"'s tiles. -->
         <template v-if="pool.got?.length && pool.openers === 1">
           <div class="h-px bg-border-default" aria-hidden="true" />
@@ -485,129 +425,6 @@ const stateIcon = computed(() =>
           <!-- One chest's items on their way: their space (about three rows) kept empty, so the
                card does not jump when they come. -->
         </div>
-      </div>
-    </section>
-    <section
-      v-if="typical"
-      :aria-label="$t('map.pool.typical', { chest: typical.chest })"
-      class="grid gap-[9px] rounded-xl bg-surface-overlay p-[11px] text-sm"
-    >
-      <h3 class="-m-1 font-semibold">
-        <button
-          type="button"
-          class="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left hover:bg-surface-sunken/60"
-          :aria-expanded="open.typical"
-          aria-controls="map-pool-typical"
-          :title="
-            $t('map.pool.typicalTitle', {
-              n: formatNumber(typical.openings),
-              players: formatNumber(typical.players),
-            })
-          "
-          @click="toggle('typical')"
-        >
-          <span class="min-w-0 truncate">{{
-            $t('map.pool.typical', { chest: typical.chest })
-          }}</span>
-          <span class="tabular ml-auto shrink-0 text-xs font-normal text-text-secondary">{{
-            $t('map.pool.openings', { n: formatNumber(typical.openings) })
-          }}</span>
-          <ChevronDown
-            class="size-4 shrink-0 text-text-secondary transition-transform"
-            :class="open.typical && 'rotate-180'"
-            aria-hidden="true"
-          />
-        </button>
-      </h3>
-      <div v-if="open.typical" id="map-pool-typical" class="grid gap-[9px]">
-        <div class="h-px bg-border-default" aria-hidden="true" />
-        <!-- Past 8 items the list scrolls inside the box. -->
-        <div v-if="typical.rows" class="-mr-1 grid max-h-[30rem] gap-3 overflow-y-auto pr-1">
-          <div
-            v-for="row in typical.rows"
-            :key="row.item"
-            class="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-[9px] gap-y-1"
-          >
-            <span
-              v-if="row.glyph"
-              class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken ring-1 ring-border-strong"
-              aria-hidden="true"
-            >
-              <component :is="GLYPHS[row.glyph]" class="size-4 text-text-secondary" />
-            </span>
-            <GameIcon
-              v-else
-              :src="row.icon"
-              :name="row.name"
-              :rarity="row.rarity"
-              size="xs"
-              :class="
-                row.name
-                  ? undefined
-                  : 'bg-linear-to-br from-surface-overlay to-surface-sunken ring-1 ring-border-strong'
-              "
-            />
-            <span
-              class="truncate"
-              :title="row.name || $t('map.chest.unknownItem', { id: row.item })"
-            >
-              {{ row.name || $t('map.chest.unknownItem', { id: row.item }) }}
-            </span>
-            <span
-              class="tabular text-right whitespace-nowrap"
-              :title="
-                $t('map.pool.inShare', {
-                  pct: pct(row.share),
-                  n: formatNumber(typical.openings),
-                })
-              "
-              ><b class="font-semibold">{{ typicalAmount(row) }}</b>
-              <span class="text-text-secondary"> · {{ pct(row.share) }}</span></span
-            >
-            <div class="col-start-2 col-end-4 grid gap-1">
-              <!-- The bar is every opening: one segment per amount, by lightness; the empty end
-                   is the openings without it. The legend writes every share. -->
-              <div
-                class="flex h-2.5 overflow-hidden rounded bg-border-default"
-                role="img"
-                :aria-label="typicalBar(row)"
-              >
-                <i
-                  v-for="(seg, i) in row.segments"
-                  :key="i"
-                  class="block h-full border-r-[1.5px] border-surface-overlay last:border-r-0"
-                  :style="{ width: `${seg.share * 100}%`, ...segmentStyle(seg, i) }"
-                />
-              </div>
-              <!-- One exact amount: the row's own "2 · 89%" says it all, so no legend. -->
-              <div
-                v-if="row.bucketed || row.segments.length > 1"
-                class="tabular flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-text-secondary"
-                aria-hidden="true"
-              >
-                <span
-                  v-for="(seg, i) in row.segments"
-                  :key="i"
-                  class="inline-flex items-center gap-1 whitespace-nowrap"
-                >
-                  <span
-                    class="inline-block size-2.5 rounded-sm ring-1 ring-border-strong"
-                    :style="segmentStyle(seg, i)"
-                  />
-                  <b class="font-semibold text-text-primary">{{ segmentLabel(seg) }}</b>
-                  · {{ pct(seg.share) }}
-                </span>
-                <span v-if="row.none > 0" class="whitespace-nowrap text-text-muted">
-                  {{ $t('map.pool.none') }} · {{ pct(row.none) }}
-                </span>
-                <span v-if="row.bucketed" class="whitespace-nowrap text-text-muted">
-                  {{ $t('map.pool.mean', { n: formatNumber(Math.round(row.mean)) }) }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-else class="h-[11.5rem]" aria-hidden="true" />
       </div>
     </section>
     <div v-if="state && stateIcon" class="flex flex-wrap gap-1.5">

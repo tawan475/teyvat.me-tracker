@@ -32,7 +32,7 @@ export const HOVER_MS = 110
  * it reads on land, sea, desert and dark whatever the red looks like (the
  * white ring and the size are the cue that is not hue).
  */
-export const TRACK_RING = { red: '#dc2626', white: '#ffffff', redWidth: 3, whiteWidth: 2 } as const
+export const TRACK_RING = { red: '#dc2626', white: '#ffffff', redWidth: 3, whiteWidth: 1.5 } as const
 
 // ---- the tracked set (rebuilt when marks, kinds or the switch change) ------------------------
 

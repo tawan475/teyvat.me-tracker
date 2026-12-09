@@ -49,9 +49,10 @@ export function paintPin(
   accent: string,
 ): void {
   const { r, headY } = geo
-  // Ring: 2 px #f8fafc; selected: 3 px accent inside 5 px white; tracked: 3 px red inside 2 px white.
+  // Ring: 1.5 px #f8fafc (2 until the user's review of 2026-12-09: "a little bit too thick … 3/4 it");
+  // selected: 3 px accent inside 1.5 px white; tracked: 3 px red inside 1.5 px white.
   if (look.selected) {
-    disc(g, 0, headY, r + 5, PIN_WHITE)
+    disc(g, 0, headY, r + 3 + PIN_RING, PIN_WHITE)
     disc(g, 0, headY, r + 3, accent)
   } else if (look.tracked) {
     const red = TRACK_RING.redWidth
@@ -59,7 +60,7 @@ export function paintPin(
     disc(g, 0, headY, r + 1 + red, TRACK_RING.red)
     disc(g, 0, headY, r + 1, PIN_LIGHT)
   } else {
-    disc(g, 0, headY, r + 2, PIN_LIGHT)
+    disc(g, 0, headY, r + PIN_RING, PIN_LIGHT)
   }
   disc(g, 0, headY, r, look.fill)
 
@@ -116,6 +117,9 @@ export function paintPin(
   g.fillStyle = look.selected ? PIN_WHITE : PIN_LIGHT
   g.fill()
 }
+
+/** The light ring round a pin's head, CSS px. */
+const PIN_RING = 1.5
 
 function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) {
   g.beginPath()

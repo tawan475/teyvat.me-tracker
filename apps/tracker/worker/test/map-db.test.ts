@@ -303,6 +303,19 @@ describe('round trips per map route after the split', () => {
       null,
     )
     expect([again.map.roundTrips, again.main.roundTrips]).toEqual([1, 0])
+    // A live chest send (no bump): read + write batch on gdt-map; on gdt one batch of the
+    // share switch and the listener read, before the write.
+    const live = meters()
+    const sent = await mergeChestsAlone(
+      live.mapDb,
+      live.db,
+      account.id,
+      normalizeChests({ seen: [seen(G, 2)] })!,
+      T,
+      { bump: false },
+    )
+    expect([sent.dataVersion, sent.changed, sent.listener?.length]).toEqual([null, true, 1])
+    expect([live.map.roundTrips, live.main.roundTrips]).toEqual([2, 1])
     // A hand opening: read + write on gdt-map; on gdt the share switch beside the read and
     // the listener read beside the write.
     const hand = meters()

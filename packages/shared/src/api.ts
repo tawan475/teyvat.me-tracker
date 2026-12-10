@@ -1242,6 +1242,9 @@ export interface ImportedAccount {
  *   that sent the change (`x-gdt-tab`), which already has it.
  * - `wishes`: an account's wish history changed (an import added pulls, or
  *   it was deleted); `tab` as for `planner`.
+ * - `map`: an account's chests on the map changed (a live chest send,
+ *   `POST /api/irminsul/chests`, or an upload's `gi_chests` merge); an open
+ *   map showing that account re-reads its chests. Old pages ignore it.
  * Events only say that something changed; the app re-reads the account list
  * (or, for `planner`, an open Planner re-reads its goals and edits, the
  * Characters page its favourites and the Anecdotes page its marks; for
@@ -1256,9 +1259,18 @@ export type LiveEvent = (
   | { type: 'accounts' }
   | { type: 'planner'; accountId: number; tab?: string }
   | { type: 'wishes'; accountId: number; tab?: string }
+  | { type: 'map'; accountId: number }
   | { type: 'live'; accountId: number; seq: number; batch?: LiveBatchPush }
   | ({ type: 'presence'; accountId: number } & PresenceResponseForAccount)
 ) & { d1?: string; d1l?: string }
+
+/**
+ * `POST /api/irminsul/chests` (gi-chests contract, addition 2): `stored` =
+ * the entries the reader accepted (a bad list is dropped, never the request).
+ */
+export interface LiveChestsResponse {
+  stored: number
+}
 
 /** `POST /api/irminsul/changes` (live sync, docs/plans/live-sync.md §13). */
 export type LiveChangesResponse =
@@ -1376,10 +1388,14 @@ export interface VerifyKeyResponse {
  *   application/gzip).
  * - `finalBatch`: Capture may end a session with a batch marked `end`
  *   instead of a logout snapshot (not answered yet: UPLOAD_SUPPORT).
+ * - `liveChests`: `POST /api/irminsul/chests` takes new and changed
+ *   `gi_chests` entries between snapshots (gi-chests contract, addition 2);
+ *   answered only where the site has its map database.
  */
 export interface UploadSupport {
   gzip: true
   finalBatch?: true
+  liveChests?: true
 }
 
 export const UPLOAD_SUPPORT: UploadSupport = { gzip: true }

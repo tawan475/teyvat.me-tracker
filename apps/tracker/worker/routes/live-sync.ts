@@ -10,6 +10,9 @@
  * - `POST /api/irminsul/attach` (Capture 1.17.21, @gdt/shared live/attach):
  *   the endgame parts the game sends only when a screen is opened, written
  *   into the session's newest snapshot (services/attach).
+ * - `POST /api/irminsul/chests` (gi-chests contract, addition 2): new and
+ *   changed `gi_chests` entries between snapshots, merged into the account's
+ *   chests on the map at once (services/map-chests), never journaled.
  * - `GET/DELETE /api/accounts/:id/live` and `/points` (`liveAccounts`): the
  *   owner's journal and chart points, and deleting them.
  */
@@ -19,9 +22,11 @@ import {
   MAX_DELTA_BYTES,
   attachRequestSchema,
   goodDeltaSchema,
+  normalizeChests,
   normalizeEndgame,
   type AttachResponse,
   type LiveChangesResponse,
+  type LiveChestsResponse,
   type LiveJournalResponse,
   type LivePointsResponse,
 } from '@gdt/shared'
@@ -30,9 +35,10 @@ import { getDb } from '../db/client'
 import type { AppEnv } from '../env'
 import { bodyEtag } from '../lib/etag'
 import { ApiError, idParam } from '../lib/http'
+import { D1Meter } from '../lib/meter'
 import { requireUser } from '../lib/session'
 import { uploaderAccount, uploaderOf, uploaderUserId } from '../lib/uploader'
-import { loadAccount } from '../services/accounts'
+import { loadAccount, pickByUid, type KeyAccount, type UploadOwner } from '../services/accounts'
 import {
   listenerOf,
   listenerStatement,
@@ -51,6 +57,8 @@ import {
   storeBatch,
 } from '../services/live-sync'
 import { utcDay } from '../services/upload-limits'
+import { liveChestsTakenAt, mergeChestsAlone } from '../services/map-chests'
+import { onMapDb, requireMapDb } from '../services/map-db'
 
 /** The request body as text, refused past `max` bytes (gzip allowed). */
 async function readBodyText(
@@ -199,6 +207,91 @@ liveChanges.post('/attach', async (c) => {
     dataVersion: attached.dataVersion ?? 0,
     stored: attached.stored,
   })
+})
+
+/**
+ * A chest send's body at most, unpacked: the contract's 5,000 seen and 2,000
+ * opened entries with 32 drop pairs each fit with room to spare.
+ */
+const CHESTS_MAX_BYTES = 2_000_000
+
+/** A body's `uid` (a number, or its digits as text): undefined when absent, null when not one. */
+function chestsUid(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value)
+  if (typeof value === 'string' && /^[1-9]\d{0,17}$/.test(value)) return value
+  return null
+}
+
+/**
+ * The account a chest send goes to, like a snapshot of the same credential
+ * but never making one: an account key or a device set to one account =
+ * that account; a user key or a device in UID mode = the account with the
+ * body's `uid` (422 `uid_required` without one, 404 `no_account` when there
+ * is none yet: the snapshot makes it; 403 for a match shared to view only).
+ */
+function chestsAccount(owner: UploadOwner, uid: string | undefined): KeyAccount {
+  if (owner.scope === 'account') return owner.account
+  if (uid === undefined) {
+    throw new ApiError(422, 'uid_required', 'Send uid (gi_player.uid) to route chests by UID')
+  }
+  const account = pickByUid(owner.accounts, uid)
+  if (!account) throw new ApiError(404, 'no_account', 'No account for this UID yet')
+  return account
+}
+
+liveChanges.post('/chests', async (c) => {
+  // LIVE_LIMITER (20 a minute), in a key space of its own for both credentials:
+  // chest sends (one per opening, at once) never make a live batch 429.
+  const owner = await uploaderOf(c, c.env.LIVE_LIMITER, 'chests', true)
+  const meter = new D1Meter()
+  const map = meter.wrap(requireMapDb(c.env))
+  let input: unknown
+  try {
+    input = JSON.parse(
+      await readBodyText(
+        c,
+        CHESTS_MAX_BYTES,
+        () => new ApiError(413, 'chests_too_large', 'A chest send is at most 2 MB'),
+      ),
+    )
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(400, 'invalid_json', 'The chest send is not valid JSON')
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ApiError(400, 'invalid_chests', 'Expected {uid?, session?, gi_chests}')
+  }
+  const body = input as Record<string, unknown>
+  const uid = chestsUid(body.uid)
+  if (uid === null) throw new ApiError(400, 'invalid_uid', 'uid is a UID number')
+  const account = chestsAccount(owner, uid)
+  // The reader the import uses: a bad list is dropped, never the request.
+  const chests = normalizeChests(body.gi_chests)
+  const stored = (chests?.seen?.length ?? 0) + (chests?.opened?.length ?? 0)
+  if (chests) {
+    const merged = await onMapDb(() =>
+      mergeChestsAlone(
+        map,
+        meter.wrap(c.env.DB),
+        account.id,
+        chests,
+        liveChestsTakenAt(chests, Date.now()),
+        { bump: false },
+      ),
+    )
+    // The account's open maps re-read the chests (after the answer, never failing it).
+    if (merged.changed) {
+      notifyAccount(
+        c,
+        merged.listener,
+        { type: 'map', accountId: account.id },
+        uploaderUserId(owner),
+      )
+    }
+  }
+  meter.report(c)
+  return c.json<LiveChestsResponse>({ stored })
 })
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/

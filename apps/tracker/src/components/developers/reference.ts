@@ -455,7 +455,7 @@ ChestOpened = [scene, group, config, tier, x, y, z, time, gadget?, drops?, ...la
         [3, 133001009, 9001, 4, 2500.5, 231, -640.25, 1796000900, 70210115],
       ],
     } satisfies NonNullable<Leyline['gi_chests']>,
-    note: 'A tuple may grow: read the first 8 numbers and skip what follows that you do not expect; fewer than 8 is invalid. Drops are absent when unknown, never []. The whole key is absent when the switch is off (then gi_off names gi_chests) or nothing was seen this login; the switch is on by default. Each list is left out when empty. The tracker merges it into the account’s chests on the map (the newest sighting or opening of each chest wins) and never stores it with the snapshot or writes it back in an export. Never in Capture’s local files or live batches.',
+    note: 'A tuple may grow: read the first 8 numbers and skip what follows that you do not expect; fewer than 8 is invalid. Drops are absent when unknown, never []. The whole key is absent when the switch is off (then gi_off names gi_chests) or nothing was seen this login; the switch is on by default. Each list is left out when empty. The tracker merges it into the account’s chests on the map (the newest sighting or opening of each chest wins) and never stores it with the snapshot or writes it back in an export. Never in Capture’s local files or live batches. Between snapshots, when the upload answer has upload.liveChests, Capture also sends new and changed entries to POST /api/irminsul/chests as {uid?, session?, gi_chests} (Bearer or x-import-key), answered {stored: n}.',
   },
   {
     key: 'gi_off',

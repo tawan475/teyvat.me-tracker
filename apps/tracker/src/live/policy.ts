@@ -154,6 +154,10 @@ function parseEventBody(event: Record<string, unknown>): LiveEvent | null {
       ...(typeof event.tab === 'string' ? { tab: event.tab } : {}),
     }
   }
+  if (event.type === 'map') {
+    if (!Number.isSafeInteger(event.accountId)) return null
+    return { type: 'map', accountId: event.accountId as number }
+  }
   if (event.type === 'live') {
     if (!Number.isSafeInteger(event.accountId)) return null
     const batch = parseBatch(event.batch)
@@ -257,7 +261,7 @@ export interface KnownAccounts {
  * Whether `event` tells this tab something it does not know yet. A data event
  * for a version already held (this tab's own import, or a list another tab
  * shared) needs nothing, nor a `hello` that matches what is held, nor a
- * planner change (the Planner page re-reads that itself); anything else
+ * planner or map change (the Planner and the map re-read those themselves); anything else
  * re-reads the list.
  */
 export function eventNeedsFetch(event: LiveEvent, known: KnownAccounts): boolean {
@@ -265,6 +269,7 @@ export function eventNeedsFetch(event: LiveEvent, known: KnownAccounts): boolean
     event.type === 'planner' ||
     event.type === 'wishes' ||
     event.type === 'live' ||
+    event.type === 'map' ||
     event.type === 'presence'
   ) {
     return false

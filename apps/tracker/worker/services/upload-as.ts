@@ -11,7 +11,6 @@
  */
 
 import {
-  UPLOAD_SUPPORT,
   itemIndexKey,
   preparedItemIndex,
   resolveDeferredArtifacts,
@@ -30,6 +29,7 @@ import { snapshotFacts } from './alerts'
 import { anyListening, notifyAccount, notifyUser, tellAlertFacts } from './live'
 import { liveDb, liveUsage, openJournal } from './live-sync'
 import { mergeChestsAfter } from './map-chests'
+import { uploadSupport } from './map-db'
 
 export async function uploadAs(
   c: Context<AppEnv>,
@@ -175,7 +175,7 @@ async function store(
     {
       ...response,
       account: { id: account.id, name: account.name, uid: account.uid, created },
-      upload: UPLOAD_SUPPORT,
+      upload: uploadSupport(c.env),
     },
     response.status === 'created' ? 201 : 200,
   )

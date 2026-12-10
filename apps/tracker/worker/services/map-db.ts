@@ -11,6 +11,7 @@
  * merged, and nothing else changes (as a missing LIVE_DB turns live sync off).
  */
 
+import { UPLOAD_SUPPORT, type UploadSupport } from '@gdt/shared'
 import { ApiError } from '../lib/http'
 import { listenerStatement } from './live'
 import { deleteChestRows } from './map-pool'
@@ -18,6 +19,15 @@ import { deleteChestRows } from './map-pool'
 /** The `gdt-map` database, or null where it is not bound. */
 export function mapDb(env: Env): D1Database | null {
   return (env as { MAP_DB?: D1Database }).MAP_DB ?? null
+}
+
+/**
+ * What this site's snapshot routes announce (`upload` in verify-key, whoami
+ * and the import answer): `liveChests` only where `gdt-map` is bound, since
+ * `POST /api/irminsul/chests` answers 503 without it.
+ */
+export function uploadSupport(env: Env): UploadSupport {
+  return mapDb(env) ? { ...UPLOAD_SUPPORT, liveChests: true } : UPLOAD_SUPPORT
 }
 
 const mapUnavailable = () =>

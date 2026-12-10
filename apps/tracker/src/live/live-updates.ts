@@ -55,6 +55,7 @@ import { onTabMessage, postToTabs, tabsCanTalk, type TabMessage } from './channe
 import { importingAccounts, onApplyPending, updatesHeld } from './holds'
 import { requestLeadership } from './leader'
 import { liveSeenAt, noteLiveChange, noteLiveMarks } from './journal'
+import { emitMapChange } from './map-changes'
 import { emitPlannerChange } from './planner-changes'
 import { emitWishChange } from './wish-changes'
 import {
@@ -243,6 +244,11 @@ export function useLiveUpdates(): void {
       // Capture started, stopped, or had its heartbeat kept
       // again (a newer time only): the pages showing it update.
       setPresence(event.accountId, { presence: event.presence, pending: event.pending })
+      return
+    }
+    if (event.type === 'map') {
+      // An open map showing that account re-reads its chests.
+      emitMapChange(event.accountId)
       return
     }
     if (event.type === 'wishes') {

@@ -37,6 +37,7 @@ import { keyOwner, sessionOwnerWith, uploaderUserId } from '../lib/uploader'
 import { vapidKeys, type VapidVars } from '../lib/web-push'
 import { loadAccount, pickByUid, type UploadOwner } from '../services/accounts'
 import { whoamiOf } from '../services/irminsul'
+import { uploadSupport } from '../services/map-db'
 import type { FactsUpdate } from '../services/alerts'
 import {
   devicesChanged,
@@ -145,7 +146,7 @@ async function captureOf(c: Context<AppEnv>, limiter: RateLimit | undefined, buc
     // What the row says of the program, to tell when a heartbeat says otherwise.
     known: { version: session.client_version, platform: session.client_platform },
     // What GET /whoami answers, from the row read anyway: Capture needs no whoami poll.
-    whoami: whoamiOf(pageOrigin(c.env, c.req.url), claims.sid, session),
+    whoami: whoamiOf(pageOrigin(c.env, c.req.url), claims.sid, session, uploadSupport(c.env)),
   }
 }
 

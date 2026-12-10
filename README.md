@@ -1044,6 +1044,38 @@ Both, and the import id table below, live in the `gdt-map` database
   then the oldest openings), a blob is never inflated past 8 MB. Removable as
   the part `chests`.
 
+**Live chests (tracker 1.21.15, gi-chests contract addition 2).** Between
+snapshots Capture sends the chests it saw or opened to `POST
+/api/irminsul/chests` (Bearer or `x-import-key`, like `/irminsul/changes`;
+gzip body like uploads; at most 2 MB unpacked), body `{uid?, session?,
+gi_chests}` with the same tuples as the snapshot key, only the entries new or
+changed since its last answered send. It goes to the account a snapshot of
+that credential would (an account key or a device set to one account: that
+account; a user key or a device in UID mode: the account with `uid`, 422
+`uid_required` without it, 404 `no_account` when there is none yet: the
+route never makes an account; a match shared to view only 403; a stopped
+user 403), is read by the import's reader (a bad list is dropped, never the
+request) and merged at once with the upload's merge (`mergeChestsAlone`,
+pool upkeep included) before the answer `200 {stored: n}` (n = entries the
+reader accepted). Its capture time is its newest opening's own time (the
+Worker's now when it has none, or when that time is more than five minutes
+ahead), so a resend of the same body writes nothing (`last_key`) and a
+snapshot repeating its entries counts nothing twice in the shared figures
+(a later snapshot still moves the chest's newest-observation time). Unlike
+an upload's merge it does not bump the account's data version (the map's
+ETag names the store's newest change): three round trips when it writes
+(the rows' read on `gdt-map`, one `gdt` batch of the owner's `mapShare` and
+the listener read, the write batch with the pool's difference), one when it
+changes nothing, plus the credential's lookup. Limited by `LIVE_LIMITER`
+in a key space of its own (`key-chests:` / `irminsul-chests:`, 20 a minute
+per key or session; Capture sends one per opening at once, and they never
+eat live batches' budget); 503 `map_unavailable` without `MAP_DB`. Announced as `upload: {gzip:
+true, liveChests: true}` in verify-key, whoami and the import answer only
+where `MAP_DB` is bound. A merge that changed something (this route's, and
+an upload's) sends the live event `{type: "map", accountId}` to the owner
+and the members; an open map showing that account re-reads its chests (old
+pages ignore the event).
+
 **The players' chest figures (the pool, tracker 1.21.3).** A chest's card on
 the map shows "This chest" (was "From players"): how many players' Capture saw it and opened
 it, and what the openers got (one opening: its items as tiles, exact; more:

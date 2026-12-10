@@ -40,11 +40,13 @@ import {
 export async function keyOwner(
   c: Context<AppEnv>,
   limiter: RateLimit | undefined,
+  /** A key space of its own in `limiter` (a route that must never eat another's budget). */
+  bucket?: string,
 ): Promise<ImportKeyOwner> {
   const key = c.req.header('x-import-key')
   if (!key) throw new ApiError(401, 'missing_import_key', 'Missing x-import-key header')
   const hash = await hashImportKey(key)
-  await rateLimit(limiter, `key:${hash}`)
+  await rateLimit(limiter, bucket ? `key-${bucket}:${hash}` : `key:${hash}`)
   const owner = await findImportKeyOwner(c.env.DB, hash)
   if (!owner) {
     await rateLimit(c.env.AUTH_LIMITER, `bad-key:${clientIp(c)}`)
@@ -101,15 +103,18 @@ export async function sessionOwnerWith(
 /**
  * The request's owner, by its Bearer token when it has one, else by its
  * import key. `limiter` is this route's per-minute budget, per key or per
- * session (`bucket` names the route in the session's limiter key).
+ * session (`bucket` names the route in the session's limiter key; with
+ * `ownKeyBucket`, in the import key's too, so the route never shares a
+ * key's budget with the other routes on the same limiter).
  */
 export async function uploaderOf(
   c: Context<AppEnv>,
   limiter: RateLimit | undefined,
   bucket: string,
+  ownKeyBucket = false,
 ): Promise<UploadOwner> {
   const token = bearerToken(c)
-  if (!token) return keyOwner(c, limiter)
+  if (!token) return keyOwner(c, limiter, ownKeyBucket ? bucket : undefined)
   const claims = await readAccessToken(c, token)
   if (claims === 'expired') throw new ApiError(401, 'token_expired', 'Access token expired')
   if (claims === 'invalid') throw new ApiError(401, 'invalid_token', 'Not an irminsul token')

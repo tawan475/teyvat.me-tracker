@@ -44,6 +44,7 @@ import { listenerOf, listenerStatement, notifyAccount, type Listener } from './l
 import { mapDb, mapListeners } from './map-db'
 import { blobBytes } from './map-marks'
 import {
+  OWNER_SHARES_SQL,
   isPoolConflict,
   ownerShares,
   partOf,
@@ -305,9 +306,29 @@ function chestsWritten(results: readonly D1Result[], from: number, count: number
 const TRIES = 3
 
 export interface ChestsMerged {
-  /** The account's data version when the merge changed something (null: nothing written). */
+  /** The account's data version when the merge changed something (null: nothing written, or no bump). */
   dataVersion: number | null
+  /** Whether the merge wrote to the store. */
+  changed: boolean
   listener?: Listener[]
+}
+
+/** The owner's map switch and the account's listeners, read on `main` (gdt) in one round trip. */
+async function shareAndListeners(
+  main: D1Database,
+  accountId: number,
+): Promise<{ share: boolean | null; listener: Listener[] | undefined }> {
+  try {
+    const [share, listening] = await main.batch([
+      main.prepare(OWNER_SHARES_SQL).bind(accountId),
+      listenerStatement(main, accountId),
+    ])
+    const row = share?.results[0] as { share?: unknown } | undefined
+    return { share: row ? Number(row.share) === 1 : false, listener: listenerOf(listening) }
+  } catch (error) {
+    console.warn('chests_share_failed', JSON.stringify({ accountId }), String(error))
+    return { share: null, listener: undefined }
+  }
 }
 
 /**
@@ -339,7 +360,11 @@ async function bumpAfterMerge(main: D1Database, accountId: number): Promise<Ches
       listenerStatement(main, accountId),
     ])
     missedBumps.delete(accountId)
-    return { dataVersion: dataVersionOf(bumped) ?? null, listener: listenerOf(listening) }
+    return {
+      dataVersion: dataVersionOf(bumped) ?? null,
+      changed: true,
+      listener: listenerOf(listening),
+    }
   } catch (error) {
     console.warn('chests_bump_failed', JSON.stringify({ accountId }), String(error))
     missedBumps.delete(accountId)
@@ -347,7 +372,7 @@ async function bumpAfterMerge(main: D1Database, accountId: number): Promise<Ches
     if (missedBumps.size > MISSED_BUMPS_KEPT) {
       missedBumps.delete(missedBumps.values().next().value!)
     }
-    return { dataVersion: null }
+    return { dataVersion: null, changed: true }
   }
 }
 
@@ -363,6 +388,13 @@ async function bumpAfterMerge(main: D1Database, accountId: number): Promise<Ches
  * and planned again when another write came first (or the figures' guard
  * found a row changed). The writes are the outcome: a failed bump is logged
  * and made up by the account's next merge in this isolate (missedBumps).
+ *
+ * `bump: false` (a live chest send, POST /api/irminsul/chests): no data
+ * version bump (the map's ETag names the store's newest change, and nothing
+ * else reads chests; a bump would make every open page re-read the account
+ * list per chest): the owner's switch and the listeners are read in one
+ * batch on `main` before the write, so a send that writes costs three round
+ * trips (read, that batch, the write batch) and one that changes nothing one.
  */
 export async function mergeChestsAlone(
   d1: D1Database,
@@ -370,19 +402,26 @@ export async function mergeChestsAlone(
   accountId: number,
   chests: NormalizedChests,
   takenAt: number,
+  options: { bump?: boolean } = {},
 ): Promise<ChestsMerged> {
+  const bump = options.bump ?? true
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const { results } = await d1.prepare(CHEST_ROWS_SQL).bind(accountId).all<ChestRow>()
     const plan = await planChests(results, chests, takenAt, accountId)
     if (!plan) {
       console.warn('chests_unreadable', JSON.stringify({ accountId }))
-      return { dataVersion: null }
+      return { dataVersion: null, changed: false }
     }
     if (plan.writes.length === 0) {
-      return missedBumps.has(accountId) ? bumpAfterMerge(main, accountId) : { dataVersion: null }
+      return bump && missedBumps.has(accountId)
+        ? bumpAfterMerge(main, accountId)
+        : { dataVersion: null, changed: false }
     }
     // The owner's switch only for a merge that writes: an upload that changes nothing reads none.
-    const { pooled, pool } = poolPlan(d1, accountId, plan, await ownerShares(main, accountId))
+    const read = bump
+      ? { share: await ownerShares(main, accountId), listener: undefined }
+      : await shareAndListeners(main, accountId)
+    const { pooled, pool } = poolPlan(d1, accountId, plan, read.share)
     const statements = chestStatements(d1, accountId, plan, pooled, Date.now())
     let written: D1Result[]
     try {
@@ -393,11 +432,13 @@ export async function mergeChestsAlone(
       throw error
     }
     if (chestsWritten(written, pool.head.length, statements.length)) {
-      return bumpAfterMerge(main, accountId)
+      return bump
+        ? bumpAfterMerge(main, accountId)
+        : { dataVersion: null, changed: true, listener: read.listener }
     }
   }
   console.warn('chests_busy', JSON.stringify({ accountId }))
-  return { dataVersion: null }
+  return { dataVersion: null, changed: false }
 }
 
 /**
@@ -405,8 +446,8 @@ export async function mergeChestsAlone(
  * of its own work: through `waitUntil`, so the answer never waits for it,
  * and caught, so nothing in it (a missing table, a refused write) reaches
  * the upload. An upload without chests, or on a site without `gdt-map`,
- * runs none of it. The live `data`
- * event goes out when the merge changed something, unless `quiet` (a
+ * runs none of it. The live `data` and `map`
+ * events go out when the merge changed something, unless `quiet` (a
  * website import run announces once at its end). Returns the work, or null.
  */
 export function mergeChestsAfter(
@@ -428,6 +469,10 @@ export function mergeChestsAfter(
           { type: 'data', accountId, dataVersion: merged.dataVersion, takenAt },
           options.userId,
         )
+      }
+      // An open map re-reads the chests at once (a logout snapshot's too).
+      if (merged.changed && !options.quiet) {
+        notifyAccount(c, merged.listener, { type: 'map', accountId }, options.userId)
       }
     } catch (error) {
       console.warn('chests_failed', JSON.stringify({ accountId }), String(error))
@@ -581,3 +626,21 @@ export async function changeMapChest(
 }
 
 const unknownChest = () => new ApiError(404, 'chest_unknown', 'Capture has not seen this chest')
+
+/** How far ahead of the Worker's clock a live send's opening time may be before the Worker's now stands in. */
+const LIVE_AHEAD_S = 300
+
+/**
+ * The capture time (ms) a live chest send (POST /api/irminsul/chests) is
+ * merged at: its newest opening's own time (the contract's `time`), so a
+ * resend of the same body is the same upload (its `last_key` matches and
+ * nothing is written), and a snapshot captured after it that repeats the
+ * same entries joins nothing older into the pool (its part is the same). A
+ * send without openings, or one dated more than five minutes ahead of the
+ * Worker's clock, is merged at the Worker's now.
+ */
+export function liveChestsTakenAt(chests: NormalizedChests, now: number): number {
+  const newest = Math.max(0, ...(chests.opened ?? []).map((entry) => entry.time))
+  if (newest <= 0 || newest > Math.floor(now / 1000) + LIVE_AHEAD_S) return now
+  return newest * 1000
+}

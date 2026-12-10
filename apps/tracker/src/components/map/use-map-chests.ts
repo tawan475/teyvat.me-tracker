@@ -6,6 +6,7 @@ import { ApiRequestError } from '@/api/error'
 import { afterFailedChange, dropItems, readChestScenes, type DropItem } from '@/data/map-chests'
 import { t } from '@/i18n'
 import { yieldToMain } from '@/lib/yield'
+import { onMapChange } from '@/live/map-changes'
 import { onPlannerChange } from '@/live/planner-changes'
 import { updatesHeld } from '@/live/holds'
 import { useFeedback } from '@/stores/feedback'
@@ -16,8 +17,9 @@ const NONE: ReadonlyMap<number, readonly ChestRecord[]> = new Map()
  * The account's chest store (T5: what Capture saw, merged per scene), read
  * for the map (data/map-chests.ts matches it to the markers). Read when the
  * account is shown, again when its data version moves (an upload's merge
- * bumps it) and when another tab or device changes a chest (the `planner`
- * live event). Each scene is decoded on its own in the decode worker (a
+ * bumps it), when another tab or device changes a chest (the `planner`
+ * live event) and when Capture's chests arrive (the `map` live event: a live
+ * chest send, or an upload's merge). Each scene is decoded on its own in the decode worker (a
  * full scene is ~36 ms of work), yielding between scenes, so a big store
  * never holds the page for long. A scene this build can't
  * read is left out (and never changed), and `loaded` stays false for that
@@ -99,15 +101,18 @@ export function useMapChests(options: {
     stale = false
     void load(id)
   }
-  const stopListening = onPlannerChange((changed) => {
-    if (changed !== accountId()) return
+  const changed = (id: number) => {
+    if (id !== accountId()) return
     stale = true
     catchUp()
-  })
+  }
+  const stopListening = onPlannerChange(changed)
+  const stopMapListening = onMapChange(changed)
   const stopWatching = watch(updatesHeld, catchUp)
   document.addEventListener('visibilitychange', catchUp)
   onScopeDispose(() => {
     stopListening()
+    stopMapListening()
     stopWatching()
     document.removeEventListener('visibilitychange', catchUp)
   })

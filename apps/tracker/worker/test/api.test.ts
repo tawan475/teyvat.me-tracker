@@ -377,8 +377,9 @@ describe('accounts and imports', () => {
       server: 'ASIA',
       dashboardUrl: `${ORIGIN}/app/a/${account.id}`,
       scope: 'account',
-      // What the snapshot routes take: Capture gzips its uploads on this word.
-      upload: { gzip: true },
+      // What the snapshot routes take: Capture gzips its uploads on this word,
+      // and sends live chests on the second (this site has its map database).
+      upload: { gzip: true, liveChests: true },
     })
     const bad = await SELF.fetch(`${ORIGIN}/api/genshin-accounts-public/verify-key`, {
       headers: { 'x-import-key': 'gdt_ik_wrong' },
@@ -682,7 +683,10 @@ describe('accounts and imports', () => {
     const good = sampleGood(sampleExtras())
     const plain = await importByKey(importKey, good, 1_000)
     expect(plain.status).toBe(201)
-    expect(((await plain.json()) as ImportResponse).upload).toEqual({ gzip: true })
+    expect(((await plain.json()) as ImportResponse).upload).toEqual({
+      gzip: true,
+      liveChests: true,
+    })
 
     const gzipped = await new Response(
       new Blob([JSON.stringify({ ...good, materials: { ...good.materials, Mora: 77 } })])
@@ -902,7 +906,7 @@ describe('user import key', () => {
       server: null,
       dashboardUrl: `${ORIGIN}/app`,
       scope: 'user',
-      upload: { gzip: true },
+      upload: { gzip: true, liveChests: true },
     })
 
     // A new key replaces the old one at once.

@@ -9,18 +9,19 @@
 
 import {
   CODE_VERIFIER,
-  UPLOAD_SUPPORT,
   clientName,
   toBase64Url,
   type GenshinServer,
   type IrminsulTokenResponse,
   type IrminsulWhoami,
+  type UploadSupport,
   type UploadTarget,
 } from '@gdt/shared'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env'
 import { randomToken, safeEqual, sha256Hex } from '../lib/crypto'
 import { pageOrigin } from '../lib/email'
+import { uploadSupport } from './map-db'
 import {
   IRMINSUL_ACCESS_TTL_S,
   mintAccessToken,
@@ -125,11 +126,17 @@ export function configUrl(origin: string, sid: number): string {
   return new URL(`/app/settings/devices?device=${sid}`, origin).href
 }
 
-export function whoamiOf(origin: string, sid: number, row: TargetRow): IrminsulWhoami {
+export function whoamiOf(
+  origin: string,
+  sid: number,
+  row: TargetRow,
+  /** The site's snapshot route support (services/map-db uploadSupport). */
+  upload: UploadSupport,
+): IrminsulWhoami {
   const base = {
     user: row.username,
     configUrl: configUrl(origin, sid),
-    upload: UPLOAD_SUPPORT,
+    upload,
   }
   if (row.upload_mode !== 'account') {
     return {
@@ -249,7 +256,7 @@ async function tokenAnswer(
     expires_in: IRMINSUL_ACCESS_TTL_S,
     refresh_token: refreshToken,
     refresh_expires_in: REFRESH_TTL_S,
-    whoami: whoamiOf(pageOrigin(c.env, c.req.url), claims.sid, row),
+    whoami: whoamiOf(pageOrigin(c.env, c.req.url), claims.sid, row, uploadSupport(c.env)),
   }
 }
 

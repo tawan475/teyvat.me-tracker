@@ -323,6 +323,29 @@ describe('account sharing: user-key uploads', () => {
     expect(await viewer.client.json<AccountResponse[]>('/api/accounts')).toHaveLength(1)
   })
 
+  it("sends live chests to the editor's shared account with the UID, refuses a viewer's", async () => {
+    const { viewer, editor, account } = await sharedAccount()
+    const send = (key: string) =>
+      SELF.fetch(`${ORIGIN}/api/irminsul/chests`, {
+        method: 'POST',
+        headers: { 'x-import-key': key, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          uid: 812345678,
+          gi_chests: { seen: [[3, 133004001, 1, 2, 1, 2, 3, 0]] },
+        }),
+      })
+    const done = await send(await userKey(editor.client))
+    expect(done.status).toBe(200)
+    expect(await done.json()).toEqual({ stored: 1 })
+    const chests = await env.MAP_DB.prepare('SELECT count FROM map_chests WHERE account_id = ?1')
+      .bind(account.id)
+      .all()
+    expect(chests.results).toEqual([{ count: 1 }])
+    const refused = await send(await userKey(viewer.client))
+    expect(refused.status).toBe(403)
+    expect(await errorCode(refused)).toBe('account_read_only')
+  })
+
   it("prefers the uploader's own account with that UID", async () => {
     const { editor, account } = await sharedAccount()
     const { account: own } = await createAccount(editor.client)

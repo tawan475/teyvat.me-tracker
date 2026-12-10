@@ -19,13 +19,14 @@
  * owner's daily and storage quotas (429 / 413, services/upload-limits.ts).
  */
 
-import { UPLOAD_SUPPORT, type VerifyKeyResponse } from '@gdt/shared'
+import type { VerifyKeyResponse } from '@gdt/shared'
 import { Hono } from 'hono'
 import type { AppEnv } from '../env'
 import { pageOrigin } from '../lib/email'
 import { ImportStages } from '../lib/import-stages'
 import { readUpload } from '../lib/upload'
 import { keyOwner } from '../lib/uploader'
+import { uploadSupport } from '../services/map-db'
 import { uploadAs } from '../services/upload-as'
 
 export const publicImport = new Hono<AppEnv>()
@@ -40,7 +41,7 @@ export const publicImport = new Hono<AppEnv>()
         server: null,
         dashboardUrl: new URL('/app', pageOrigin(c.env, c.req.url)).href,
         scope: 'user',
-        upload: UPLOAD_SUPPORT,
+        upload: uploadSupport(c.env),
       })
     }
     const { account } = owner
@@ -51,7 +52,7 @@ export const publicImport = new Hono<AppEnv>()
       server: account.server,
       dashboardUrl: new URL(`/app/a/${account.id}`, pageOrigin(c.env, c.req.url)).href,
       scope: 'account',
-      upload: UPLOAD_SUPPORT,
+      upload: uploadSupport(c.env),
     })
   })
 

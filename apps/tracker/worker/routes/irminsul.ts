@@ -28,6 +28,7 @@ import { readUpload } from '../lib/upload'
 import { uploadsRefused } from '../services/accounts'
 import { sessionOwner } from '../lib/uploader'
 import { configUrl, loadSession, whoamiOf } from '../services/irminsul'
+import { uploadSupport } from '../services/map-db'
 import { uploadAs } from '../services/upload-as'
 
 function claimsOf(c: Context<AppEnv>): IrminsulClaims {
@@ -45,7 +46,9 @@ export const irminsul = new Hono<AppEnv>()
     // As verify-key does for a stopped key's owner.
     if (session.block) throw uploadsRefused(session.block)
     c.header('Cache-Control', 'no-store')
-    return c.json<IrminsulWhoami>(whoamiOf(pageOrigin(c.env, c.req.url), claims.sid, session))
+    return c.json<IrminsulWhoami>(
+      whoamiOf(pageOrigin(c.env, c.req.url), claims.sid, session, uploadSupport(c.env)),
+    )
   })
 
   .post('/import', async (c) => {

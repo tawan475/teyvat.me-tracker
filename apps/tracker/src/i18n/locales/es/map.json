@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "También desmarca",
-      "text": "Si Capture ve un cofre aún cerrado, el mapa vuelve a mostrarlo como {notOpened}, aunque lo hayas marcado. Lo mismo con los Seelie, monumentos elementales, acertijos de antorchas, relojes de arena, desafíos contrarreloj, montones de rocas y cofres enterrados que ve sin completar."
+      "text": "Si Capture ve un cofre aún cerrado, el mapa vuelve a mostrarlo como {notOpened}, aunque lo hayas marcado. Lo mismo con los Seelie, monumentos elementales, acertijos de antorchas, desafíos contrarreloj, montones de rocas y cofres enterrados que ve sin completar."
     },
     "s3": {
       "title": "Marca tú el resto",

@@ -61,8 +61,13 @@ import {
   storeBatch,
 } from '../services/live-sync'
 import { utcDay } from '../services/upload-limits'
-import { liveChestsTakenAt, mergeChestsAlone } from '../services/map-chests'
-import { mergeObjectsAlone } from '../services/map-objects'
+import {
+  CHEST_ROWS_SQL,
+  liveChestsTakenAt,
+  mergeChestsAlone,
+  type ChestRow,
+} from '../services/map-chests'
+import { mergeObjectsAlone, objectRowsStatement, type ObjectRow } from '../services/map-objects'
 import { onMapDb, requireMapDb } from '../services/map-db'
 
 /** The request body as text, refused past `max` bytes (gzip allowed). */
@@ -270,45 +275,60 @@ liveChanges.post('/chests', async (c) => {
   const body = input as Record<string, unknown>
   const uid = chestsUid(body.uid)
   if (uid === null) throw new ApiError(400, 'invalid_uid', 'uid is a UID number')
-  // gi_objects (contract v1, "Limits"): a bad list refuses the send, before anything is merged.
-  const objects = body.gi_objects === undefined ? null : readObjects(body.gi_objects)
-  if (body.gi_objects !== undefined && !objects) {
-    throw new ApiError(400, 'invalid_objects', 'gi_objects is {seen: [[scene, group, config, …]]}')
-  }
   const account = chestsAccount(owner, uid)
-  // The reader the import uses: a bad list is dropped, never the request.
+  // The readers the import uses: a bad list is dropped, never the request.
   const chests = normalizeChests(body.gi_chests)
+  // gi_objects (contract v1, "Limits"): a bad list is dropped and named in `warnings`.
+  const objects = body.gi_objects === undefined ? null : readObjects(body.gi_objects)
+  const warnings = body.gi_objects !== undefined && !objects ? ['invalid_objects'] : []
+  const withObjects = objects && objects.seen.length > 0 ? objects : null
   const stored =
-    (chests?.seen?.length ?? 0) + (chests?.opened?.length ?? 0) + (objects?.seen.length ?? 0)
+    (chests?.seen?.length ?? 0) + (chests?.opened?.length ?? 0) + (withObjects?.seen.length ?? 0)
+  const main = meter.wrap(c.env.DB)
   let changed = false
-  let listener: Listener[] | undefined
+  // Read once for the send: the chests' merge reads them when it writes.
+  let listener: { listener: Listener[] | undefined } | undefined
+  // Both lists: both reads in one round trip.
+  let chestRows: ChestRow[] | undefined
+  let objectRows: ObjectRow[] | undefined
+  if (chests && withObjects) {
+    const [chestRead, objectRead] = await onMapDb(() =>
+      map.batch([
+        map.prepare(CHEST_ROWS_SQL).bind(account.id),
+        objectRowsStatement(map, account.id, withObjects),
+      ]),
+    )
+    chestRows = chestRead!.results as ChestRow[]
+    objectRows = objectRead!.results as ObjectRow[]
+  }
   if (chests) {
     const merged = await onMapDb(() =>
-      mergeChestsAlone(
-        map,
-        meter.wrap(c.env.DB),
-        account.id,
-        chests,
-        liveChestsTakenAt(chests, Date.now()),
-        { bump: false },
-      ),
+      mergeChestsAlone(map, main, account.id, chests, liveChestsTakenAt(chests, Date.now()), {
+        bump: false,
+        rows: chestRows,
+      }),
     )
     changed ||= merged.changed
-    listener = merged.listener
+    if (merged.changed) listener = { listener: merged.listener }
   }
-  if (objects && objects.seen.length > 0) {
+  if (withObjects) {
     const merged = await onMapDb(() =>
-      mergeObjectsAlone(map, meter.wrap(c.env.DB), account.id, objects),
+      mergeObjectsAlone(map, main, account.id, withObjects, { rows: objectRows, listener }),
     )
     changed ||= merged.changed
-    listener ??= merged.listener
+    if (merged.changed) listener ??= { listener: merged.listener }
   }
   // The account's open maps re-read the chests and objects (after the answer, never failing it).
   if (changed) {
-    notifyAccount(c, listener, { type: 'map', accountId: account.id }, uploaderUserId(owner))
+    notifyAccount(
+      c,
+      listener?.listener,
+      { type: 'map', accountId: account.id },
+      uploaderUserId(owner),
+    )
   }
   meter.report(c)
-  return c.json<LiveChestsResponse>({ stored })
+  return c.json<LiveChestsResponse>(warnings.length ? { stored, warnings } : { stored })
 })
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/

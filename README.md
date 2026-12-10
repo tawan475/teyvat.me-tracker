@@ -1243,25 +1243,40 @@ the upload. "Not done" per family is `objectNotDone` (1: 0; 2: 0; 3: 0,
 (`migrations-map/0003`): one row per account and scene, a blob of records
 (flags, family, gadget, position, state, time), merged by (scene, group,
 config) with the newest `time` winning; scene 0 waits until a record of its
-group has a scene, like the chests. Uploads merge it after the answer
-(`services/map-objects.ts` `mergeObjectsAfter`, never in the import's batches,
-never a snapshot section), live sends through `POST /api/irminsul/chests`
-(`{uid?, session?, gi_chests?, gi_objects?}`, `stored` counts both, a bad
-`gi_objects` is a 400 `invalid_objects` that merges nothing, the chests'
-limiter key space), announced as `upload.liveObjects: true` beside
+group has a scene, like the chests. A merge reads only the scenes the objects
+name and scene 0 (plus the account's row count), and writes in one batch
+behind a guard: a row changed since it was read rolls the whole batch back and
+the merge reads again (never half a merge). A Worker that does not know a
+field appended to a record, or a flag bit, drops it when it re-encodes a
+scene: never roll back past a Worker that writes one. Uploads merge it after
+the answer (`services/map-objects.ts` `mergeObjectsAfter`, never in the
+import's batches, never a snapshot section), live sends through `POST
+/api/irminsul/chests` (`{uid?, session?, gi_chests?, gi_objects?}`, `stored`
+counts both; a bad `gi_objects` is dropped and the answer carries `warnings:
+["invalid_objects"]` while the chests still merge, a send with only a bad
+`gi_objects` answers `{stored: 0, warnings: ["invalid_objects"]}`; the chests'
+limiter key space; chests and objects in one send are read in one round trip
+and the listeners once), announced as `upload.liveObjects: true` beside
 `liveChests`. A change sends the live `map` event (no data version bump: the
 read's ETag names the store's newest change). `GET /api/accounts/:id/map-objects`
 (view; staff Inspect too) answers `{scenes: {<id>: {data, count, updatedAt}}}`;
 `PATCH` (edit, `{scene, objects: [[group, config]…]}` at most 64) is the hand
-clear: "Mark found" on a marker objects keep unmarked clears them (a newer
-not-done sighting unmarks again, a done one ends it) and sets the hand mark.
+clear: "Mark found" on a marker objects keep unmarked (a hand mark or a
+chest's, either way) dismisses them: the record stays with flag `dismissed`, a
+newer sighting in the same state keeps it dismissed (the next login sees the
+same object), a sighting in another state ends the dismissal, and a dismissed
+record never unmarks.
 The browser (`src/data/map-objects.ts`) matches each not-done object to the
 NEAREST marker of its family's kinds (by `ref`) within a distance: Seelie
 courts 120 to `puzzle.seelie` / `puzzle.electro-seelie`, monuments and torch
-puzzles 20, hourglasses 12 to `puzzle.other` / `puzzle.sumeru-puzzles` (the
-seed has no hourglass kind), time trials, rock piles and sand piles
-(`puzzle.buried-chest`, `puzzle.buried-chest-sand`, `other.sand-pile`) 16; at
-an equal distance the surface marker, then the lower number. Those markers
+puzzles 20, time trials, rock piles (also `other.stone-pile-mora-chest`) and
+sand piles (`puzzle.buried-chest`, `puzzle.buried-chest-sand`,
+`other.sand-pile`) 16; at an equal distance the surface marker, then the
+lower number. Hourglasses take no kind (no marker kind holds them: 0 of 11
+real ones had a marker within 12), so they are stored but unmark nothing. A
+chest Capture saw opened that takes the same marker, opened at or after the
+object's sighting, ends that object's override (a rock or sand pile has no
+done state; the chest under it is the sign). Those markers
 show not found and a bulk mark skips them, like chests Capture saw closed.
 Account and user deletes and the nightly sweep clear `map_objects`. It is the
 18th `gi_off` name (no removable part: "Puzzles on the map" in the Not shared

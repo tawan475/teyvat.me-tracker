@@ -395,6 +395,10 @@ async function bumpAfterMerge(main: D1Database, accountId: number): Promise<Ches
  * list per chest): the owner's switch and the listeners are read in one
  * batch on `main` before the write, so a send that writes costs three round
  * trips (read, that batch, the write batch) and one that changes nothing one.
+ *
+ * `rows`: the account's rows as the caller read them (CHEST_ROWS_SQL, in a
+ * batch beside its own read: a live send with world objects too), used in
+ * place of the first read; a retry reads again.
  */
 export async function mergeChestsAlone(
   d1: D1Database,
@@ -402,11 +406,14 @@ export async function mergeChestsAlone(
   accountId: number,
   chests: NormalizedChests,
   takenAt: number,
-  options: { bump?: boolean } = {},
+  options: { bump?: boolean; rows?: ChestRow[] } = {},
 ): Promise<ChestsMerged> {
   const bump = options.bump ?? true
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    const { results } = await d1.prepare(CHEST_ROWS_SQL).bind(accountId).all<ChestRow>()
+    const results =
+      attempt === 0 && options.rows
+        ? options.rows
+        : (await d1.prepare(CHEST_ROWS_SQL).bind(accountId).all<ChestRow>()).results
     const plan = await planChests(results, chests, takenAt, accountId)
     if (!plan) {
       console.warn('chests_unreadable', JSON.stringify({ accountId }))

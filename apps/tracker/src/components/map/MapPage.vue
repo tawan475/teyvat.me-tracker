@@ -122,7 +122,13 @@ import {
   type DropItem,
   type OwnChestKey,
 } from '@/data/map-chests'
-import { objectGroups, objectOverrides, withoutUnmarked } from '@/data/map-objects'
+import {
+  capturedOpenings,
+  objectGroups,
+  objectOverrides,
+  objectsToDismiss,
+  withoutUnmarked,
+} from '@/data/map-objects'
 import { weaponInfo } from '@gdt/game-data/catalog'
 import { pinFill } from '@/data/map-pins'
 import { mapMarkUrl } from '@/data/map-host'
@@ -964,6 +970,8 @@ const objectUnmarks = computed(() =>
     sceneObjects.value,
     [...mapMarkers.value.values()],
     markerBase.value?.kinds.kinds ?? [],
+    // A chest Capture saw opened on the same marker since ends an object's override.
+    capturedOpenings(matchedChests.value),
   ),
 )
 /**
@@ -1591,14 +1599,15 @@ function markSelected(found: boolean) {
   }
   const m = selectedMarker.value
   if (!m) return
+  // Mark found over objects that kept it unmarked: they are dismissed, and stop unmarking it
+  // until Capture sees them in another state.
+  const unmarking = objectsToDismiss(found, m.n, objectUnmarks.value)
+  if (unmarking.length && scene !== undefined) void objects.clear(scene, unmarking)
   const stored = storedChestOf(m.n)
   if (stored && scene !== undefined) {
     void chests.setOpened(scene, stored, found)
     return
   }
-  // Mark found over objects that kept it unmarked: they stop unmarking it until a newer sighting.
-  const unmarking = objectUnmarks.value.get(m.n)
-  if (found && unmarking && scene !== undefined) void objects.clear(scene, unmarking)
   marks.setFound(m.n, found)
 }
 

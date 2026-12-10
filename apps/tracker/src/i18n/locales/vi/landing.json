@@ -219,6 +219,7 @@
       "local": "Chế độ khách, ảnh thẻ bạn thêm, điểm trên bản đồ bạn đánh dấu đã tìm thấy khi chưa đăng nhập, trang đã lưu đệm, tùy chọn",
       "comments": "Bình luận, bình chọn và báo cáo của bạn trên các điểm bản đồ, hiển thị cùng tên người dùng của bạn",
       "chests": "Nơi Capture thấy rương và lúc bạn mở chúng, kèm vật phẩm nhận được. Chỉ gửi khi công tắc đang bật trong Capture",
+      "objects": "Vị trí và trạng thái các giải đố Capture thấy trong thế giới của bạn (Tiên Linh, bia, đuốc, khiêu chiến hạn giờ, đống đá và đống cát). Chỉ gửi khi công tắc đang bật trong Capture; bị xóa cùng tài khoản Genshin",
       "mapPool": "Những rương Capture của bạn đã thấy và đã mở cùng vật phẩm nhận được, cộng vào số liệu của bản đồ. Tính theo tài khoản: mỗi tài khoản của bạn là một người chơi. Không bao giờ hiển thị kèm tên. Thẻ của một rương cho thấy những gì đã thấy và nhận được từ rương đó ngay từ người chơi đầu tiên, nên có thể thấy phần thưởng của một người chơi; số liệu của một loại rương chỉ hiển thị từ {openings} lần mở của ít nhất {min} người chơi. Một thay đổi có thể mất đến hai giờ mới hiện ra. Công tắc nằm ở Thiết Lập › Bản Đồ."
     },
     "kept": {

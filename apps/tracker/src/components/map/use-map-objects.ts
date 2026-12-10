@@ -20,7 +20,8 @@ const NONE: ReadonlyMap<number, readonly ObjectRecord[]> = new Map()
  * event). A scene this build can't read is left out. Signed out: empty.
  *
  * `clear` is "Mark found" on a marker objects kept unmarked: the objects'
- * hand clear through PATCH …/map-objects, shown at once and read again when
+ * hand dismissal through PATCH …/map-objects (they stay dismissed while
+ * Capture sees them in the same state), shown at once and read again when
  * the write fails. `readOnly` (a viewer, staff Inspect): read only.
  */
 export function useMapObjects(options: {

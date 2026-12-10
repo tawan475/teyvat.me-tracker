@@ -17,9 +17,13 @@
  * record count (varint), then per record, sorted by (group, config): the
  * group's gap from the record before (varint; the first as is), the config
  * (varint), the length of the rest (varint), then the rest: a flags byte
- * (bit 0 = cleared by hand), family, gadget (0 = unknown), x, y, z (×100,
- * zigzag varints), state, at (unix s). A reader takes the fields it knows
- * and skips to the record's end: fields appended later need no new format.
+ * (bit 0 = dismissed by hand, ObjectRecord.dismissed; the other bits 0),
+ * family, gadget (0 = unknown), x, y, z (×100, zigzag varints), state, at
+ * (unix s). A reader takes the fields it knows and skips to the record's
+ * end: fields appended later need no new format. But a Worker that does not
+ * know an appended field (or a flag bit) drops it whenever it re-encodes a
+ * scene (every merge does): once a Worker writes one, never roll back to a
+ * Worker older than it.
  * A blob of another format, or a damaged one, reads as null: never
  * overwrite it.
  */
@@ -197,7 +201,7 @@ export const objectsFingerprint = (objects: NormalizedObjects): Promise<string> 
 
 // ------------------------------------------------------------------ the store
 
-/** One object of the store: its newest observation (a Capture sighting, or a hand clear). */
+/** One object of the store: its newest observation (a Capture sighting, or a hand dismissal). */
 export interface ObjectRecord {
   group: number
   config: number
@@ -206,23 +210,25 @@ export interface ObjectRecord {
   x: number
   y: number
   z: number
-  /** The newest Capture sighting's state (a hand clear keeps it). */
+  /** The newest Capture sighting's state (a hand dismissal keeps it). */
   state: number
   /** Unix s of the newest observation. */
   at: number
   /**
-   * Whether the newest observation is a hand clear ("Mark found" on the map
-   * while this object kept its marker unmarked): it then unmarks nothing
-   * until a newer sighting says otherwise.
+   * Dismissed by hand ("Mark found" on the map while this object kept its
+   * marker unmarked): it unmarks nothing. A newer sighting in the SAME state
+   * keeps it dismissed (the next login sees the object as it was when the
+   * player said it is done), a sighting in another state ends the dismissal
+   * (joinObject). Flags bit 0 in the blob.
    */
-  hand: boolean
+  dismissed: boolean
 }
 
 export const OBJECT_STORE_FORMAT = 1
 
 /** Whether a stored object takes the Found mark off its marker now. */
 export const recordUnmarks = (record: ObjectRecord): boolean =>
-  !record.hand && objectNotDone(record.family, record.state)
+  !record.dismissed && objectNotDone(record.family, record.state)
 
 const objectKey = (r: { group: number; config: number }) => `${r.group}:${r.config}`
 
@@ -255,7 +261,7 @@ const sortScene = (records: ObjectRecord[]) =>
   records.sort((a, b) => a.group - b.group || a.config - b.config)
 
 function restOf(r: ObjectRecord): number[] {
-  const rest: number[] = [r.hand ? 1 : 0]
+  const rest: number[] = [r.dismissed ? 1 : 0]
   writeVarint(rest, r.family)
   writeVarint(rest, r.gadget)
   writeVarint(rest, zigzag(Math.round(r.x * 100)))
@@ -315,7 +321,18 @@ export function decodeObjectStore(bytes: Uint8Array): ObjectRecord[] | null {
       // Fields a later writer appended: skipped.
       at.i = end
       if (group < 1 || config < 1 || time < 1) return null
-      out.push({ group, config, family, gadget, x, y, z, state, at: time, hand: (flags & 1) === 1 })
+      out.push({
+        group,
+        config,
+        family,
+        gadget,
+        x,
+        y,
+        z,
+        state,
+        at: time,
+        dismissed: (flags & 1) === 1,
+      })
     }
     if (at.i !== body.length) return null
     return out
@@ -326,13 +343,12 @@ export function decodeObjectStore(bytes: Uint8Array): ObjectRecord[] | null {
 
 /**
  * The newer of two observations of one object: the later `at`; at an equal
- * `at` a hand clear, then the higher state, then a fixed order of the rest.
- * A total order, so merging is commutative, associative and idempotent.
+ * `at` a dismissal, then the higher state, then a fixed order of the rest.
  */
 function compareObservations(a: ObjectRecord, b: ObjectRecord): number {
   return (
     a.at - b.at ||
-    Number(a.hand) - Number(b.hand) ||
+    Number(a.dismissed) - Number(b.dismissed) ||
     a.state - b.state ||
     a.family - b.family ||
     a.gadget - b.gadget ||
@@ -342,9 +358,20 @@ function compareObservations(a: ObjectRecord, b: ObjectRecord): number {
   )
 }
 
-/** Two records of one object as one: the newest observation (compareObservations). */
-export const joinObject = (a: ObjectRecord, b: ObjectRecord): ObjectRecord =>
-  compareObservations(a, b) >= 0 ? a : b
+/**
+ * Two records of one object as one: the newest observation
+ * (compareObservations), kept dismissed when the older one was dismissed and
+ * the newer one shows the same state (the object as it was when the player
+ * dismissed it); a sighting in another state ends the dismissal.
+ * Commutative and idempotent. The store keeps only the newest observation,
+ * so a state change that arrives after a newer same-state sighting no
+ * longer ends a dismissal that sighting kept.
+ */
+export function joinObject(a: ObjectRecord, b: ObjectRecord): ObjectRecord {
+  const [newer, older] = compareObservations(a, b) >= 0 ? [a, b] : [b, a]
+  if (newer.dismissed || !older.dismissed || older.state !== newer.state) return newer
+  return { ...newer, dismissed: true }
+}
 
 /** An upload's object as a record. */
 export const objectRecord = (entry: ObjectSeen): ObjectRecord => ({
@@ -357,18 +384,19 @@ export const objectRecord = (entry: ObjectSeen): ObjectRecord => ({
   z: entry.z,
   state: entry.state,
   at: entry.time,
-  hand: false,
+  dismissed: false,
 })
 
 /**
- * A hand clear of one stored object (the map's "Mark found" on a marker it
- * kept unmarked), as an observation at the Worker's `now` (unix s): moved
- * past the record's own time when a clock ahead put that later, so the
- * clear always takes. Null when it is cleared already.
+ * A hand dismissal of one stored object (the map's "Mark found" on a marker
+ * it kept unmarked), as an observation at the Worker's `now` (unix s): moved
+ * past the record's own time when a clock ahead put that later, so it always
+ * takes. The record and its state stay, so later sightings in that state
+ * stay dismissed (joinObject). Null when it is dismissed already.
  */
 export function clearObject(record: ObjectRecord, now: number): ObjectRecord | null {
-  if (record.hand) return null
-  return { ...record, hand: true, at: Math.max(now, record.at + 1) }
+  if (record.dismissed) return null
+  return { ...record, dismissed: true, at: Math.max(now, record.at + 1) }
 }
 
 /** Scene → its records: an account's whole store (or the part read). */
@@ -391,10 +419,16 @@ export function objectGroupScenes(store: ObjectStore): Map<number, number> {
  * joined into its object (joinObject). Scenes past OBJECT_LIMITS (above
  * maxScene, or new ones past `scenes` rows) are dropped and counted. Returns
  * the new store (the input unchanged; a scene not touched keeps its array).
+ *
+ * `store` may be only part of the account's rows (the Worker reads only the
+ * scenes the upload names and scene 0: objectScenesRead); `rows` is then how
+ * many rows the account has in all, for the scene limit. A scene 0 entry
+ * whose group's scene was not read waits on scene 0 until it is.
  */
 export function mergeObjects(
   store: ObjectStore,
   upload: NormalizedObjects,
+  rows = store.size,
 ): { store: ObjectStore; dropped: number } {
   const known = objectGroupScenes(store)
   for (const entry of upload.seen) {
@@ -409,13 +443,13 @@ export function mergeObjects(
     }
     return held
   }
-  let rows = store.size
+  let held = Math.max(rows, store.size)
   let dropped = 0
   const allowed = (scene: number): boolean => {
     if (scene > OBJECT_LIMITS.maxScene) return false
     if (store.has(scene) || touched.has(scene)) return true
-    if (rows >= OBJECT_LIMITS.scenes) return false
-    rows++
+    if (held >= OBJECT_LIMITS.scenes) return false
+    held++
     return true
   }
   const put = (scene: number, record: ObjectRecord): boolean => {
@@ -444,6 +478,18 @@ export function mergeObjects(
   const out: ObjectStore = new Map(store)
   for (const [scene, held] of touched) out.set(scene, sortScene([...held.values()]))
   return { store: out, dropped }
+}
+
+/**
+ * The scenes a merge of `upload` reads: every scene its entries name (up to
+ * maxScene) and scene 0, where entries without one wait. Ascending.
+ */
+export function objectScenesRead(upload: NormalizedObjects): number[] {
+  const scenes = new Set<number>([0])
+  for (const entry of upload.seen) {
+    if (entry.scene <= OBJECT_LIMITS.maxScene) scenes.add(entry.scene)
+  }
+  return [...scenes].sort((a, b) => a - b)
 }
 
 /**

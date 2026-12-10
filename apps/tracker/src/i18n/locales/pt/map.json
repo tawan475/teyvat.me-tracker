@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "Ele também desmarca",
-      "text": "Quando o Capture vê um baú ainda fechado, o mapa volta a mostrá-lo como {notOpened}, mesmo que você o tenha marcado. O mesmo vale para Seelies, Monumentos Elementais, Quebra-Cabeças das Tochas, ampulhetas, Desafios Contra o Tempo, pilhas de rochas e baús enterrados que ele vê incompletos."
+      "text": "Quando o Capture vê um baú ainda fechado, o mapa volta a mostrá-lo como {notOpened}, mesmo que você o tenha marcado. O mesmo vale para Seelies, Monumentos Elementais, Quebra-Cabeças das Tochas, Desafios Contra o Tempo, pilhas de rochas e baús enterrados que ele vê incompletos."
     },
     "s3": {
       "title": "Marque o resto você mesmo",

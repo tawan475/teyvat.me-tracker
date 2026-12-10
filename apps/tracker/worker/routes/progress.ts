@@ -547,8 +547,9 @@ export const progress = new Hono<AppEnv>()
 
   /**
    * "Mark found" on a marker that objects Capture saw not done kept
-   * unmarked: those objects stop unmarking it until a newer sighting
-   * (objects the store does not have are skipped).
+   * unmarked: those objects are dismissed, and stop unmarking it until
+   * Capture sees them in another state (objects the store does not have are
+   * skipped).
    */
   .patch('/:id/map-objects', async (c) => {
     const id = idParam(c, 'id')

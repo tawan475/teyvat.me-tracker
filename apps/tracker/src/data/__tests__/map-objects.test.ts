@@ -4,10 +4,12 @@ import { markerGroup, type MarkerGroup } from '../map-markers'
 import {
   FAMILY_KINDS,
   OBJECT_MATCH_DISTANCE,
+  capturedOpenings,
   clearedLocally,
   kindFamilies,
   objectGroups,
   objectOverrides,
+  objectsToDismiss,
   readObjectScenes,
   withoutUnmarked,
 } from '../map-objects'
@@ -28,6 +30,7 @@ const KINDS = [
   { id: 29, group: 'puzzles', ref: 'puzzle.buried-chest-sand' },
   { id: 30, group: 'puzzles', ref: 'puzzle.small-rock-pile' },
   { id: 538, group: 'other', ref: 'other.sand-pile' },
+  { id: 731, group: 'other', ref: 'other.stone-pile-mora-chest' },
   { id: 1, group: 'chests', ref: 'chest.common' },
 ]
 
@@ -60,7 +63,7 @@ const object = (
   z,
   state: 0,
   at: 1_796_000_000,
-  hand: false,
+  dismissed: false,
   ...over,
 })
 
@@ -73,11 +76,14 @@ describe('which markers an object can be', () => {
     expect(families.get(19)).toEqual([1])
     expect(families.get(11)).toEqual([2])
     expect(families.get(17)).toEqual([3])
-    expect(families.get(7)).toEqual([4])
-    expect(families.get(21)).toEqual([4])
+    // The hourglass takes no kind: none holds hourglasses (measured on real positions).
+    expect(FAMILY_KINDS[4]).toEqual([])
+    expect(families.has(7)).toBe(false)
+    expect(families.has(21)).toBe(false)
     expect(families.get(9)).toEqual([5])
     expect(families.get(14)).toEqual([6])
     expect(families.get(30)).toEqual([6])
+    expect(families.get(731)).toEqual([6])
     expect([16, 29, 538].map((k) => families.get(k))).toEqual([[7], [7], [7]])
     expect(families.has(1)).toBe(false)
     for (const refs of Object.values(FAMILY_KINDS)) {
@@ -88,6 +94,8 @@ describe('which markers an object can be', () => {
   it('needs the groups of the families seen not done only', () => {
     expect([...objectGroups([object(1, 1, 0, 0)], KINDS)]).toEqual(['puzzles'])
     expect([...objectGroups([object(1, 7, 0, 0)], KINDS)].sort()).toEqual(['other', 'puzzles'])
+    expect([...objectGroups([object(1, 6, 0, 0)], KINDS)].sort()).toEqual(['other', 'puzzles'])
+    expect([...objectGroups([object(1, 4, 0, 0)], KINDS)]).toEqual([])
     expect([...objectGroups([object(1, 1, 0, 0, { state: 203 })], KINDS)]).toEqual([])
     expect([...objectGroups([object(1, 99, 0, 0)], KINDS)]).toEqual([])
   })
@@ -103,18 +111,22 @@ describe('objectOverrides', () => {
       [104, 14, 4000, 0], // rock pile
       [105, 16, 5000, 0], // buried chest
       [106, 30, 6000, 0], // small rock pile
+      [107, 731, 7000, 0], // stone pile (Mora chest)
+      [108, 21, 8000, 0], // Sumeru puzzles
     ])
     const records = [
       object(1, 2, OBJECT_MATCH_DISTANCE[2], 0), // at the edge: in
       object(2, 3, 1000 + OBJECT_MATCH_DISTANCE[3] + 0.5, 0), // just past: out
-      object(3, 4, 2000, OBJECT_MATCH_DISTANCE[4] - 1),
+      object(3, 4, 2000, 0), // an hourglass on a puzzle marker: unmarks nothing
+      object(8, 4, 8000, 0),
       object(4, 5, 3000, 5),
       object(5, 6, 4000, 0, { state: 7 }), // any state of a rock pile
       object(6, 7, 5000, 0),
       object(7, 6, 6010, 0),
+      object(9, 6, 7003, 4), // a rock pile on a stone pile (Mora chest) marker
     ]
     const out = objectOverrides(records, [markers], KINDS)
-    expect(keys(out)).toEqual([100, 102, 103, 104, 105, 106])
+    expect(keys(out)).toEqual([100, 103, 104, 105, 106, 107])
     expect(out.get(100)).toEqual([[133002011, 1]])
   })
 
@@ -159,11 +171,13 @@ describe('objectOverrides', () => {
     expect(keys(objectOverrides([object(1, 2, 0, 0)], [nearer], KINDS))).toEqual([40])
   })
 
-  it('unmarks nothing for a done object, a hand clear or an unknown family', () => {
+  it('unmarks nothing for a done object, a dismissed one or an unknown family', () => {
     const markers = group([[1, 10, 0, 0]])
     expect(objectOverrides([object(1, 1, 0, 0, { state: 203 })], [markers], KINDS).size).toBe(0)
     expect(objectOverrides([object(1, 1, 0, 0, { state: 201 })], [markers], KINDS).size).toBe(0)
-    expect(objectOverrides([object(1, 1, 0, 0, { hand: true })], [markers], KINDS).size).toBe(0)
+    expect(objectOverrides([object(1, 1, 0, 0, { dismissed: true })], [markers], KINDS).size).toBe(
+      0,
+    )
     expect(objectOverrides([object(1, 99, 0, 0)], [markers], KINDS).size).toBe(0)
   })
 
@@ -181,6 +195,50 @@ describe('objectOverrides', () => {
   })
 })
 
+describe('a chest Capture saw opened', () => {
+  const T = 1_796_000_000
+  const chest = (x: number, z: number, more: Record<string, unknown> = {}) => ({
+    x,
+    z,
+    status: 'opened' as const,
+    hand: false,
+    openedAt: T + 50,
+    at: T + 50,
+    ...more,
+  })
+
+  it('on the same marker since the sighting ends the override', () => {
+    const markers = group([
+      [1, 14, 0, 0], // rock pile
+      [2, 538, 500, 0], // sand pile
+      [3, 10, 1000, 0], // Seelie
+    ])
+    const records = [object(1, 6, 2, 0), object(2, 7, 500, 3), object(3, 1, 1000, 30)]
+    expect(keys(objectOverrides(records, [markers], KINDS))).toEqual([1, 2, 3])
+    const opened = capturedOpenings([chest(1, 1), chest(501, -2)])
+    expect(keys(objectOverrides(records, [markers], KINDS, opened))).toEqual([3])
+    // At the very time of the sighting: ended too.
+    const same = capturedOpenings([chest(1, 1, { openedAt: T })])
+    expect(keys(objectOverrides(records, [markers], KINDS, same))).toEqual([2, 3])
+  })
+
+  it('before the sighting, by hand, still closed or on another marker ends nothing', () => {
+    const markers = group([
+      [1, 14, 0, 0],
+      [2, 14, 40, 0],
+    ])
+    const records = [object(1, 6, 0, 0, { at: T + 100 })]
+    const none = (chests: ReturnType<typeof chest>[]) =>
+      keys(objectOverrides(records, [markers], KINDS, capturedOpenings(chests)))
+    expect(none([chest(0, 0)])).toEqual([1]) // opened before the pile was seen
+    expect(none([chest(0, 0, { at: T + 200, openedAt: T + 200, hand: true })])).toEqual([1])
+    expect(none([chest(0, 0, { at: T + 200, status: 'seen' })])).toEqual([1])
+    expect(none([chest(40, 0, { at: T + 200, openedAt: T + 200 })])).toEqual([1])
+    // No opening time: the observation's.
+    expect(none([chest(0, 0, { openedAt: 0, at: T + 200 })])).toEqual([])
+  })
+})
+
 describe('what the map shows', () => {
   it('takes the kept markers out of the found ones, and keeps the set when none is', () => {
     const found = new Set([1, 2, 3])
@@ -189,18 +247,28 @@ describe('what the map shows', () => {
     expect(withoutUnmarked(found, new Map())).toBe(found)
   })
 
-  it('a hand clear shown at once ends the unmarking; a newer sighting brings it back', () => {
+  it('a dismissal shown at once ends the unmarking; an undismissed sighting brings it back', () => {
     const markers = group([[1, 10, 0, 0]])
     const records = [object(1, 1, 0, 0)]
     const cleared = clearedLocally(records, [[133002011, 1]], 1_796_000_100)
-    expect(cleared[0]).toMatchObject({ hand: true, at: 1_796_000_100 })
+    expect(cleared[0]).toMatchObject({ dismissed: true, at: 1_796_000_100, state: 0 })
     expect(objectOverrides(cleared, [markers], KINDS).size).toBe(0)
-    // The store's newer not-done sighting replaces the clear (mergeObjects' rule).
+    // Dismissing again changes nothing.
+    expect(clearedLocally(cleared, [[133002011, 1]], 1_796_000_900)).toEqual(cleared)
+    // A record the store no longer holds dismissed (Capture saw another state since) unmarks.
     const later = [object(1, 1, 0, 0, { at: 1_796_000_200 })]
     expect(keys(objectOverrides(later, [markers], KINDS))).toEqual([1])
     // A newer done sighting ends it.
     const done = [object(1, 1, 0, 0, { at: 1_796_000_300, state: 203 })]
     expect(objectOverrides(done, [markers], KINDS).size).toBe(0)
+  })
+
+  it('"Mark found" dismisses the objects keeping the marker unmarked, whatever the marker holds', () => {
+    const overrides = new Map<number, [number, number][]>([[5, [[133002011, 1]]]])
+    // A marker a stored chest decides (MapPage's chest branch) dismisses them too.
+    expect(objectsToDismiss(true, 5, overrides)).toEqual([[133002011, 1]])
+    expect(objectsToDismiss(false, 5, overrides)).toEqual([])
+    expect(objectsToDismiss(true, 6, overrides)).toEqual([])
   })
 
   it('reads the answered scenes, leaving out one it cannot read', () => {

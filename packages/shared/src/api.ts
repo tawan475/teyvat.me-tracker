@@ -1283,10 +1283,13 @@ export type LiveEvent = (
 /**
  * `POST /api/irminsul/chests` (gi-chests contract, addition 2; gi-objects
  * contract v1): `stored` = the chest entries the reader accepted (a bad list
- * is dropped, never the request) plus the world objects kept.
+ * is dropped, never the request) plus the world objects kept. A bad
+ * `gi_objects` list is dropped too (the chests still merge) and named in
+ * `warnings` as `invalid_objects`; `warnings` is absent when there is none.
  */
 export interface LiveChestsResponse {
   stored: number
+  warnings?: string[]
 }
 
 /** `POST /api/irminsul/changes` (live sync, docs/plans/live-sync.md §13). */

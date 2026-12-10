@@ -13,6 +13,7 @@ import {
   normalizeObjects,
   objectNotDone,
   objectRecord,
+  objectScenesRead,
   objectsFingerprint,
   readObjects,
   recordUnmarks,
@@ -169,7 +170,7 @@ describe('the families', () => {
     const record = objectRecord(readObjects({ seen: [tuple(1, 1)] })!.seen[0]!)
     expect(recordUnmarks(record)).toBe(true)
     const cleared = clearObject(record, T + 100)!
-    expect(cleared).toMatchObject({ hand: true, at: T + 100, state: 0 })
+    expect(cleared).toMatchObject({ dismissed: true, at: T + 100, state: 0 })
     expect(recordUnmarks(cleared)).toBe(false)
     expect(clearObject(cleared, T + 200)).toBeNull()
     // A clock behind the sighting: the clear still comes after it.
@@ -187,18 +188,18 @@ const rec = (config: number, more: Partial<ObjectRecord> = {}): ObjectRecord => 
   z: -4410.75,
   state: 0,
   at: T,
-  hand: false,
+  dismissed: false,
   ...more,
 })
 
 describe('the store', () => {
   it('round-trips its records, sorted, and reads another format or damage as null', () => {
-    const records = [rec(3, { hand: true }), rec(1, { group: G + 9, family: 7 }), rec(2)]
+    const records = [rec(3, { dismissed: true }), rec(1, { group: G + 9, family: 7 }), rec(2)]
     const bytes = encodeObjectStore(records)
     expect(bytes[0]).toBe(OBJECT_STORE_FORMAT)
     expect(decodeObjectStore(bytes)).toEqual([
       rec(2),
-      rec(3, { hand: true }),
+      rec(3, { dismissed: true }),
       rec(1, { group: G + 9, family: 7 }),
     ])
     expect(decodeObjectStore(Uint8Array.of(2, ...bytes.subarray(1)))).toBeNull()
@@ -222,7 +223,7 @@ describe('the store', () => {
         z: 0,
         state: 0,
         at: 1,
-        hand: false,
+        dismissed: false,
       },
     ])
   })
@@ -255,21 +256,47 @@ describe('the merge', () => {
     expect(mergeObjects(a, older).store).toEqual(a)
   })
 
-  it('a newer not-done sighting ends a hand clear; an older one does not', () => {
+  it('a dismissal survives newer sightings in the same state; another state ends it', () => {
     const store: ObjectStore = mergeObjects(new Map(), upload(tuple(1, 1, 0, T))).store
     const cleared: ObjectStore = new Map([[3, [clearObject(store.get(3)![0]!, T + 100)!]]])
-    expect(mergeObjects(cleared, upload(tuple(1, 1, 0, T + 50))).store.get(3)![0]!.hand).toBe(true)
-    const again = mergeObjects(cleared, upload(tuple(1, 1, 0, T + 200))).store.get(3)![0]!
-    expect(again.hand).toBe(false)
-    expect(recordUnmarks(again)).toBe(true)
+    const dismissed = (s: ObjectStore) => s.get(3)![0]!.dismissed
+    // An older sighting: nothing changes.
+    expect(dismissed(mergeObjects(cleared, upload(tuple(1, 1, 0, T + 50))).store)).toBe(true)
+    // The next login sees it the same (state 0): still dismissed, never unmarks.
+    const same = mergeObjects(cleared, upload(tuple(1, 1, 0, T + 200))).store
+    expect(same.get(3)![0]).toMatchObject({ dismissed: true, at: T + 200, state: 0 })
+    expect(recordUnmarks(same.get(3)![0]!)).toBe(false)
+    // And again after that.
+    const later = mergeObjects(same, upload(tuple(1, 1, 0, T + 400))).store
+    expect(recordUnmarks(later.get(3)![0]!)).toBe(false)
+    // Another state (the court in between) ends the dismissal…
+    const moved = mergeObjects(later, upload(tuple(1, 1, 201, T + 500))).store
+    expect(dismissed(moved)).toBe(false)
+    // …so a later not-done sighting unmarks again.
+    const reset = mergeObjects(moved, upload(tuple(1, 1, 0, T + 600))).store
+    expect(recordUnmarks(reset.get(3)![0]!)).toBe(true)
   })
 
-  it('joins by a total order: at an equal time, a hand clear, then the higher state', () => {
+  it('joins by time: at an equal time a dismissal, then the higher state; same state keeps a dismissal', () => {
     const seen = rec(1)
-    const hand = rec(1, { hand: true })
+    const hand = rec(1, { dismissed: true })
     expect(joinObject(seen, hand)).toBe(hand)
     expect(joinObject(hand, seen)).toBe(hand)
     expect(joinObject(rec(1, { state: 203 }), rec(1))).toEqual(rec(1, { state: 203 }))
+    const newer = rec(1, { at: T + 5 })
+    expect(joinObject(hand, newer)).toEqual(rec(1, { at: T + 5, dismissed: true }))
+    expect(joinObject(newer, hand)).toEqual(rec(1, { at: T + 5, dismissed: true }))
+    expect(joinObject(hand, rec(1, { at: T + 5, state: 203 })).dismissed).toBe(false)
+  })
+
+  it('reads only part of the store: the scene limit counts every row', () => {
+    const part: ObjectStore = new Map([[3, [rec(1)]]])
+    const upload5 = upload(tuple(1, 6, 0, T, [], 5))
+    expect(mergeObjects(part, upload5, OBJECT_LIMITS.scenes).dropped).toBe(1)
+    expect(mergeObjects(part, upload5, OBJECT_LIMITS.scenes - 1).store.has(5)).toBe(true)
+    expect(objectScenesRead(upload(tuple(1, 6, 0, T, [], 7), tuple(2, 6, 0, T, [], 3)))).toEqual([
+      0, 3, 7,
+    ])
   })
 
   it('places scene 0 objects by their group, and moves waiting ones once known', () => {

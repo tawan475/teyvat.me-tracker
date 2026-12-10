@@ -59,9 +59,9 @@ describe('the privacy table', () => {
   })
 
   it('has the rows the design shows, in its groups', () => {
-    expect(PRIVACY_ROWS).toHaveLength(12)
-    expect(groupCount('all')).toBe(12)
-    expect(PRIVACY_GROUPS.map((group) => groupCount(group))).toEqual([7, 3, 1, 1])
+    expect(PRIVACY_ROWS).toHaveLength(13)
+    expect(groupCount('all')).toBe(13)
+    expect(PRIVACY_GROUPS.map((group) => groupCount(group))).toEqual([8, 3, 1, 1])
     expect(new Set(PRIVACY_ROWS.map((row) => row.key)).size).toBe(PRIVACY_ROWS.length)
   })
 
@@ -122,6 +122,23 @@ const OLD_LOCAL: Record<string, string> = {
 }
 const locales = import.meta.glob<{ default: unknown }>('../../i18n/locales/*/index.ts', {
   eager: true,
+})
+
+describe('the world objects row', () => {
+  it('sits next to the chests and says what the world objects keep', () => {
+    const P = 'landing.privacyPage'
+    const keys = PRIVACY_ROWS.map((r) => r.key)
+    expect(keys.indexOf('objects')).toBe(keys.indexOf('chests') + 1)
+    const row = PRIVACY_ROWS.find((r) => r.key === 'objects')!
+    expect(row.what).toBe(`${P}.what.objects`)
+    expect(text(row.what)).toContain('your own world')
+    expect(text(row.what)).toContain('removed with the Genshin account')
+    for (const [path, module] of Object.entries(locales)) {
+      const what = (module.default as { landing: { privacyPage: { what: { objects?: string } } } })
+        .landing.privacyPage.what.objects
+      expect(what, path).toBeTypeOf('string')
+    }
+  })
 })
 
 describe('the map chest totals row', () => {

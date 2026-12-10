@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "Toglie anche i segni",
-      "text": "Se Capture vede uno scrigno ancora chiuso, la mappa lo mostra di nuovo come {notOpened}, anche se l’avevi segnato. Lo stesso per Seelie, monumenti elementali, rompicapi delle torce, clessidre, sfide di prova a tempo, mucchi di rocce e bauli sepolti che vede non completati."
+      "text": "Se Capture vede uno scrigno ancora chiuso, la mappa lo mostra di nuovo come {notOpened}, anche se l’avevi segnato. Lo stesso per Seelie, monumenti elementali, rompicapi delle torce, sfide di prova a tempo, mucchi di rocce e bauli sepolti che vede non completati."
     },
     "s3": {
       "title": "Il resto lo segni tu",

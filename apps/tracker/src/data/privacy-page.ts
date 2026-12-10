@@ -25,6 +25,7 @@ export type PrivacyRowKey =
   | 'planner'
   | 'comments'
   | 'chests'
+  | 'objects'
   | 'mapPool'
   | 'account'
   | 'devices'
@@ -114,6 +115,18 @@ export const PRIVACY_ROWS: readonly PrivacyRow[] = [
     who: `${P}.who.shared`,
     path: ['shell.page.snapshots', 'snapshots.parts.storageButton'],
     or: [`${P}.paths.orDeleteAccount`],
+  },
+  {
+    // Capture's gi_objects (switch on in Capture only): one store per account
+    // and map, positions and states only; not a removable part: it goes with
+    // the account (services/map-db.ts deleteMapData).
+    key: 'objects',
+    group: 'data',
+    name: 'snapshots.parts.names.objects',
+    what: `${P}.what.objects`,
+    keep: { kind: 'forever', label: `${P}.kept.forever` },
+    who: `${P}.who.shared`,
+    path: ['shell.page.accounts', 'accounts.settings.deleteAccount'],
   },
   {
     // The map's chest figures (T10, T21): every account's Capture chests

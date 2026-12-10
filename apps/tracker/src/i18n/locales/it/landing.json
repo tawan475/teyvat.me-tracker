@@ -219,6 +219,7 @@
       "local": "Modalità ospite, immagini delle carte che aggiungi, punti della mappa segnati come trovati senza accesso, pagine in cache, preferenze",
       "comments": "I tuoi commenti, voti e segnalazioni sui punti della mappa, mostrati con il tuo nome utente",
       "chests": "Dove Capture ha visto i bauli e quando li hai aperti, con il loro bottino. Inviato solo se il suo interruttore è attivo in Capture",
+      "objects": "Dove sono i rompicapi che Capture ha visto nel tuo mondo e il loro stato (Seelie, monumenti, torce, prove a tempo, mucchi di rocce e di sabbia). Inviato solo se il suo interruttore è attivo in Capture; eliminato con l'account Genshin",
       "mapPool": "Quali bauli il tuo Capture ha visto e aperto e cosa hanno dato, aggiunti ai dati della mappa. Si contano gli account: ogni tuo account è un giocatore. Mai mostrati con un nome. La scheda di un baule mostra cosa vi è stato visto e ottenuto dal primo giocatore, quindi può comparire il bottino di un solo giocatore; i dati di un tipo di baule solo da {openings} aperture di almeno {min} giocatori. Una modifica può impiegare fino a due ore per comparire. L’interruttore è in Impostazioni › Mappa."
     },
     "kept": {

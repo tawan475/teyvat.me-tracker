@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "It unmarks too",
-      "text": "When Capture sees a chest still closed, the map shows it {notOpened} again, even if you marked it. It does the same for Seelies, Elemental Monuments, Torch Puzzles, hourglasses, Time Trial Challenges, rock piles and Buried Chests it sees not done."
+      "text": "When Capture sees a chest still closed, the map shows it {notOpened} again, even if you marked it. It does the same for Seelies, Elemental Monuments, Torch Puzzles, Time Trial Challenges, rock piles and Buried Chests it sees not done."
     },
     "s3": {
       "title": "Mark the rest yourself",

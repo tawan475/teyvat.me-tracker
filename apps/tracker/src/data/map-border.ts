@@ -411,11 +411,7 @@ export function softEdge(rings: readonly ArrayLike<number>[]): Float64Array[] {
 
 /** Catmull-Rom between lattice values b and c (a before, d after) at t, kept in 0..1. */
 function catmull(a: number, b: number, c: number, d: number, t: number): number {
-  const v =
-    b +
-    0.5 *
-      t *
-      (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+  const v = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
   return Math.min(1, Math.max(0, v))
 }
 
@@ -723,7 +719,38 @@ export const BORDER_LOOK = {
    * The stars: `starsInCell` per `cell`-px square of the sky, drawn `fps`
    * times a second; the sky moves `parallax` of the map's pan.
    */
-  stars: { cell: 56, fps: 15, parallax: 0.04, color: 'rgb(220, 245, 255)' },
+  stars: {
+    cell: 56,
+    fps: 20,
+    parallax: 0.04,
+    color: 'rgb(220, 245, 255)',
+    /** The sky's own slow move, CSS px a second (the user, 2026-12-10). */
+    drift: [2.6, -1.1],
+  },
+  /**
+   * The edge's motion (the user, 2026-12-10: "map border is static"): the
+   * glow's patches flow `flow` game units a second along `turn`, and lights
+   * `dash` game units long, `gap` apart, run along the line at `speed` game
+   * units a second, `width` of the line wide, at `alpha` (each with a CSS px floor). The map canvas is
+   * redrawn `fps` times a second while the edge is in view and motion is allowed.
+   */
+  motion: {
+    fps: 20,
+    flow: 22,
+    light: {
+      color: 'rgb(236, 255, 253)',
+      dash: 60,
+      gap: 420,
+      speed: 55,
+      width: 0.7,
+      alpha: 0.9,
+      /** CSS px floors: dash, gap, speed a second, width. */
+      minDash: 22,
+      minGap: 150,
+      minSpeed: 26,
+      minWidth: 2.2,
+    },
+  },
 } as const
 
 /** A size of `base` CSS px plus `units` game units at `screenPerUnit` CSS px per game unit, kept between `min` and `max` CSS px. */
@@ -825,7 +852,7 @@ function next(): number {
  * 0-3 stars from a hash of the cell, so the sky is the same on every visit
  * and repeats nowhere. Writes `STAR_FIELDS` numbers per star into `out`
  * (x and y inside the cell, radius 0.7-2 px, brightness 0.5-1, twinkle
- * period 2.5-6 s, phase, depth: about half twinkle clearly (0.55-0.9), the
+ * period 0.9-2.8 s, phase, depth: most twinkle clearly (0.7-1), the
  * rest barely (0-0.15)) and answers how many.
  */
 export function starsInCell(cx: number, cy: number, cell: number, out: Float64Array): number {
@@ -841,9 +868,9 @@ export function starsInCell(cx: number, cy: number, cell: number, out: Float64Ar
     const size = next()
     out[o + 2] = bright ? 1.5 + size * 0.5 : 0.7 + size * size * 0.8
     out[o + 3] = bright ? 0.9 + next() * 0.1 : 0.5 + next() * 0.4
-    out[o + 4] = 2.5 + next() * 3.5
+    out[o + 4] = 0.9 + next() * 1.9
     out[o + 5] = next()
-    out[o + 6] = next() < 0.5 ? 0.55 + next() * 0.35 : next() * 0.15
+    out[o + 6] = next() < 0.7 ? 0.7 + next() * 0.3 : next() * 0.15
   }
   return count
 }

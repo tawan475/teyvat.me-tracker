@@ -159,7 +159,9 @@ describe('geometry', () => {
     // Two steps per edge ring.
     expect(n).toBe(4)
     const once = borderGeometry(MAP, file)
-    expect(step.value.strands.map((s) => [...s.middle])).toEqual(once.strands.map((s) => [...s.middle]))
+    expect(step.value.strands.map((s) => [...s.middle])).toEqual(
+      once.strands.map((s) => [...s.middle]),
+    )
     expect(step.value.inner.map((r) => [...r])).toEqual(once.inner.map((r) => [...r]))
   })
 })
@@ -376,8 +378,10 @@ describe('the brushed edge', () => {
         const ty = soft[b + 1]! - soft[a + 1]!
         const nx = left ? -ty : ty
         const ny = left ? tx : -tx
-        if (o > 0.01) expect((s.outer[k * 2]! - x) * nx + (s.outer[k * 2 + 1]! - y) * ny).toBeLessThan(0)
-        if (i > 0.01) expect((s.inner[k * 2]! - x) * nx + (s.inner[k * 2 + 1]! - y) * ny).toBeGreaterThan(0)
+        if (o > 0.01)
+          expect((s.outer[k * 2]! - x) * nx + (s.outer[k * 2 + 1]! - y) * ny).toBeLessThan(0)
+        if (i > 0.01)
+          expect((s.inner[k * 2]! - x) * nx + (s.inner[k * 2 + 1]! - y) * ny).toBeGreaterThan(0)
       }
       expect(deep).toBeGreaterThan(1)
       // Long stretches stay thin: the width comes and goes.
@@ -385,7 +389,8 @@ describe('the brushed edge', () => {
       expect(thinOut / m).toBeLessThan(0.7)
       // Nothing past the file's edge but at the spike's tip.
       let outside = 0
-      for (let k = 0; k < m; k++) if (!insideRings([ring], s.middle[k * 2]!, s.middle[k * 2 + 1]!)) outside++
+      for (let k = 0; k < m; k++)
+        if (!insideRings([ring], s.middle[k * 2]!, s.middle[k * 2 + 1]!)) outside++
       expect(outside / m).toBeLessThan(0.01)
       for (const r of [s.middle, s.outer, s.inner]) expect(selfCrossings(r)).toBe(0)
     })
@@ -395,7 +400,9 @@ describe('the brushed edge', () => {
     const left = mapOnLeft([COAST])[0]!
     const soft = softenRing(COAST, left, 0).ring
     expect([...edgeStrands(soft, left, 0).middle]).toEqual([...edgeStrands(soft, left, 0).middle])
-    expect([...edgeStrands(soft, left, 1).middle]).not.toEqual([...edgeStrands(soft, left, 0).middle])
+    expect([...edgeStrands(soft, left, 1).middle]).not.toEqual([
+      ...edgeStrands(soft, left, 0).middle,
+    ])
   })
 
   it('makes the inner line smooth, round-cornered and uncrossed', () => {
@@ -480,12 +487,12 @@ describe('the stars', () => {
           expect(r).toBeLessThanOrEqual(2)
           expect(b).toBeGreaterThanOrEqual(0.5)
           expect(b).toBeLessThanOrEqual(1)
-          expect(period).toBeGreaterThanOrEqual(2.5)
-          expect(period).toBeLessThanOrEqual(6)
+          expect(period).toBeGreaterThanOrEqual(0.9)
+          expect(period).toBeLessThanOrEqual(2.8)
           expect(phase).toBeGreaterThanOrEqual(0)
           expect(phase).toBeLessThan(1)
           expect(depth).toBeGreaterThanOrEqual(0)
-          expect(depth).toBeLessThanOrEqual(0.9)
+          expect(depth).toBeLessThanOrEqual(1)
         }
       }
     }
@@ -502,16 +509,16 @@ describe('the stars', () => {
         counts[a.length / STAR_FIELDS]!++
         for (let o = 0; o < a.length; o += STAR_FIELDS) {
           stars++
-          if (a[o + 6]! >= 0.55) clear++
+          if (a[o + 6]! >= 0.7) clear++
         }
         if (a.length && JSON.stringify(a) === JSON.stringify(cellOf(cx + 1, cy))) same++
       }
     }
     expect(same).toBe(0)
     for (const c of counts) expect(c).toBeGreaterThan(300)
-    // About half twinkle clearly.
-    expect(clear / stars).toBeGreaterThan(0.42)
-    expect(clear / stars).toBeLessThan(0.58)
+    // Most twinkle clearly.
+    expect(clear / stars).toBeGreaterThan(0.62)
+    expect(clear / stars).toBeLessThan(0.78)
   })
 
   it('never repeat with a period inside a large window', () => {

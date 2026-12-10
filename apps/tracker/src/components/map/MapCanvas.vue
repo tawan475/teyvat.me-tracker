@@ -827,8 +827,13 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
       glowMatrix.b = Math.sin(glow.turn) * c
       glowMatrix.c = -Math.sin(glow.turn) * c
       glowMatrix.d = Math.cos(glow.turn) * c
-      glowMatrix.e = 0
-      glowMatrix.f = 0
+      // The patches flow along the texture's own turn (picture px), still under reduced motion.
+      const flow = motion()
+        ? (performance.now() / 1000) * BORDER_LOOK.motion.flow * props.map.ppu
+        : 0
+      const period = glow.size * c
+      glowMatrix.e = (flow * Math.cos(glow.turn)) % period
+      glowMatrix.f = (flow * Math.sin(glow.turn)) % period
       pattern.setTransform(glowMatrix)
     }
     g.strokeStyle = pattern ?? GLOW_FLAT
@@ -862,10 +867,28 @@ function drawBorder(g: CanvasRenderingContext2D, k: number) {
     g.strokeStyle = BORDER_LOOK.line.color
     g.lineWidth = lineWidth / k
     g.stroke(b.middle[stride]!)
+    if (motion()) {
+      // Lights running along the line.
+      const light = BORDER_LOOK.motion.light
+      // In picture px, never under the look's CSS px minimums (far out the lights would vanish).
+      const dash = Math.max(light.dash * perUnit, light.minDash) / k
+      const gap = Math.max(light.gap * perUnit, light.minGap) / k
+      const speed = Math.max(light.speed * perUnit, light.minSpeed) / k
+      g.setLineDash([dash, gap])
+      g.lineDashOffset = -(((performance.now() / 1000) * speed) % (dash + gap))
+      g.strokeStyle = light.color
+      g.globalAlpha = light.alpha
+      g.lineWidth = Math.max(lineWidth * light.width, light.minWidth) / k
+      g.stroke(b.middle[stride]!)
+      g.setLineDash([])
+      g.lineDashOffset = 0
+      g.globalAlpha = 1
+    }
     g.lineJoin = 'miter'
     g.lineCap = 'butt'
   }
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  edgeInView = near
   outsideInView = near || !insideRings(b.raw, cx, cy)
   skyAfterDraw()
 }
@@ -899,6 +922,10 @@ const STAR_MARGIN = 64
 const TWINKLE_DEPTH = 0.3
 /** Whether anything outside the edge was in view at the last draw. */
 let outsideInView = false
+/** Whether the edge itself was near the view at the last draw (its motion redraws the map canvas). */
+let edgeInView = false
+let lastEdgeT = 0
+let lastDriftT = 0
 /** The map and size the stars were laid out for, and the sky's shift then. */
 let skyMap = ''
 let skyW = 0
@@ -940,6 +967,7 @@ const levelStart = new Int32Array(STAR_LEVELS + 2)
 
 function clearStars() {
   outsideInView = false
+  edgeInView = false
   skyMap = ''
   twinkleN = 0
   stillFrom = starCap
@@ -966,6 +994,17 @@ function skyAfterDraw() {
   }
   skyCx = cx
   skyCy = cy
+  settleSky(c, still, sky, sameMap)
+  kickStars()
+}
+
+/** Lays the sky out again when its shift left the margin (or the map or size changed), else moves it by CSS. */
+function settleSky(
+  c: HTMLCanvasElement,
+  still: HTMLCanvasElement,
+  sky: HTMLDivElement,
+  sameMap: boolean,
+) {
   const dx = skyX - laidX
   const dy = skyY - laidY
   if (
@@ -996,7 +1035,6 @@ function skyAfterDraw() {
   } else if (dx || dy) {
     sky.style.transform = `translate(${dx}px, ${dy}px)`
   }
-  kickStars()
 }
 
 /** A stars' canvas as big as the view plus STAR_MARGIN on every side, sized here. */
@@ -1165,6 +1203,21 @@ function starTick(now: number) {
   starRaf = 0
   if (!outsideInView || !motion() || document.hidden || !ctx || !borders.has(props.map.id)) return
   const c = starsRef.value
+  const still = starsStillRef.value
+  const sky = skyRef.value
+  // The sky's own slow move, every frame (a CSS shift; a new layout once it leaves the margin).
+  const dt = Math.min(0.1, Math.max(0, (now - lastDriftT) / 1000))
+  lastDriftT = now
+  if (c && still && sky && skyMap === props.map.id) {
+    skyX += BORDER_LOOK.stars.drift[0] * dt
+    skyY += BORDER_LOOK.stars.drift[1] * dt
+    settleSky(c, still, sky, true)
+  }
+  // The edge's motion is on the map canvas: redraw it while the edge is in view.
+  if (edgeInView && now - lastEdgeT >= 1000 / BORDER_LOOK.motion.fps - 2) {
+    lastEdgeT = now
+    dirty()
+  }
   if (c && now - lastStarT >= 1000 / BORDER_LOOK.stars.fps - 2) {
     lastStarT = now
     const t0 = import.meta.env.DEV ? performance.now() : 0

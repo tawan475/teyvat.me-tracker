@@ -139,7 +139,17 @@
     "none": "보이는 것이 모두 이미 표시되어 있습니다",
     "loading": "Capture 데이터를 아직 불러오는 중입니다",
     "off": "이 그룹에서 켜 둔 것이 없습니다",
-    "closed": "나머지는 Capture 데이터에서 아직 닫혀 있습니다"
+    "closed": "나머지는 Capture 데이터에서 아직 닫혀 있습니다",
+    "direction": "표시",
+    "titleNotFound": "{group} {n}개를 발견 못 함으로 표시할까요?",
+    "titleNotOpened": "{group} {n}개를 열지 않음으로 표시할까요?",
+    "markNotFound": "발견 못 함으로 표시",
+    "markNotOpened": "열지 않음으로 표시",
+    "skippedOpened": "Capture 데이터에서 열린 보물상자 {n}개는 표시가 남습니다.",
+    "doneNotFound": "{n}개를 발견 못 함으로 표시했습니다.",
+    "doneNotOpened": "{n}개를 열지 않음으로 표시했습니다.",
+    "noneFound": "보이는 것 중 표시된 것이 없습니다",
+    "allOpened": "나머지는 Capture 데이터에서 열려 있습니다"
   },
   "comments": {
     "title": "댓글",

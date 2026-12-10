@@ -139,7 +139,17 @@
     "none": "Todo lo mostrado ya está marcado",
     "loading": "Tus datos de Capture aún se están cargando",
     "off": "No hay nada activado en este grupo",
-    "closed": "El resto sigue cerrado en tus datos de Capture"
+    "closed": "El resto sigue cerrado en tus datos de Capture",
+    "direction": "Marcar como",
+    "titleNotFound": "¿Marcar {n} {group} como no encontrados?",
+    "titleNotOpened": "¿Marcar {n} {group} como sin abrir?",
+    "markNotFound": "Marcar como no encontrado",
+    "markNotOpened": "Marcar como sin abrir",
+    "skippedOpened": "{n} cofres están abiertos en tus datos de Capture: siguen marcados.",
+    "doneNotFound": "{n} marcados como no encontrados.",
+    "doneNotOpened": "{n} marcados como sin abrir.",
+    "noneFound": "Nada de lo mostrado está marcado",
+    "allOpened": "El resto está abierto en tus datos de Capture"
   },
   "comments": {
     "title": "Comentarios",

@@ -487,3 +487,169 @@ export function bulkPick(
   }
   return { ns, skipped, anyOn }
 }
+
+// ---- bulk mark as not found (T26) -----------------------------------------------------------
+
+/**
+ * Markers the store holds opened (Capture saw them opened, or a hand
+ * "opened" on the card): shown found whatever their hand mark, so a bulk
+ * "not found" leaves them alone.
+ */
+export function openedInStore(
+  records: readonly ChestRecord[],
+  match: ChestMatch,
+): ReadonlySet<number> {
+  const out = new Set<number>()
+  for (const [n, c] of match.byMarker) if (records[c]!.status === 'opened') out.add(n)
+  return out
+}
+
+/**
+ * What "Mark all shown…" would mark as not found: the same scope as
+ * `bulkPick` (the group's kinds switched on, inside the region filter),
+ * markers the map shows found (`shown`) by a hand mark or the HoYoLAB
+ * import (`hand`). A marker the store holds opened (`opened`) stays found
+ * and is counted in `skipped`.
+ */
+export function bulkUnpick(
+  group: MarkerGroup,
+  on: ReadonlySet<number>,
+  areas: ReadonlySet<number> | null,
+  hand: ReadonlySet<number>,
+  shown: ReadonlySet<number>,
+  opened: ReadonlySet<number>,
+): BulkPick {
+  const ns: number[] = []
+  let skipped = 0
+  let anyOn = false
+  for (let i = 0; i < group.length; i++) {
+    if (!on.has(group.kind[i]!)) continue
+    anyOn = true
+    const area = group.area[i]!
+    if (areas && area !== 0 && !areas.has(area)) continue
+    const n = group.n[i]!
+    if (!shown.has(n)) continue
+    if (opened.has(n)) skipped++
+    else if (hand.has(n)) ns.push(n)
+  }
+  return { ns, skipped, anyOn }
+}
+
+/** Why "not found" has nothing to do: as `bulkBlock`, `unmarked` (nothing shown is found) or `opened` (the rest is opened in the store). */
+export type BulkUnmarkBlock = 'loading' | 'off' | 'unmarked' | 'opened'
+
+export function bulkUnmarkBlock(pick: BulkPick, storeLoading: boolean): BulkUnmarkBlock | null {
+  if (storeLoading) return 'loading'
+  if (pick.ns.length) return null
+  if (!pick.anyOn) return 'off'
+  return pick.skipped ? 'opened' : 'unmarked'
+}
+
+/** One direction of the bulk mark: its count, what it skips, why it is off, and its writes. */
+export interface BulkSide<B extends string> {
+  count: number
+  skipped: number
+  /** Why it has nothing to do; null when it can. */
+  block: B | null
+  /** Takes the batch at the press (the map may have moved since the box opened). */
+  pick: () => readonly number[]
+  /** Writes the batch (false when a request failed: the rest stays shown and queued). */
+  run: (
+    batch: readonly number[],
+    progress: (done: number, total: number) => void,
+  ) => Promise<boolean>
+  /** Takes that batch back. */
+  undo: (
+    batch: readonly number[],
+    progress: (done: number, total: number) => void,
+  ) => Promise<boolean>
+}
+
+/**
+ * "Mark all shown…" for the open marker group (design M-A): marking found
+ * (the box's first choice; its fields at the top level, as before) and
+ * `unmark`, marking not found. `chests`: the words say opened;
+ * `capture`: say what Capture does with chests.
+ */
+export interface BulkMark extends BulkSide<BulkBlock> {
+  chests: boolean
+  capture: boolean
+  unmark: BulkSide<BulkUnmarkBlock>
+}
+
+/** The map as the bulk mark reads it, at the moment asked. */
+export interface BulkView {
+  on: ReadonlySet<number>
+  areas: ReadonlySet<number> | null
+  /** The hand marks (and the HoYoLAB import's). */
+  hand: ReadonlySet<number>
+  /** Found as the map shows it. */
+  shown: ReadonlySet<number>
+  /** Markers a found mark must leave alone (closed in the store, kept unmarked by objects). */
+  closed: ReadonlySet<number>
+  /** Markers the store holds opened. */
+  opened: ReadonlySet<number>
+}
+
+/**
+ * The bulk mark offered for one marker group, or null where marks can't be
+ * changed (`canMark` false: a viewer, staff Inspect) or the group's markers
+ * aren't loaded. `loading`: a chest group waits for the account's store
+ * (both directions pick nothing meanwhile). `setMany` marks (true) or
+ * unmarks (false); each direction's undo is the other.
+ */
+export function bulkOffer(input: {
+  file: MarkerGroup | undefined
+  canMark: boolean
+  chests: boolean
+  capture: boolean
+  loading: () => boolean
+  view: () => BulkView
+  setMany: (
+    ns: readonly number[],
+    on: boolean,
+    progress: (done: number, total: number) => void,
+  ) => Promise<boolean>
+}): BulkMark | null {
+  const { file, setMany, loading, view } = input
+  if (!file || !input.canMark) return null
+  const markPick = (v: BulkView) => bulkPick(file, v.on, v.areas, v.shown, v.closed)
+  const unmarkPick = (v: BulkView) => bulkUnpick(file, v.on, v.areas, v.hand, v.shown, v.opened)
+  const now = view()
+  const wait = loading()
+  const mark = markPick(now)
+  const unmark = unmarkPick(now)
+  const found = (batch: readonly number[], progress: (done: number, total: number) => void) =>
+    setMany(batch, true, progress)
+  const notFound = (batch: readonly number[], progress: (done: number, total: number) => void) =>
+    setMany(batch, false, progress)
+  return {
+    count: mark.ns.length,
+    skipped: mark.skipped,
+    block: bulkBlock(mark, wait),
+    chests: input.chests,
+    capture: input.capture,
+    pick: () => (loading() ? [] : markPick(view()).ns),
+    run: found,
+    undo: notFound,
+    unmark: {
+      count: unmark.ns.length,
+      skipped: unmark.skipped,
+      block: bulkUnmarkBlock(unmark, wait),
+      pick: () => (loading() ? [] : unmarkPick(view()).ns),
+      run: notFound,
+      undo: found,
+    },
+  }
+}
+
+/**
+ * The direction the confirm box opens on: marking found, unless that has
+ * nothing to do and marking not found has (everything shown is marked).
+ * Null when neither has anything to do: the button is off.
+ */
+export function bulkDirection(bulk: Pick<BulkMark, 'block' | 'unmark'>): 'mark' | 'unmark' | null {
+  if (!bulk.block) return 'mark'
+  if (!bulk.unmark.block) return 'unmark'
+  return null
+}

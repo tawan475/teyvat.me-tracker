@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { encodeChestStore, handChest, toBase64, type ChestRecord } from '@gdt/shared'
 import { MarkQueue, type MarkTimers } from '../map-marks'
+import { demoMapMarks, type StateHolder } from '@/api/demo-store'
+import { decodeMarks } from '@gdt/shared/map-marks'
+import { fromBase64 } from '@gdt/shared/base64'
 import {
   CHEST_MATCH_DISTANCE,
   REMARKABLE_LOOK,
@@ -9,7 +12,11 @@ import {
   OWN_KIND_BASE,
   afterFailedChange,
   bulkBlock,
+  bulkDirection,
+  bulkOffer,
   bulkPick,
+  bulkUnmarkBlock,
+  bulkUnpick,
   chestCandidates,
   chestFacts,
   chestMatchOf,
@@ -21,6 +28,7 @@ import {
   isOwnChest,
   markBatch,
   matchChests,
+  openedInStore,
   orderDrops,
   ownChestGroup,
   ownChestKeyOf,
@@ -582,6 +590,195 @@ describe('bulk mark', () => {
       ),
     ).toEqual({ batch: [], ok: true })
     expect(called).toBe(false)
+  })
+})
+
+describe('bulk mark as not found', () => {
+  // Kinds 1 and 2 of one group; areas 10 and 20; marker 0-area points stay under a filter.
+  const file = group([
+    [1, 1, 0, 0, 0, 10],
+    [2, 1, 0, 0, 0, 20],
+    [3, 2, 0, 0, 0, 10],
+    [4, 1, 0, 0, 0, 0],
+    [5, 1, 0, 0, 0, 10],
+    [6, 1, 0, 0, 0, 10],
+  ])
+  const NONE = new Set<number>()
+
+  it('picks the hand-marked found markers of the kinds switched on, inside the filter', () => {
+    const hand = new Set([1, 2, 3, 4, 5])
+    const pick = bulkUnpick(file, new Set([1]), new Set([10]), hand, hand, NONE)
+    expect(pick).toEqual({ ns: [1, 4, 5], skipped: 0, anyOn: true })
+    expect(bulkUnpick(file, new Set([1, 2]), null, hand, hand, NONE).ns).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('leaves markers shown not found alone, even with a hand mark under them', () => {
+    // 2 is hand-marked but an object (or a Capture sighting) keeps it unmarked.
+    const pick = bulkUnpick(file, new Set([1]), null, new Set([1, 2]), new Set([1]), NONE)
+    expect(pick).toEqual({ ns: [1], skipped: 0, anyOn: true })
+  })
+
+  it('keeps chests Capture recorded opened, and counts them', () => {
+    const chests = [
+      record(0, 0, { config: 1, status: 'opened', openedAt: 1_796_000_000 }),
+      record(100, 0, { config: 2 }),
+      record(200, 0, { config: 3, status: 'opened', openedAt: 1_796_000_000 }),
+    ]
+    const markers = group([
+      [1, 1, 0, 0],
+      [2, 1, 100, 0],
+      [3, 1, 200, 0],
+      [4, 1, 300, 0],
+    ])
+    const match = matchChests(chests, candidates(markers))
+    const opened = openedInStore(chests, match)
+    expect([...opened].sort()).toEqual([1, 3])
+    // Hand marks on 2 (Capture saw it closed: shown not found), 3 (opened anyway) and 4.
+    const hand = new Set([2, 3, 4])
+    const shown = shownFound(hand, chests, match)
+    const pick = bulkUnpick(markers, new Set([1]), null, hand, shown, opened)
+    expect(pick).toEqual({ ns: [4], skipped: 2, anyOn: true })
+    // Only Capture's openings left: nothing to do, and why.
+    const rest = bulkUnpick(
+      markers,
+      new Set([1]),
+      null,
+      NONE,
+      shownFound(NONE, chests, match),
+      opened,
+    )
+    expect(bulkUnmarkBlock(rest, false)).toBe('opened')
+  })
+
+  it('says why there is nothing to unmark, and waits for the store', () => {
+    expect(bulkUnmarkBlock(bulkUnpick(file, new Set([9]), null, NONE, NONE, NONE), false)).toBe(
+      'off',
+    )
+    const none = bulkUnpick(file, new Set([1]), null, NONE, NONE, NONE)
+    expect(bulkUnmarkBlock(none, false)).toBe('unmarked')
+    const some = bulkUnpick(file, new Set([1]), null, new Set([1]), new Set([1]), NONE)
+    expect(bulkUnmarkBlock(some, false)).toBeNull()
+    expect(bulkUnmarkBlock(some, true)).toBe('loading')
+  })
+
+  /** A bulk offer over a changeable view, writing into `held` as the marks route would. */
+  function offerOver(held: Set<number>, over: { canMark?: boolean; loading?: boolean } = {}) {
+    const calls: { ns: number[]; on: boolean }[] = []
+    const offer = bulkOffer({
+      file,
+      canMark: over.canMark ?? true,
+      chests: false,
+      capture: false,
+      loading: () => !!over.loading,
+      view: () => ({
+        on: new Set([1, 2]),
+        areas: null,
+        hand: held,
+        shown: held,
+        closed: NONE,
+        opened: NONE,
+      }),
+      setMany: async (ns, on) => {
+        calls.push({ ns: [...ns], on })
+        for (const n of ns) {
+          if (on) held.add(n)
+          else held.delete(n)
+        }
+        return true
+      },
+    })
+    return { offer, calls }
+  }
+
+  it('offers both directions; Undo of "not found" marks the same batch found again', async () => {
+    const held = new Set([1, 3, 5])
+    const { offer, calls } = offerOver(held)
+    expect(offer).not.toBeNull()
+    expect(offer!.count).toBe(3)
+    expect(offer!.unmark.count).toBe(3)
+    expect(bulkDirection(offer!)).toBe('mark')
+    let kept: readonly number[] = []
+    const { batch, ok } = await markBatch(
+      offer!.unmark.pick,
+      (b) => (kept = b),
+      (b) => offer!.unmark.run(b, () => {}),
+    )
+    expect(ok).toBe(true)
+    expect(batch).toEqual([1, 3, 5])
+    expect(kept).toEqual(batch)
+    expect(held.size).toBe(0)
+    expect(await offer!.unmark.undo(kept, () => {})).toBe(true)
+    expect(calls).toEqual([
+      { ns: [1, 3, 5], on: false },
+      { ns: [1, 3, 5], on: true },
+    ])
+    expect([...held].sort()).toEqual([1, 3, 5])
+  })
+
+  it('opens on "not found" when everything shown is marked, and is off only with neither', () => {
+    const all = offerOver(new Set([1, 2, 3, 4, 5, 6])).offer!
+    expect(all.block).toBe('marked')
+    expect(bulkDirection(all)).toBe('unmark')
+    const loading = offerOver(new Set([1]), { loading: true }).offer!
+    expect(bulkDirection(loading)).toBeNull()
+    expect(loading.unmark.pick()).toEqual([])
+    const off = bulkOffer({
+      file,
+      canMark: true,
+      chests: false,
+      capture: false,
+      loading: () => false,
+      view: () => ({ on: NONE, areas: null, hand: NONE, shown: NONE, closed: NONE, opened: NONE }),
+      setMany: async () => true,
+    })!
+    expect(bulkDirection(off)).toBeNull()
+  })
+
+  it('gives read-only accounts (a viewer, staff Inspect) no bulk mark', () => {
+    expect(offerOver(new Set([1]), { canMark: false }).offer).toBeNull()
+  })
+
+  it("works on a guest's marks (the emulated marks route): not found, then Undo", async () => {
+    let state: unknown = { scenes: {} }
+    const holder: StateHolder = {
+      read: async <T>() => structuredClone(state) as T,
+      change: async <T>(_rest: string, apply: (current: T) => T | Promise<T>) => {
+        state = await apply(structuredClone(state) as T)
+        return structuredClone(state) as T
+      },
+    }
+    const marksOf = () => {
+      const row = (state as { scenes: Record<string, { marks: string }> }).scenes['3']
+      return decodeMarks(fromBase64(row!.marks) ?? new Uint8Array())
+    }
+    await demoMapMarks({ scene: 3, add: [1, 3, 5, 9] }, holder)
+    const held = new Set(marksOf())
+    const offer = bulkOffer({
+      file,
+      canMark: true,
+      chests: false,
+      capture: false,
+      loading: () => false,
+      view: () => ({
+        on: new Set([1, 2]),
+        areas: null,
+        hand: held,
+        shown: held,
+        closed: NONE,
+        opened: NONE,
+      }),
+      setMany: async (ns, on) => {
+        await demoMapMarks({ scene: 3, ...(on ? { add: [...ns] } : { remove: [...ns] }) }, holder)
+        return true
+      },
+    })!
+    const batch = offer.unmark.pick()
+    expect(batch).toEqual([1, 3, 5])
+    await offer.unmark.run(batch, () => {})
+    // Marker 9 is no marker of this group: untouched.
+    expect(marksOf()).toEqual([9])
+    await offer.unmark.undo(batch, () => {})
+    expect(marksOf()).toEqual([1, 3, 5, 9])
   })
 })
 

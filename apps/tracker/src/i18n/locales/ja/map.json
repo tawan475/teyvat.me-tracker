@@ -139,7 +139,17 @@
     "none": "表示中はすべてマーク済みです",
     "loading": "Captureのデータを読み込み中です",
     "off": "このグループはオンの種類がありません",
-    "closed": "残りはCaptureのデータでまだ閉じています"
+    "closed": "残りはCaptureのデータでまだ閉じています",
+    "direction": "マーク",
+    "titleNotFound": "{group}{n}件を未発見にしますか？",
+    "titleNotOpened": "{group}{n}件を未開封にしますか？",
+    "markNotFound": "未発見にする",
+    "markNotOpened": "未開封にする",
+    "skippedOpened": "Captureのデータで開封済みの宝箱{n}件はマークを残します。",
+    "doneNotFound": "{n}件を未発見にしました。",
+    "doneNotOpened": "{n}件を未開封にしました。",
+    "noneFound": "表示中にマーク済みはありません",
+    "allOpened": "残りはCaptureのデータで開封済みです"
   },
   "comments": {
     "title": "コメント",

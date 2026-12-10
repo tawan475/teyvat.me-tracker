@@ -139,7 +139,17 @@
     "none": "Mọi thứ đang hiện đều đã được đánh dấu",
     "loading": "Dữ liệu Capture của bạn vẫn đang tải",
     "off": "Không có gì được bật trong nhóm này",
-    "closed": "Phần còn lại vẫn đóng trong dữ liệu Capture của bạn"
+    "closed": "Phần còn lại vẫn đóng trong dữ liệu Capture của bạn",
+    "direction": "Đánh dấu là",
+    "titleNotFound": "Đánh dấu {n} {group} là chưa tìm thấy?",
+    "titleNotOpened": "Đánh dấu {n} {group} là chưa mở?",
+    "markNotFound": "Đánh dấu chưa tìm thấy",
+    "markNotOpened": "Đánh dấu chưa mở",
+    "skippedOpened": "{n} rương trong dữ liệu Capture của bạn đã mở: chúng vẫn được đánh dấu.",
+    "doneNotFound": "Đã đánh dấu {n} là chưa tìm thấy.",
+    "doneNotOpened": "Đã đánh dấu {n} là chưa mở.",
+    "noneFound": "Không có gì đang hiện được đánh dấu",
+    "allOpened": "Phần còn lại đã mở trong dữ liệu Capture của bạn"
   },
   "comments": {
     "title": "Bình luận",

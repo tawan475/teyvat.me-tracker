@@ -5,7 +5,14 @@ import FilterChip from '@/components/ui/FilterChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
-import { markBatch, type BulkBlock } from '@/data/map-chests'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import {
+  bulkDirection,
+  markBatch,
+  type BulkBlock,
+  type BulkMark,
+  type BulkUnmarkBlock,
+} from '@/data/map-chests'
 import { mapMarkUrl } from '@/data/map-host'
 import { foldText, MAP_MARKS } from '@/data/map-model'
 import { groupFound, type HideFoundBlock, type MenuGroup } from '@/data/map-page'
@@ -60,32 +67,6 @@ export interface MarkerFlyout {
   tiers: readonly MarkerTile[]
   /** Marked found / total over the group (the foot), once any of its markers is marked. */
   found?: { have: number; total: number } | null
-}
-
-/**
- * "Mark all shown…" for the open marker group (design M-A): how many it
- * would mark and how many it leaves because the account's Capture data has
- * their chest still closed, why its button is off (`block`, null when it
- * can mark), its words (`chests`: opened), whether to say what Capture does
- * (`capture`), and the writes: `pick` takes the batch at the press, `run`
- * marks it (false when a request failed: the rest stays shown and queued)
- * and `undo` unmarks that batch.
- */
-export interface BulkMark {
-  count: number
-  skipped: number
-  block: BulkBlock | null
-  chests: boolean
-  capture: boolean
-  pick: () => readonly number[]
-  run: (
-    batch: readonly number[],
-    progress: (done: number, total: number) => void,
-  ) => Promise<boolean>
-  undo: (
-    batch: readonly number[],
-    progress: (done: number, total: number) => void,
-  ) => Promise<boolean>
 }
 
 /** A kind the search found: its look, name and group's word. */
@@ -194,6 +175,10 @@ function all() {
 
 /** `confirm`: asked; `done`: marked, Undo offered for that batch. */
 const bulkState = ref<'closed' | 'confirm' | 'done'>('closed')
+/** The box's choice (T26): mark found, or mark not found. */
+const bulkDir = ref<'mark' | 'unmark'>('mark')
+/** The direction the batch Undo offers was written in. */
+const doneDir = ref<'mark' | 'unmark'>('mark')
 const bulkBusy = ref(false)
 const bulkFailed = ref(false)
 const bulkProgress = ref<{ done: number; total: number } | null>(null)
@@ -207,8 +192,19 @@ watch(
     bulkBatch = []
   },
 )
+/** The chosen direction's side of the bulk mark. */
+const sideOf = (bulk: BulkMark, dir: 'mark' | 'unmark') => (dir === 'unmark' ? bulk.unmark : bulk)
+const bulkSide = computed(() => (props.bulk ? sideOf(props.bulk, bulkDir.value) : null))
+/** Off only when neither direction has anything to do. */
+const bulkOff = computed(() => !!props.bulk && bulkDirection(props.bulk) === null)
 function toggleBulk() {
-  bulkState.value = bulkState.value === 'confirm' ? 'closed' : 'confirm'
+  if (bulkState.value === 'confirm') {
+    bulkState.value = 'closed'
+  } else {
+    // Opens on "not found" when everything shown is marked already.
+    bulkDir.value = (props.bulk && bulkDirection(props.bulk)) ?? 'mark'
+    bulkState.value = 'confirm'
+  }
   bulkFailed.value = false
 }
 const onProgress = (done: number, total: number) => (bulkProgress.value = { done, total })
@@ -217,16 +213,18 @@ async function confirmBulk() {
   bulkBusy.value = true
   bulkFailed.value = false
   bulkProgress.value = null
-  const bulk = props.bulk
+  const dir = bulkDir.value
+  const side = sideOf(props.bulk, dir)
   try {
     // The batch is kept before it is sent: Undo takes back exactly it, even after a failure.
     const { batch, ok } = await markBatch(
-      bulk.pick,
+      side.pick,
       (batch) => {
         bulkBatch = batch
         bulkDone.value = batch.length
+        doneDir.value = dir
       },
-      (batch) => bulk.run(batch, onProgress),
+      (batch) => side.run(batch, onProgress),
     )
     if (batch.length) bulkState.value = 'done'
     bulkFailed.value = !ok
@@ -240,7 +238,7 @@ async function undoBulk() {
   bulkBusy.value = true
   bulkFailed.value = false
   try {
-    if (await props.bulk.undo(bulkBatch, onProgress)) {
+    if (await sideOf(props.bulk, doneDir.value).undo(bulkBatch, onProgress)) {
       bulkState.value = 'closed'
       bulkBatch = []
     } else {
@@ -251,7 +249,7 @@ async function undoBulk() {
     bulkProgress.value = null
   }
 }
-/** The confirm's small text: the filter it keeps to, then what Capture does with chests. */
+/** The confirm's small text: the filter it keeps to, then (marking) what Capture does with chests. */
 const bulkScope = computed(() => {
   const only = props.only
   const scope = only?.names.length
@@ -261,7 +259,9 @@ const bulkScope = computed(() => {
           (only.more ? ` ${t('map.onlyInMore', { n: only.more })}` : ''),
       })
     : t('map.bulk.scope')
-  return props.bulk?.capture ? `${scope} ${t('map.bulk.capture')}` : scope
+  return props.bulk?.capture && bulkDir.value === 'mark'
+    ? `${scope} ${t('map.bulk.capture')}`
+    : scope
 })
 /** The group's word mid-sentence: lower case, but in German (its nouns keep their capital). */
 const bulkWord = computed(() => {
@@ -271,16 +271,52 @@ const bulkWord = computed(() => {
   return locale.value === 'de' ? word : word.toLocaleLowerCase(locale.value)
 })
 const showBulk = computed(() => !!props.bulk && !!props.markerGroup?.rows)
-/** Why the button is off, in words (its `title`); undefined when it can mark. */
-const BLOCK_WORDS: Record<BulkBlock, string> = {
+/** Found / Not found (Opened / Not opened for chests): the box's choice. */
+const bulkChoices = computed(() => {
+  const chests = !!props.bulk?.chests
+  return [
+    { value: 'mark' as const, label: t(chests ? 'map.markState.opened' : 'map.markState.found') },
+    {
+      value: 'unmark' as const,
+      label: t(chests ? 'map.markState.notOpened' : 'map.markState.notFound'),
+    },
+  ]
+})
+/** The box's words for the chosen direction. */
+const bulkWords = computed(() => {
+  const chests = !!props.bulk?.chests
+  if (bulkDir.value === 'unmark') {
+    return {
+      title: chests ? 'map.bulk.titleNotOpened' : 'map.bulk.titleNotFound',
+      confirm: chests ? 'map.bulk.markNotOpened' : 'map.bulk.markNotFound',
+      skipped: 'map.bulk.skippedOpened',
+    }
+  }
+  return {
+    title: chests ? 'map.bulk.titleOpened' : 'map.bulk.titleFound',
+    confirm: chests ? 'map.markOpened' : 'map.markFound',
+    skipped: 'map.bulk.skipped',
+  }
+})
+const doneWord = computed(() => {
+  const chests = !!props.bulk?.chests
+  if (doneDir.value === 'unmark') return chests ? 'map.bulk.doneNotOpened' : 'map.bulk.doneNotFound'
+  return chests ? 'map.bulk.doneOpened' : 'map.bulk.doneFound'
+})
+/** Why a direction is off, in words (the button's `title`); undefined when it can mark. */
+const BLOCK_WORDS: Record<BulkBlock | BulkUnmarkBlock, string> = {
   loading: 'map.bulk.loading',
   off: 'map.bulk.off',
   marked: 'map.bulk.none',
   closed: 'map.bulk.closed',
+  unmarked: 'map.bulk.noneFound',
+  opened: 'map.bulk.allOpened',
 }
-const bulkBlockText = computed(() =>
-  props.bulk?.block ? t(BLOCK_WORDS[props.bulk.block]) : undefined,
-)
+const blockText = (block: BulkBlock | BulkUnmarkBlock | null | undefined) =>
+  block ? t(BLOCK_WORDS[block]) : undefined
+/** The flyout button's title: only when it is off (neither direction has anything). */
+const bulkBlockText = computed(() => (bulkOff.value ? blockText(props.bulk?.block) : undefined))
+const sideBlockText = computed(() => blockText(bulkSide.value?.block))
 const progressText = (p: { done: number; total: number }) =>
   t('map.bulk.progress', { done: formatNumber(p.done), total: formatNumber(p.total) })
 
@@ -543,11 +579,7 @@ watch(() => !props.group && !props.markerGroup, focusField)
     >
       <template v-if="bulkState === 'done'">
         <span>
-          {{
-            $t(bulk.chests ? 'map.bulk.doneOpened' : 'map.bulk.doneFound', {
-              n: formatNumber(bulkDone),
-            })
-          }}
+          {{ $t(doneWord, { n: formatNumber(bulkDone) }) }}
         </span>
         <p v-if="bulkFailed" class="text-xs text-danger-text">{{ $t('map.marksNotSaved') }}</p>
         <div class="flex gap-2">
@@ -556,33 +588,30 @@ watch(() => !props.group && !props.markerGroup, focusField)
           </UiButton>
         </div>
       </template>
-      <template v-else>
+      <template v-else-if="bulkSide">
+        <UiSegmented
+          v-model="bulkDir"
+          :options="bulkChoices"
+          :label="$t('map.bulk.direction')"
+          fill
+        />
         <span class="font-semibold">
-          {{
-            $t(bulk.chests ? 'map.bulk.titleOpened' : 'map.bulk.titleFound', {
-              n: formatNumber(bulk.count),
-              group: bulkWord,
-            })
-          }}
+          {{ $t(bulkWords.title, { n: formatNumber(bulkSide.count), group: bulkWord }) }}
         </span>
         <span class="text-xs text-text-secondary">{{ bulkScope }}</span>
-        <span v-if="bulk.skipped" class="text-xs text-text-secondary">
-          {{ $t('map.bulk.skipped', { n: formatNumber(bulk.skipped) }) }}
+        <span v-if="bulkSide.skipped" class="text-xs text-text-secondary">
+          {{ $t(bulkWords.skipped, { n: formatNumber(bulkSide.skipped) }) }}
         </span>
         <p v-if="bulkFailed" class="text-xs text-danger-text">{{ $t('map.marksNotSaved') }}</p>
         <div class="flex gap-2">
           <UiButton
             size="sm"
             variant="primary"
-            :disabled="bulkBusy || !!bulk.block"
-            :title="bulkBlockText"
+            :disabled="bulkBusy || !!bulkSide.block"
+            :title="sideBlockText"
             @click="confirmBulk"
           >
-            {{
-              bulkProgress
-                ? progressText(bulkProgress)
-                : $t(bulk.chests ? 'map.markOpened' : 'map.markFound')
-            }}
+            {{ bulkProgress ? progressText(bulkProgress) : $t(bulkWords.confirm) }}
           </UiButton>
           <UiButton size="sm" variant="ghost" :disabled="bulkBusy" @click="bulkState = 'closed'">
             {{ $t('map.bulk.cancel') }}
@@ -633,7 +662,7 @@ watch(() => !props.group && !props.markerGroup, focusField)
         size="sm"
         variant="secondary"
         class="ml-auto"
-        :disabled="!!bulk.block && bulkState === 'closed'"
+        :disabled="bulkOff && bulkState === 'closed'"
         :title="bulkBlockText"
         :aria-expanded="bulkState === 'confirm'"
         @click="toggleBulk"

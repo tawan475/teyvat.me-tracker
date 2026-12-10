@@ -139,7 +139,17 @@
     "none": "Gösterilen her şey zaten işaretli",
     "loading": "Capture verilerin hâlâ yükleniyor",
     "off": "Bu grupta açık olan bir şey yok",
-    "closed": "Kalanlar Capture verilerinde hâlâ kapalı"
+    "closed": "Kalanlar Capture verilerinde hâlâ kapalı",
+    "direction": "Şöyle işaretle",
+    "titleNotFound": "{n} {group} bulunmadı olarak işaretlensin mi?",
+    "titleNotOpened": "{n} {group} açılmadı olarak işaretlensin mi?",
+    "markNotFound": "Bulunmadı olarak işaretle",
+    "markNotOpened": "Açılmadı olarak işaretle",
+    "skippedOpened": "Capture verilerinde {n} sandık açılmış: işaretli kalırlar.",
+    "doneNotFound": "{n} bulunmadı olarak işaretlendi.",
+    "doneNotOpened": "{n} açılmadı olarak işaretlendi.",
+    "noneFound": "Gösterilenlerin hiçbiri işaretli değil",
+    "allOpened": "Kalanlar Capture verilerinde açılmış"
   },
   "comments": {
     "title": "Yorumlar",

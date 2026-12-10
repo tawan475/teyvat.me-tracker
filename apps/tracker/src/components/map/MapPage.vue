@@ -103,8 +103,7 @@ import {
   CHEST_GROUPS,
   OWN_KIND_BASE,
   chestLook,
-  bulkBlock,
-  bulkPick,
+  bulkOffer,
   chestCandidates,
   chestFacts,
   chestMatchOf,
@@ -112,12 +111,14 @@ import {
   closedByCapture,
   findOwnChest,
   isOwnChest,
+  openedInStore,
   orderDrops,
   ownChestGroup,
   ownChestKeyOf,
   ownChestKinds,
   samePlaces,
   shownFound,
+  type BulkMark,
   type ChestMatch,
   type DropItem,
   type OwnChestKey,
@@ -186,7 +187,6 @@ import { useMapPool } from './use-map-pool'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapMarksImportDialog from './MapMarksImportDialog.vue'
 import MapKindPanel, {
-  type BulkMark,
   type KindResult,
   type MarkerFlyout,
   type MarkerTile,
@@ -805,40 +805,33 @@ const railMarker = computed(() => markerFlyout(flyout.value))
 const sheetMarker = computed(() => markerFlyout(sheetPick.value))
 
 /**
- * "Mark all shown…" (design M-A) for a marker group: its markers of the
- * kinds switched on, on this map, inside the region filter, not found yet;
- * those whose chest the store has closed (seen by Capture, or "not opened"
- * by hand) are left out and counted. For a chest group it waits until the
- * account's chest store is read and matched. Hidden where marks can't be
- * changed (a viewer, staff Inspect).
+ * "Mark all shown…" (design M-A) for a marker group: found = its markers of
+ * the kinds switched on, on this map, inside the region filter, not found
+ * yet; those whose chest the store has closed (seen by Capture, or "not
+ * opened" by hand) are left out and counted. Not found (T26) = those the
+ * map shows found by a hand mark; those the store holds opened stay and are
+ * counted. For a chest group it waits until the account's chest store is
+ * read and matched. Hidden where marks can't be changed (a viewer, staff
+ * Inspect).
  */
 function bulkFor(pick: RailPick | null): BulkMark | null {
-  const file = pick ? mapMarkers.value.get(pick) : undefined
-  if (!pick || !file || !marks.canMark.value) return null
-  const chestLike = (CHEST_GROUPS as readonly string[]).includes(pick)
-  const loading = () => chestLike && !chestsSettled.value
-  const picked = bulkPick(
-    file,
-    markersOn.value,
-    areaFilter.value,
-    shownMarks.value,
-    capturedClosed.value,
-  )
-  return {
-    count: picked.ns.length,
-    skipped: picked.skipped,
-    block: bulkBlock(picked, loading()),
+  const chestLike = !!pick && (CHEST_GROUPS as readonly string[]).includes(pick)
+  return bulkOffer({
+    file: pick ? mapMarkers.value.get(pick) : undefined,
+    canMark: marks.canMark.value,
     chests: pick === 'chests',
     capture: chestLike && chests.hasData.value,
-    // What the map shows at the press (it may have moved since the box opened).
-    pick: () =>
-      loading()
-        ? []
-        : bulkPick(file, markersOn.value, areaFilter.value, shownMarks.value, capturedClosed.value)
-            .ns,
-    run: (batch, progress) => marks.setMany(batch, true, progress),
-    undo: (batch, progress) => marks.setMany(batch, false, progress),
-  }
+    loading: () => chestLike && !chestsSettled.value,
+    view: () => ({
+      on: markersOn.value,
+      areas: areaFilter.value,
+      hand: marks.found.value,
+      shown: shownMarks.value,
+      closed: capturedClosed.value,
+      opened: storeOpened.value,
+    }),
+    setMany: (batch, on, progress) => marks.setMany(batch, on, progress),
+  })
 }
 const railBulk = computed(() => bulkFor(railMarker.value?.id ?? null))
 const sheetBulk = computed(() => bulkFor(sheetMarker.value?.id ?? null))
@@ -993,6 +986,8 @@ const capturedClosed = computed(() => {
   if (!objectUnmarks.value.size) return closed
   return new Set([...closed, ...objectUnmarks.value.keys()])
 })
+/** Markers the store holds opened: a bulk "not found" leaves them found. */
+const storeOpened = computed(() => openedInStore(matchedChests.value, chestMatch.value))
 /** The canvas's kinds: the marker files' and the own chests'. */
 const canvasKinds = computed(() => {
   const base = markerBase.value?.kinds

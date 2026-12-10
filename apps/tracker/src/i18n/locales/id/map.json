@@ -139,7 +139,17 @@
     "none": "Semua yang tampil sudah ditandai",
     "loading": "Data Capture-mu masih dimuat",
     "off": "Tidak ada yang dinyalakan di grup ini",
-    "closed": "Sisanya masih tertutup di data Capture-mu"
+    "closed": "Sisanya masih tertutup di data Capture-mu",
+    "direction": "Tandai sebagai",
+    "titleNotFound": "Tandai {n} {group} belum ditemukan?",
+    "titleNotOpened": "Tandai {n} {group} belum dibuka?",
+    "markNotFound": "Tandai belum ditemukan",
+    "markNotOpened": "Tandai belum dibuka",
+    "skippedOpened": "{n} peti di data Capture-mu sudah dibuka: tetap ditandai.",
+    "doneNotFound": "{n} ditandai belum ditemukan.",
+    "doneNotOpened": "{n} ditandai belum dibuka.",
+    "noneFound": "Tidak ada yang tampil yang ditandai",
+    "allOpened": "Sisanya sudah dibuka di data Capture-mu"
   },
   "comments": {
     "title": "Komentar",

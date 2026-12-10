@@ -139,7 +139,17 @@
     "none": "Everything shown is marked already",
     "loading": "Your Capture data is still loading",
     "off": "Nothing is switched on in this group",
-    "closed": "The rest is still closed in your Capture data"
+    "closed": "The rest is still closed in your Capture data",
+    "direction": "Mark as",
+    "titleNotFound": "Mark {n} {group} as not found?",
+    "titleNotOpened": "Mark {n} {group} as not opened?",
+    "markNotFound": "Mark not found",
+    "markNotOpened": "Mark not opened",
+    "skippedOpened": "{n} chests in your Capture data are opened: they stay marked.",
+    "doneNotFound": "{n} marked as not found.",
+    "doneNotOpened": "{n} marked as not opened.",
+    "noneFound": "Nothing shown is marked",
+    "allOpened": "The rest is opened in your Capture data"
   },
   "comments": {
     "title": "Comments",

@@ -139,7 +139,17 @@
     "none": "Tutto ciò che è mostrato è già segnato",
     "loading": "I tuoi dati di Capture si stanno ancora caricando",
     "off": "Niente è attivo in questo gruppo",
-    "closed": "Il resto è ancora chiuso nei tuoi dati di Capture"
+    "closed": "Il resto è ancora chiuso nei tuoi dati di Capture",
+    "direction": "Segna come",
+    "titleNotFound": "Segnare {n} {group} come non trovati?",
+    "titleNotOpened": "Segnare {n} {group} come non aperti?",
+    "markNotFound": "Segna come non trovato",
+    "markNotOpened": "Segna come non aperto",
+    "skippedOpened": "{n} scrigni sono aperti nei tuoi dati di Capture: restano segnati.",
+    "doneNotFound": "{n} segnati come non trovati.",
+    "doneNotOpened": "{n} segnati come non aperti.",
+    "noneFound": "Niente di ciò che è mostrato è segnato",
+    "allOpened": "Il resto è aperto nei tuoi dati di Capture"
   },
   "comments": {
     "title": "Commenti",

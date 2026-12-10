@@ -139,7 +139,17 @@
     "none": "顯示的全部已標記",
     "loading": "你的 Capture 資料仍在載入",
     "off": "此組中沒有開啟任何種類",
-    "closed": "其餘的在你的 Capture 資料中仍未開啟"
+    "closed": "其餘的在你的 Capture 資料中仍未開啟",
+    "direction": "標記為",
+    "titleNotFound": "將 {n} 個{group}標記為未發現？",
+    "titleNotOpened": "將 {n} 個{group}標記為未開啟？",
+    "markNotFound": "標記為未發現",
+    "markNotOpened": "標記為未開啟",
+    "skippedOpened": "你的 Capture 資料中有 {n} 個寶箱已開啟，保留標記。",
+    "doneNotFound": "已將 {n} 個標記為未發現。",
+    "doneNotOpened": "已將 {n} 個標記為未開啟。",
+    "noneFound": "顯示的都未標記",
+    "allOpened": "其餘的在你的 Capture 資料中已開啟"
   },
   "comments": {
     "title": "留言",

@@ -139,7 +139,17 @@
     "none": "Alles Gezeigte ist schon markiert",
     "loading": "Deine Capture-Daten laden noch",
     "off": "In dieser Gruppe ist nichts eingeschaltet",
-    "closed": "Der Rest ist in deinen Capture-Daten noch geschlossen"
+    "closed": "Der Rest ist in deinen Capture-Daten noch geschlossen",
+    "direction": "Markieren als",
+    "titleNotFound": "{n} {group} als nicht gefunden markieren?",
+    "titleNotOpened": "{n} {group} als nicht geöffnet markieren?",
+    "markNotFound": "Als nicht gefunden markieren",
+    "markNotOpened": "Als nicht geöffnet markieren",
+    "skippedOpened": "{n} Truhen sind in deinen Capture-Daten geöffnet: sie bleiben markiert.",
+    "doneNotFound": "{n} als nicht gefunden markiert.",
+    "doneNotOpened": "{n} als nicht geöffnet markiert.",
+    "noneFound": "Nichts Gezeigtes ist markiert",
+    "allOpened": "Der Rest ist in deinen Capture-Daten geöffnet"
   },
   "comments": {
     "title": "Kommentare",

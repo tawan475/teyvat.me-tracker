@@ -31,6 +31,7 @@ export const OFF_POSITIONS = [
   'gi_events',
   'gi_miliastra',
   'gi_chests',
+  'gi_objects',
 ] as const
 
 /**
@@ -46,7 +47,7 @@ type RetiredSwitch = (typeof RETIRED_SWITCHES)[number]
 export type OffSwitch = Exclude<(typeof OFF_POSITIONS)[number], RetiredSwitch>
 
 /**
- * Capture's upload switches, as `gi_off` names them (17): the export keys,
+ * Capture's upload switches, as `gi_off` names them (18): the export keys,
  * with `gi_player` split into its profile and its numbers. `characters`
  * covers `gi_characters` too: an upload without its characters has no
  * friendship or EXP of them either.

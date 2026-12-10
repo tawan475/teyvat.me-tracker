@@ -46,6 +46,7 @@ describe('the developer page', () => {
       'gi_exploration',
       'gi_guid',
       'gi_miliastra',
+      'gi_objects',
       'gi_off',
       'gi_player',
       'gi_rolls',
@@ -125,6 +126,35 @@ describe('the developer page', () => {
       ],
     })
     expect(good.itemGuids).toEqual({ artifacts: [], weapons: ['3488998120056947072'] })
+    // gi_objects is read into the map's object store: every tuple kept as sent.
+    expect(good.objects).toEqual({
+      seen: [
+        {
+          scene: 3,
+          group: 133002011,
+          config: 11001,
+          gadget: 70710006,
+          x: 1203.5,
+          y: 210.25,
+          z: -4410.75,
+          state: 0,
+          time: 1796000000,
+          family: 1,
+        },
+        {
+          scene: 3,
+          group: 133002011,
+          config: 11004,
+          gadget: 70330227,
+          x: 1212,
+          y: 209,
+          z: -4400.5,
+          state: 203,
+          time: 1796000120,
+          family: 4,
+        },
+      ],
+    })
   })
 
   it('names gi_off as the tracker reads it', () => {

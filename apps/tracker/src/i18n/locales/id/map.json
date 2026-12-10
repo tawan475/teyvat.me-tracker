@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "Tanda juga bisa dicabut",
-      "text": "Saat Capture melihat peti masih tertutup, peta kembali menampilkannya {notOpened}, meski sudah kamu tandai."
+      "text": "Saat Capture melihat peti masih tertutup, peta kembali menampilkannya {notOpened}, meski sudah kamu tandai. Begitu juga Seelie, Monumen Elemental, Teka-teki Obor, Jam Pasir, Tantangan Waktu Terbatas, Tumpukan Batu, dan Peti Harta Terkubur yang dilihatnya belum selesai."
     },
     "s3": {
       "title": "Tandai sisanya sendiri",

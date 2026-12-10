@@ -187,6 +187,7 @@ describe('account sharing: what each role may do', () => {
     ['GET', '/quest-marks'],
     ['GET', '/map-marks'],
     ['GET', '/map-chests'],
+    ['GET', '/map-objects'],
     ['GET', '/planner-targets'],
     ['GET', '/planner-state'],
     ['GET', '/planner-tasks'],
@@ -202,6 +203,8 @@ describe('account sharing: what each role may do', () => {
     ['PATCH', '/map-marks', { scene: 3, add: [12] }],
     // The chest below (a hand opening needs a chest Capture has seen).
     ['PATCH', '/map-chests', { scene: 3, group: 10, config: 1, opened: true }],
+    // An object Capture saw not done, cleared by hand (none stored: clears nothing).
+    ['PATCH', '/map-objects', { scene: 3, objects: [[10, 1]] }],
     // HoYoLAB marks import (a translation row is seeded below).
     ['POST', '/map-marks/import', { source: 'h', points: [[2, 1]] }],
   ]

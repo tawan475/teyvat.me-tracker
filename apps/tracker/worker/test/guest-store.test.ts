@@ -647,6 +647,19 @@ describe('guest store', () => {
     ).toBe(400)
   })
 
+  it('has no world objects on the map, and a clear clears nothing', async () => {
+    expect(await localJson('/map-objects')).toEqual({ scenes: {} })
+    expect(
+      await localJson('/map-objects', {
+        method: 'PATCH',
+        json: { scene: 3, objects: [[133002011, 1]] },
+      }),
+    ).toEqual({ scene: 3, count: 0, cleared: 0, updatedAt: 0 })
+    expect(
+      (await local('/map-objects', { method: 'PATCH', json: { scene: 3, objects: [] } })).status,
+    ).toBe(400)
+  })
+
   it('merges wish history like the server', async () => {
     const records = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => ({

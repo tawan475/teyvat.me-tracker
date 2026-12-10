@@ -515,6 +515,21 @@ export const mapChestsPatch = z
   })
   .strict()
 
+/**
+ * A hand clear of world objects of the account's object store
+ * (map-objects.ts): "Mark found" on a marker that objects Capture saw not
+ * done kept unmarked. Objects the store does not have are skipped.
+ */
+export const mapObjectsPatch = z
+  .object({
+    scene: chestId.min(0),
+    objects: z
+      .array(z.tuple([chestId.min(1), chestId.min(1)]))
+      .min(1)
+      .max(64),
+  })
+  .strict()
+
 const talentLevel = z.number().int().min(1).max(10)
 
 /** Free text on a goal (plain text, shown as is). */
@@ -1242,9 +1257,10 @@ export interface ImportedAccount {
  *   that sent the change (`x-gdt-tab`), which already has it.
  * - `wishes`: an account's wish history changed (an import added pulls, or
  *   it was deleted); `tab` as for `planner`.
- * - `map`: an account's chests on the map changed (a live chest send,
- *   `POST /api/irminsul/chests`, or an upload's `gi_chests` merge); an open
- *   map showing that account re-reads its chests. Old pages ignore it.
+ * - `map`: an account's chests or world objects on the map changed (a live
+ *   send, `POST /api/irminsul/chests`, or an upload's `gi_chests` /
+ *   `gi_objects` merge); an open map showing that account re-reads them.
+ *   Old pages ignore it.
  * Events only say that something changed; the app re-reads the account list
  * (or, for `planner`, an open Planner re-reads its goals and edits, the
  * Characters page its favourites and the Anecdotes page its marks; for
@@ -1265,8 +1281,9 @@ export type LiveEvent = (
 ) & { d1?: string; d1l?: string }
 
 /**
- * `POST /api/irminsul/chests` (gi-chests contract, addition 2): `stored` =
- * the entries the reader accepted (a bad list is dropped, never the request).
+ * `POST /api/irminsul/chests` (gi-chests contract, addition 2; gi-objects
+ * contract v1): `stored` = the chest entries the reader accepted (a bad list
+ * is dropped, never the request) plus the world objects kept.
  */
 export interface LiveChestsResponse {
   stored: number
@@ -1391,11 +1408,14 @@ export interface VerifyKeyResponse {
  * - `liveChests`: `POST /api/irminsul/chests` takes new and changed
  *   `gi_chests` entries between snapshots (gi-chests contract, addition 2);
  *   answered only where the site has its map database.
+ * - `liveObjects`: the same route takes `gi_objects` beside (or instead of)
+ *   `gi_chests` (gi-objects contract v1); answered where `liveChests` is.
  */
 export interface UploadSupport {
   gzip: true
   finalBatch?: true
   liveChests?: true
+  liveObjects?: true
 }
 
 export const UPLOAD_SUPPORT: UploadSupport = { gzip: true }

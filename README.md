@@ -1227,6 +1227,47 @@ answers 503 `import_unavailable`.
 **Never deploy a Worker older than this one once Capture sends `gi_chests`:**
 older code cannot read snapshot metas that name the 17th switch.
 
+**World objects (`gi_objects`, tracker 1.21.18; contract v1 in
+`E:/gdt-playground/refs/map-p2/contract/gi-objects.md`).** Capture sends the
+allow-listed world objects a login showed in the player's own world (Seelie
+courts, elemental monuments, torch puzzles, desert hourglasses, time trial
+starters, rock piles, sand piles) as `{seen: [[scene, group, config, gadget, x,
+y, z, state, time, family, …later]]}`, raw gadget states, at most 4,000. The
+map uses them to **unmark only** (the user's rulings: "Unmark only, all
+kinds"; Seelies by "Nearest Seelie marker"): an object seen not done takes a
+wrong Found mark off its marker, nothing ever marks one found. Reader
+(`@gdt/shared` `map-objects.ts`): the first 10 numbers of a tuple, fewer is
+bad; a family it does not know is skipped; one bad tuple drops the key, never
+the upload. "Not done" per family is `objectNotDone` (1: 0; 2: 0; 3: 0,
+901-903; 4: 0, 201, 202; 5: 0; 6, 7: any). Stored in `gdt-map`'s `map_objects`
+(`migrations-map/0003`): one row per account and scene, a blob of records
+(flags, family, gadget, position, state, time), merged by (scene, group,
+config) with the newest `time` winning; scene 0 waits until a record of its
+group has a scene, like the chests. Uploads merge it after the answer
+(`services/map-objects.ts` `mergeObjectsAfter`, never in the import's batches,
+never a snapshot section), live sends through `POST /api/irminsul/chests`
+(`{uid?, session?, gi_chests?, gi_objects?}`, `stored` counts both, a bad
+`gi_objects` is a 400 `invalid_objects` that merges nothing, the chests'
+limiter key space), announced as `upload.liveObjects: true` beside
+`liveChests`. A change sends the live `map` event (no data version bump: the
+read's ETag names the store's newest change). `GET /api/accounts/:id/map-objects`
+(view; staff Inspect too) answers `{scenes: {<id>: {data, count, updatedAt}}}`;
+`PATCH` (edit, `{scene, objects: [[group, config]…]}` at most 64) is the hand
+clear: "Mark found" on a marker objects keep unmarked clears them (a newer
+not-done sighting unmarks again, a done one ends it) and sets the hand mark.
+The browser (`src/data/map-objects.ts`) matches each not-done object to the
+NEAREST marker of its family's kinds (by `ref`) within a distance: Seelie
+courts 120 to `puzzle.seelie` / `puzzle.electro-seelie`, monuments and torch
+puzzles 20, hourglasses 12 to `puzzle.other` / `puzzle.sumeru-puzzles` (the
+seed has no hourglass kind), time trials, rock piles and sand piles
+(`puzzle.buried-chest`, `puzzle.buried-chest-sand`, `other.sand-pile`) 16; at
+an equal distance the surface marker, then the lower number. Those markers
+show not found and a bulk mark skips them, like chests Capture saw closed.
+Account and user deletes and the nightly sweep clear `map_objects`. It is the
+18th `gi_off` name (no removable part: "Puzzles on the map" in the Not shared
+strip). **Never deploy a Worker older than 1.21.18 once Capture sends
+`gi_objects`:** older code cannot read snapshot metas that name the 18th switch.
+
 **The map border.** Outside the open world the map is opaque (nothing of the tiles shows): a dark
 navy with large soft clouds (two noise layers on the steady stars' canvas, painted only when the
 sky is laid out) and stars that twinkle one by one. The map keeps its full colour up to the edge,

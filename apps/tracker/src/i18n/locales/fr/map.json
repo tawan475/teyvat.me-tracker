@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "Il retire aussi les marques",
-      "text": "Quand Capture voit un coffre encore fermé, la carte le remet à {notOpened}, même si vous l’aviez marqué."
+      "text": "Quand Capture voit un coffre encore fermé, la carte le remet à {notOpened}, même si vous l’aviez marqué. De même pour les fées, stèles élémentaires, énigmes des torches, sabliers, défis contre-la-montre, tas de roches et coffres enterrés qu’il voit non terminés."
     },
     "s3": {
       "title": "Marquez le reste vous-même",

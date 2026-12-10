@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "Es hebt Markierungen auch auf",
-      "text": "Sieht Capture eine Truhe noch geschlossen, zeigt die Karte sie wieder als {notOpened}, auch wenn du sie markiert hast."
+      "text": "Sieht Capture eine Truhe noch geschlossen, zeigt die Karte sie wieder als {notOpened}, auch wenn du sie markiert hast. Genauso bei Seelies, Elementarstelen, Fackelrätseln, Sanduhren, Zeitherausforderungen, Gesteinshaufen und vergrabenen Truhen, die es unerledigt sieht."
     },
     "s3": {
       "title": "Den Rest markierst du selbst",

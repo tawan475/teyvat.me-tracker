@@ -6,13 +6,17 @@ export function partLabel(part: RemovablePart): string {
   return t(`snapshots.parts.names.${part}`)
 }
 
-/** The builds and the account numbers: switches that are not removable parts. */
+/**
+ * The builds, the account numbers and the map's world objects (`gi_objects`,
+ * in no snapshot): switches that are not removable parts.
+ */
 const OTHER_NAMES = {
   characters: 'characters',
   weapons: 'weapons',
   artifacts: 'artifacts',
   materials: 'materials',
   'gi_player.numbers': 'numbers',
+  gi_objects: 'objects',
 } as const
 
 /** A Capture switch's name, as its Sharing page shows it. */

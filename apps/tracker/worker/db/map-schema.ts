@@ -92,6 +92,29 @@ export const mapChests = sqliteTable(
 )
 
 /**
+ * The world objects Capture saw (`gi_objects`, `@gdt/shared` map-objects.ts:
+ * Seelie courts, monuments, torch puzzles, hourglasses, time trials, rock and
+ * sand piles): ONE row per account and scene, every upload or live send that
+ * carries them merged in (the newest sighting wins per object), never a row
+ * per object. They only take wrong Found marks off markers. Scene 0 holds
+ * objects whose scene is still unknown. `count` is the blob's records;
+ * `last_key` the fingerprint of the last upload merged into this row (a
+ * re-send of it is skipped).
+ */
+export const mapObjects = sqliteTable(
+  'map_objects',
+  {
+    accountId: integer('account_id').notNull(),
+    scene: integer('scene').notNull(),
+    data: bytes('data').notNull(),
+    count: integer('count').notNull().default(0),
+    lastKey: text('last_key').notNull().default(''),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.scene] })],
+)
+
+/**
  * The shared chest figures ("From players", `@gdt/shared` map-pool.ts):
  * per scene and chest (`chest` = the store's key string `group:config`),
  * how many pooled rows saw it and opened it; position and gadget from the

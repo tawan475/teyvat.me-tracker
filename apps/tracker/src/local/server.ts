@@ -14,6 +14,7 @@ import {
   achievementMarksPatch,
   anecdoteMarksPatch,
   mapChestsPatch,
+  mapObjectsPatch,
   mapMarksPatch,
   compactPlan,
   compactRequest,
@@ -79,6 +80,7 @@ function initial(store: LocalStore, rest: string): unknown {
       return { done: [] }
     case 'map-marks':
     case 'map-chests':
+    case 'map-objects':
       return { scenes: {} }
     case 'planner-targets':
       return { targets: [] }
@@ -337,6 +339,14 @@ export async function handleLocal(
     if (method === 'PATCH') {
       parse(mapChestsPatch, await bodyJson(request))
       return json(await demoMapChest())
+    }
+  }
+  // Nor world objects: a clear clears nothing.
+  if (rest === 'map-objects') {
+    if (method === 'GET') return json(await holder.read(rest))
+    if (method === 'PATCH') {
+      const body = parse(mapObjectsPatch, await bodyJson(request))
+      return json({ scene: body.scene, count: 0, cleared: 0, updatedAt: 0 })
     }
   }
 

@@ -1,0 +1,366 @@
+import { describe, expect, it } from 'vitest'
+import {
+  OBJECT_FAMILIES,
+  OBJECT_LIMITS,
+  OBJECT_STORE_FORMAT,
+  clearObject,
+  decodeObjectStore,
+  encodeObjectStore,
+  fitObjectScene,
+  joinObject,
+  mergeObjects,
+  normalizeGood,
+  normalizeObjects,
+  objectNotDone,
+  objectRecord,
+  objectsFingerprint,
+  readObjects,
+  recordUnmarks,
+  type ObjectRecord,
+  type ObjectStore,
+} from '../src'
+import { deflate } from '../src/codec/deflate'
+import fixture from './fixtures/gi-objects-fixture.json'
+
+// gi_objects, contract v1 (E:/gdt-playground/refs/map-p2/contract/gi-objects.md):
+// the reader's rules, the families' "not done" states, the store's bytes and
+// the merge. Made-up objects only.
+
+const T = 1_796_000_000
+const G = 133_002_011
+
+/** A valid tuple: scene 3, group G, `config`, family, state, time. */
+const tuple = (
+  config: number,
+  family: number,
+  state = 0,
+  time = T,
+  more: unknown[] = [],
+  scene = 3,
+  group = G,
+): unknown[] => [
+  scene,
+  group,
+  config,
+  70710006,
+  1203.5,
+  210.25,
+  -4410.75,
+  state,
+  time,
+  family,
+  ...more,
+]
+
+describe('the reader', () => {
+  it('reads the first 10 numbers of a tuple and skips what follows', () => {
+    const read = readObjects({ seen: [tuple(1, 1, 0, T, [99, 'later', [1, 2]])] })!
+    expect(read.seen).toEqual([
+      {
+        scene: 3,
+        group: G,
+        config: 1,
+        gadget: 70710006,
+        x: 1203.5,
+        y: 210.25,
+        z: -4410.75,
+        state: 0,
+        time: T,
+        family: 1,
+      },
+    ])
+  })
+
+  it('refuses the whole list for one bad tuple, and never throws', () => {
+    const bad: unknown[] = [
+      tuple(1, 1).slice(0, 9), // fewer than 10
+      [3, G, 1, 0, 0, 0, 0, 0, T, '1'], // a string among the first 10
+      [3.5, G, 1, 0, 0, 0, 0, 0, T, 1],
+      [-1, G, 1, 0, 0, 0, 0, 0, T, 1],
+      [3, 0, 1, 0, 0, 0, 0, 0, T, 1], // group 0
+      [3, G, 0, 0, 0, 0, 0, 0, T, 1], // config 0
+      [3, G, 1, -1, 0, 0, 0, 0, T, 1], // gadget below 0
+      [3, G, 1, 0, Number.NaN, 0, 0, 0, T, 1],
+      [3, G, 1, 0, 0, Number.POSITIVE_INFINITY, 0, 0, T, 1],
+      [3, G, 1, 0, 0, 0, 2e9, 0, T, 1], // past the position bound
+      [3, G, 1, 0, 0, 0, 0, 65_536, T, 1], // state past 65535
+      [3, G, 1, 0, 0, 0, 0, 0, 0, 1], // time 0
+      [3, G, 1, 0, 0, 0, 0, 0, T, 0], // family 0
+      [3, G, 1, 0, 0, 0, 0, 0, T, 1.5],
+      'not a tuple',
+    ]
+    for (const entry of bad) {
+      expect(readObjects({ seen: [tuple(2, 1), entry] }), JSON.stringify(entry)).toBeNull()
+    }
+    expect(readObjects([])).toBeNull()
+    expect(readObjects({ seen: 'no' })).toBeNull()
+    expect(readObjects(null)).toBeNull()
+    expect(readObjects({})).toEqual({ seen: [] })
+  })
+
+  it('skips a family it does not know, without dropping the list', () => {
+    const read = readObjects({ seen: [tuple(1, 99), tuple(2, 3)] })!
+    expect(read.seen.map((o) => o.config)).toEqual([2])
+    // Only unknown families: valid, but nothing kept (the import's reader: absent).
+    expect(readObjects({ seen: [tuple(1, 99)] })).toEqual({ seen: [] })
+    expect(normalizeObjects({ seen: [tuple(1, 99)] })).toBeNull()
+  })
+
+  it('takes at most 4,000 tuples', () => {
+    expect(OBJECT_LIMITS.seen).toBe(4_000)
+    const full = Array.from({ length: 4_000 }, (_, i) => tuple(i + 1, 6))
+    expect(readObjects({ seen: full })!.seen).toHaveLength(4_000)
+    expect(readObjects({ seen: [...full, tuple(5_000, 6)] })).toBeNull()
+  })
+
+  it('keeps the newest sighting of an object sent twice', () => {
+    const read = readObjects({ seen: [tuple(1, 2, 0, T + 5), tuple(1, 2, 201, T)] })!
+    expect(read.seen).toHaveLength(1)
+    expect(read.seen[0]).toMatchObject({ state: 0, time: T + 5 })
+  })
+
+  it('is read by normalizeGood, and not when gi_off names it', () => {
+    const file = {
+      format: 'GOOD',
+      version: 2,
+      source: 'Teyvat.me',
+      gi_objects: { seen: [tuple(1, 1)] },
+    }
+    expect(normalizeGood(file).objects?.seen).toHaveLength(1)
+    const off = normalizeGood({ ...file, gi_off: ['gi_objects'] })
+    expect(off.objects).toBeUndefined()
+    expect(off.off).toEqual(['gi_objects'])
+    // A bad list drops the key, never the upload.
+    expect(normalizeGood({ ...file, gi_objects: { seen: [[1, 2]] } }).objects).toBeUndefined()
+  })
+})
+
+describe('the families', () => {
+  it('says "not done" only for the contract states', () => {
+    const {
+      seelieCourt,
+      elementalMonument,
+      torchPuzzle,
+      desertHourglass,
+      timeTrial,
+      rockPile,
+      sandPile,
+    } = OBJECT_FAMILIES
+    expect(objectNotDone(seelieCourt, 0)).toBe(true)
+    expect(objectNotDone(seelieCourt, 201)).toBe(false) // in between: ignored
+    expect(objectNotDone(seelieCourt, 203)).toBe(false)
+    expect(objectNotDone(elementalMonument, 0)).toBe(true)
+    expect(objectNotDone(elementalMonument, 201)).toBe(false)
+    expect(objectNotDone(elementalMonument, 202)).toBe(false)
+    for (const state of [0, 901, 902, 903]) expect(objectNotDone(torchPuzzle, state)).toBe(true)
+    for (const state of [201, 900, 904]) expect(objectNotDone(torchPuzzle, state)).toBe(false)
+    for (const state of [0, 201, 202]) expect(objectNotDone(desertHourglass, state)).toBe(true)
+    expect(objectNotDone(desertHourglass, 203)).toBe(false)
+    expect(objectNotDone(timeTrial, 0)).toBe(true)
+    expect(objectNotDone(timeTrial, 202)).toBe(false)
+    for (const state of [0, 1, 65_535]) {
+      expect(objectNotDone(rockPile, state)).toBe(true)
+      expect(objectNotDone(sandPile, state)).toBe(true)
+    }
+    expect(objectNotDone(99, 0)).toBe(false)
+  })
+
+  it('a hand clear stops a record from unmarking', () => {
+    const record = objectRecord(readObjects({ seen: [tuple(1, 1)] })!.seen[0]!)
+    expect(recordUnmarks(record)).toBe(true)
+    const cleared = clearObject(record, T + 100)!
+    expect(cleared).toMatchObject({ hand: true, at: T + 100, state: 0 })
+    expect(recordUnmarks(cleared)).toBe(false)
+    expect(clearObject(cleared, T + 200)).toBeNull()
+    // A clock behind the sighting: the clear still comes after it.
+    expect(clearObject(record, T - 50)!.at).toBe(T + 1)
+  })
+})
+
+const rec = (config: number, more: Partial<ObjectRecord> = {}): ObjectRecord => ({
+  group: G,
+  config,
+  family: 1,
+  gadget: 70710006,
+  x: 1203.5,
+  y: -210.25,
+  z: -4410.75,
+  state: 0,
+  at: T,
+  hand: false,
+  ...more,
+})
+
+describe('the store', () => {
+  it('round-trips its records, sorted, and reads another format or damage as null', () => {
+    const records = [rec(3, { hand: true }), rec(1, { group: G + 9, family: 7 }), rec(2)]
+    const bytes = encodeObjectStore(records)
+    expect(bytes[0]).toBe(OBJECT_STORE_FORMAT)
+    expect(decodeObjectStore(bytes)).toEqual([
+      rec(2),
+      rec(3, { hand: true }),
+      rec(1, { group: G + 9, family: 7 }),
+    ])
+    expect(decodeObjectStore(Uint8Array.of(2, ...bytes.subarray(1)))).toBeNull()
+    expect(decodeObjectStore(bytes.subarray(0, bytes.length - 3))).toBeNull()
+    expect(decodeObjectStore(new Uint8Array())).toBeNull()
+  })
+
+  it('skips fields a later writer appended to a record', () => {
+    // count 1, group gap, config 1, length, then the known fields and two more bytes.
+    const rest = [0, 1, 7, 0, 0, 0, 0, 1, 1, 5, 6]
+    const body = Uint8Array.of(1, 10, 1, rest.length, ...rest)
+    const read = decodeObjectStore(Uint8Array.of(OBJECT_STORE_FORMAT, ...deflate(body)))
+    expect(read).toEqual([
+      {
+        group: 10,
+        config: 1,
+        family: 1,
+        gadget: 7,
+        x: 0,
+        y: 0,
+        z: 0,
+        state: 0,
+        at: 1,
+        hand: false,
+      },
+    ])
+  })
+
+  it('fits a scene past its record limit by dropping the oldest', () => {
+    const many = Array.from({ length: OBJECT_LIMITS.perScene + 3 }, (_, i) =>
+      rec(i + 1, { at: T + i }),
+    )
+    const fitted = fitObjectScene(many)!
+    expect(fitted.trimmed).toBe(3)
+    expect(fitted.records).toHaveLength(OBJECT_LIMITS.perScene)
+    expect(fitted.records[0]!.config).toBe(4)
+  })
+})
+
+describe('the merge', () => {
+  const upload = (...tuples: unknown[][]) => readObjects({ seen: tuples })!
+
+  it('is idempotent, and the newest sighting wins in any order', () => {
+    const older = upload(tuple(1, 1, 0, T), tuple(2, 3, 0, T))
+    const newer = upload(tuple(1, 1, 203, T + 60))
+    const a = mergeObjects(mergeObjects(new Map(), older).store, newer).store
+    const b = mergeObjects(mergeObjects(new Map(), newer).store, older).store
+    expect(a).toEqual(b)
+    expect(a.get(3)!.map((r) => [r.config, r.state])).toEqual([
+      [1, 203],
+      [2, 0],
+    ])
+    expect(mergeObjects(a, newer).store).toEqual(a)
+    expect(mergeObjects(a, older).store).toEqual(a)
+  })
+
+  it('a newer not-done sighting ends a hand clear; an older one does not', () => {
+    const store: ObjectStore = mergeObjects(new Map(), upload(tuple(1, 1, 0, T))).store
+    const cleared: ObjectStore = new Map([[3, [clearObject(store.get(3)![0]!, T + 100)!]]])
+    expect(mergeObjects(cleared, upload(tuple(1, 1, 0, T + 50))).store.get(3)![0]!.hand).toBe(true)
+    const again = mergeObjects(cleared, upload(tuple(1, 1, 0, T + 200))).store.get(3)![0]!
+    expect(again.hand).toBe(false)
+    expect(recordUnmarks(again)).toBe(true)
+  })
+
+  it('joins by a total order: at an equal time, a hand clear, then the higher state', () => {
+    const seen = rec(1)
+    const hand = rec(1, { hand: true })
+    expect(joinObject(seen, hand)).toBe(hand)
+    expect(joinObject(hand, seen)).toBe(hand)
+    expect(joinObject(rec(1, { state: 203 }), rec(1))).toEqual(rec(1, { state: 203 }))
+  })
+
+  it('places scene 0 objects by their group, and moves waiting ones once known', () => {
+    const first = mergeObjects(new Map(), upload(tuple(1, 6, 0, T, [], 0))).store
+    expect([...first.keys()]).toEqual([0])
+    const later = mergeObjects(first, upload(tuple(2, 6, 0, T, [], 3))).store
+    expect(later.get(0)).toEqual([])
+    expect(later.get(3)!.map((r) => r.config)).toEqual([1, 2])
+    // The same upload's own group places it at once.
+    const both = mergeObjects(new Map(), upload(tuple(1, 6, 0, T, [], 0), tuple(2, 6, 0, T, [], 3)))
+    expect(both.store.get(3)!.map((r) => r.config)).toEqual([1, 2])
+  })
+
+  it('drops scenes past the limits and counts them', () => {
+    const big = mergeObjects(new Map(), upload(tuple(1, 6, 0, T, [], OBJECT_LIMITS.maxScene + 1)))
+    expect(big.dropped).toBe(1)
+    expect(big.store.size).toBe(0)
+    const store: ObjectStore = new Map(
+      Array.from({ length: OBJECT_LIMITS.scenes }, (_, i) => [i + 1, [rec(1)]]),
+    )
+    const full = mergeObjects(store, upload(tuple(1, 6, 0, T, [], 500), tuple(2, 6, 0, T, [], 1)))
+    expect(full.dropped).toBe(1)
+    expect(full.store.has(500)).toBe(false)
+    expect(full.store.get(1)).toHaveLength(2)
+  })
+
+  it('fingerprints the same upload the same way', async () => {
+    const a = await objectsFingerprint(upload(tuple(1, 1)))
+    expect(a).toBe(await objectsFingerprint(upload(tuple(1, 1))))
+    expect(a).not.toBe(await objectsFingerprint(upload(tuple(1, 1, 203))))
+  })
+})
+
+describe('the contract fixture (Capture writes it, byte for byte here)', () => {
+  it('reads `upload`: every tuple, the 11th element skipped, scene 0 kept for the store', () => {
+    const good = normalizeGood(fixture.upload)
+    const seen = good.objects!.seen
+    expect(seen.map((o) => [o.scene, o.config, o.family, o.state])).toEqual([
+      [0, 11007, 6, 0],
+      [3, 5011, 1, 0],
+      [3, 5012, 2, 201],
+      [3, 7009, 3, 902],
+      [3, 755001, 4, 202],
+      [3, 755004, 5, 0],
+      [3, 756002, 7, 0],
+    ])
+    expect(seen[4]).toEqual({
+      scene: 3,
+      group: 133309755,
+      config: 755001,
+      gadget: 70330228,
+      x: -1840.25,
+      y: 96,
+      z: 3120.5,
+      state: 202,
+      time: 1796000040,
+      family: 4,
+    })
+    // Not done: all but the lit monument (201).
+    expect(seen.map((o) => objectNotDone(o.family, o.state))).toEqual([
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+    ])
+    // The scene 0 rock pile waits on scene 0 (no other entry of its group has a scene).
+    const { store } = mergeObjects(new Map(), good.objects!)
+    expect(store.get(0)!.map((r) => r.config)).toEqual([11007])
+    expect(store.get(3)).toHaveLength(6)
+  })
+
+  it('reads `live`: the court brought home later ends its unmarking', () => {
+    const first = mergeObjects(new Map(), normalizeGood(fixture.upload).objects!).store
+    const live = readObjects(fixture.live.gi_objects)!
+    expect(live.seen).toHaveLength(1)
+    const after = mergeObjects(first, live).store
+    const court = after.get(3)!.find((r) => r.config === 5011)!
+    expect(court).toMatchObject({ state: 203, at: 1796000300 })
+    expect(recordUnmarks(court)).toBe(false)
+  })
+
+  it('leaves `off` without objects, and refuses `tooShort` (9 elements)', () => {
+    const off = normalizeGood(fixture.off)
+    expect(off.objects).toBeUndefined()
+    expect(off.off).toEqual(['gi_objects'])
+    expect(readObjects(fixture.tooShort.gi_objects)).toBeNull()
+    const short = normalizeGood(fixture.tooShort)
+    expect(short.objects).toBeUndefined()
+    expect(short.off).toEqual([])
+  })
+})

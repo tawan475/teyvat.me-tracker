@@ -603,6 +603,12 @@ export interface Good {
    */
   gi_chests?: { seen?: unknown[][]; opened?: unknown[][] }
   /**
+   * The allow-listed world objects one login showed (Capture, gi-objects
+   * contract v1: tuples, see map-objects.ts). Uploads only: merged into the
+   * account's object store, never kept in a snapshot or written into an export.
+   */
+  gi_objects?: { seen?: unknown[][] }
+  /**
    * Teyvat.me Capture's upload switches that are off (parts/off.ts names;
    * [] = everything shared). Only on uploads; the tracker keeps it in the
    * snapshot's meta and never writes it into an export.

@@ -458,6 +458,31 @@ ChestOpened = [scene, group, config, tier, x, y, z, time, gadget?, drops?, ...la
     note: 'A tuple may grow: read the first 8 numbers and skip what follows that you do not expect; fewer than 8 is invalid. Drops are absent when unknown, never []. The whole key is absent when the switch is off (then gi_off names gi_chests) or nothing was seen this login; the switch is on by default. Each list is left out when empty. The tracker merges it into the account’s chests on the map (the newest sighting or opening of each chest wins) and never stores it with the snapshot or writes it back in an export. Never in Capture’s local files or live batches. Between snapshots, when the upload answer has upload.liveChests, Capture also sends new and changed entries to POST /api/irminsul/chests as {uid?, session?, gi_chests} (Bearer or x-import-key), answered {stored: n}.',
   },
   {
+    key: 'gi_objects',
+    uploadsOnly: true,
+    what: 'The allow-listed world objects this login showed in the player’s own world, with the game’s raw state: the map takes a wrong Found mark off one Capture saw not done.',
+    shape: `{
+  seen?: ObjectSeen[]   // by scene, group, config; at most 4,000 (newest kept)
+}
+ObjectSeen = [scene, group, config, gadget, x, y, z, state, time, family, ...later]
+// scene: 3 Teyvat, 5, 6, 7, 11, 101…; 0 when Capture did not know it
+// group, config: the object's identity
+// gadget: its gadget id
+// x, y, z: game units, 2 decimals (y is height)
+// state: the raw gadget state last seen, 0-65535
+// time: when it was seen in that state (unix s)
+// family: 1 Seelie court, 2 elemental monument, 3 torch puzzle,
+//         4 desert hourglass, 5 time trial starter, 6 rock pile,
+//         7 sand pile (buried chest); later families append numbers`,
+    example: {
+      seen: [
+        [3, 133002011, 11001, 70710006, 1203.5, 210.25, -4410.75, 0, 1796000000, 1],
+        [3, 133002011, 11004, 70330227, 1212, 209, -4400.5, 203, 1796000120, 4],
+      ],
+    } satisfies NonNullable<Leyline['gi_objects']>,
+    note: 'A tuple may grow: read the first 10 numbers and skip the rest; fewer than 10 is invalid; a family you do not know is skipped. "Not done" per family: 1 state 0 (201 is in between); 2 state 0; 3 state 0 or 901-903; 4 state 0, 201 or 202; 5 state 0; 6 and 7 any state (present = not done). Every other state says nothing, and nothing here ever marks a point found. The whole key is absent when the switch is off (then gi_off names gi_objects) or nothing was seen this login; the switch is on by default. The tracker merges it into the account’s objects on the map (the newest sighting of each object wins) and never stores it with the snapshot or writes it back in an export. Never in Capture’s local files or live batches. Between snapshots, when the upload answer has upload.liveObjects, Capture also sends it to POST /api/irminsul/chests as {uid?, session?, gi_chests?, gi_objects?} (a bad gi_objects list is a 400 invalid_objects), answered {stored: n} counting both.',
+  },
+  {
     key: 'gi_off',
     uploadsOnly: true,
     what: 'The parts this capture did not share. On a Capture upload, [] = everything shared and absent = an older Capture.',
@@ -480,7 +505,8 @@ GiOffPart =
   | 'gi_teapot'           // also gi_tasks.realm and the bag count materials.RealmCurrency
   | 'gi_events'
   | 'gi_miliastra'
-  | 'gi_chests'           // uploads only; never in a snapshot or an export`,
+  | 'gi_chests'           // uploads only; never in a snapshot or an export
+  | 'gi_objects'          // uploads only; never in a snapshot or an export`,
     example: ['gi_player.numbers', 'gi_teapot'] satisfies NonNullable<Leyline['gi_off']>,
     note: 'Capture leaves the key of a part named here out of its upload, so an absent key is "not shared", not "empty". A file exported from the tracker carries gi_off only when it names a part, so absent there can also mean everything was shared; the export keeps an empty characters, weapons, artifacts or materials beside it. Never in Capture’s local files or live batches.',
   },

@@ -10,9 +10,11 @@
  * - `POST /api/irminsul/attach` (Capture 1.17.21, @gdt/shared live/attach):
  *   the endgame parts the game sends only when a screen is opened, written
  *   into the session's newest snapshot (services/attach).
- * - `POST /api/irminsul/chests` (gi-chests contract, addition 2): new and
- *   changed `gi_chests` entries between snapshots, merged into the account's
- *   chests on the map at once (services/map-chests), never journaled.
+ * - `POST /api/irminsul/chests` (gi-chests contract, addition 2; gi-objects
+ *   contract v1): new and changed `gi_chests` entries and `gi_objects`
+ *   sightings between snapshots, merged into the account's chests and world
+ *   objects on the map at once (services/map-chests, map-objects), never
+ *   journaled.
  * - `GET/DELETE /api/accounts/:id/live` and `/points` (`liveAccounts`): the
  *   owner's journal and chart points, and deleting them.
  */
@@ -24,6 +26,7 @@ import {
   goodDeltaSchema,
   normalizeChests,
   normalizeEndgame,
+  readObjects,
   type AttachResponse,
   type LiveChangesResponse,
   type LiveChestsResponse,
@@ -43,6 +46,7 @@ import {
   listenerOf,
   listenerStatement,
   notifyAccount,
+  type Listener,
   notifyAccountLater,
   tellLiveBatch,
 } from '../services/live'
@@ -58,6 +62,7 @@ import {
 } from '../services/live-sync'
 import { utcDay } from '../services/upload-limits'
 import { liveChestsTakenAt, mergeChestsAlone } from '../services/map-chests'
+import { mergeObjectsAlone } from '../services/map-objects'
 import { onMapDb, requireMapDb } from '../services/map-db'
 
 /** The request body as text, refused past `max` bytes (gzip allowed). */
@@ -260,15 +265,23 @@ liveChanges.post('/chests', async (c) => {
     throw new ApiError(400, 'invalid_json', 'The chest send is not valid JSON')
   }
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new ApiError(400, 'invalid_chests', 'Expected {uid?, session?, gi_chests}')
+    throw new ApiError(400, 'invalid_chests', 'Expected {uid?, session?, gi_chests?, gi_objects?}')
   }
   const body = input as Record<string, unknown>
   const uid = chestsUid(body.uid)
   if (uid === null) throw new ApiError(400, 'invalid_uid', 'uid is a UID number')
+  // gi_objects (contract v1, "Limits"): a bad list refuses the send, before anything is merged.
+  const objects = body.gi_objects === undefined ? null : readObjects(body.gi_objects)
+  if (body.gi_objects !== undefined && !objects) {
+    throw new ApiError(400, 'invalid_objects', 'gi_objects is {seen: [[scene, group, config, …]]}')
+  }
   const account = chestsAccount(owner, uid)
   // The reader the import uses: a bad list is dropped, never the request.
   const chests = normalizeChests(body.gi_chests)
-  const stored = (chests?.seen?.length ?? 0) + (chests?.opened?.length ?? 0)
+  const stored =
+    (chests?.seen?.length ?? 0) + (chests?.opened?.length ?? 0) + (objects?.seen.length ?? 0)
+  let changed = false
+  let listener: Listener[] | undefined
   if (chests) {
     const merged = await onMapDb(() =>
       mergeChestsAlone(
@@ -280,15 +293,19 @@ liveChanges.post('/chests', async (c) => {
         { bump: false },
       ),
     )
-    // The account's open maps re-read the chests (after the answer, never failing it).
-    if (merged.changed) {
-      notifyAccount(
-        c,
-        merged.listener,
-        { type: 'map', accountId: account.id },
-        uploaderUserId(owner),
-      )
-    }
+    changed ||= merged.changed
+    listener = merged.listener
+  }
+  if (objects && objects.seen.length > 0) {
+    const merged = await onMapDb(() =>
+      mergeObjectsAlone(map, meter.wrap(c.env.DB), account.id, objects),
+    )
+    changed ||= merged.changed
+    listener ??= merged.listener
+  }
+  // The account's open maps re-read the chests and objects (after the answer, never failing it).
+  if (changed) {
+    notifyAccount(c, listener, { type: 'map', accountId: account.id }, uploaderUserId(owner))
   }
   meter.report(c)
   return c.json<LiveChestsResponse>({ stored })

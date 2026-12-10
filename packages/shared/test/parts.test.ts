@@ -132,8 +132,10 @@ describe('gi_off', () => {
     }
   })
 
-  it('has seventeen switches and twelve removable parts: the characters cover their extras', () => {
-    expect(OFF_SWITCHES).toHaveLength(17)
+  it('has eighteen switches and twelve removable parts: the characters cover their extras', () => {
+    expect(OFF_SWITCHES).toHaveLength(18)
+    // gi_objects (the 18th, 2026-12-10) is in no snapshot and no removable part.
+    expect(partOfSwitch('gi_objects')).toBeNull()
     expect(REMOVABLE_PARTS).toHaveLength(12)
     // Friendship and EXP belong to Characters: no switch and no part of their own.
     expect(OFF_SWITCHES).not.toContain('gi_characters')
@@ -162,6 +164,7 @@ describe('gi_off', () => {
       'gi_events',
       'gi_miliastra',
       'gi_chests',
+      'gi_objects',
     ])
     const tail = (off: string[]) => [...encodeSnapshotMeta({ ...META, off }).slice(-off.length)]
     expect(tail(['gi_player.numbers', 'gi_achievements', 'gi_miliastra'])).toEqual([6, 8, 17])
@@ -171,6 +174,15 @@ describe('gi_off', () => {
       'gi_chests',
     ])
     expect(offOfMask(offMask(['gi_chests']))).toEqual(['gi_chests'])
+    // gi_objects (the 18th switch, 2026-12-10) is appended: position 19.
+    expect(tail(['gi_objects'])).toEqual([19])
+    expect(
+      decodeSnapshotMeta(encodeSnapshotMeta({ ...META, off: ['gi_chests', 'gi_objects'] })).off,
+    ).toEqual(['gi_chests', 'gi_objects'])
+    expect(offOfMask(offMask(['gi_objects', 'characters']))).toEqual(['characters', 'gi_objects'])
+    // A meta written before it was known (the name spelled out, code 0) still reads back.
+    const spelled = encodeSnapshotMeta({ ...META, off: ['gi_newer_switch'] })
+    expect(decodeSnapshotMeta(spelled).off).toEqual(['gi_newer_switch'])
     // Written while `gi_characters` was a switch: position 7 still reads back
     // as that name, which the tracker now treats like any name it does not know.
     const old = encodeSnapshotMeta({ ...META, off: ['characters', 'gi_characters'] })

@@ -138,6 +138,11 @@ export const GOOD_LIMITS = {
   chestsSeen: 5_000,
   chestsOpened: 2_000,
   chestDropPairs: 32,
+  /**
+   * gi_objects (contract v1, map-objects.ts): world objects one login showed,
+   * the writer's own cap; past it the list is dropped (never the upload).
+   */
+  objects: 4_000,
   /** UTF-16 units of a deck or team name the player typed. */
   playerText: 100,
   /** An artifact has at most 4 substats (and unactivated ones). */

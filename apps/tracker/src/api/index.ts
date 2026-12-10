@@ -35,6 +35,8 @@ import type {
   LivePointsResponse,
   MapChestsPatchResponse,
   MapChestsResponse,
+  MapObjectsPatchResponse,
+  MapObjectsResponse,
   MapPoolChestResponse,
   MapPoolResponse,
   MapMarksImportResponse,
@@ -489,6 +491,22 @@ export const api = {
     isDemoAccount(id)
       ? demoRead<MapChestsResponse>('map-chests')
       : requestJson<MapChestsResponse>(accountRead(id, 'map-chests')),
+  /**
+   * The world objects Capture saw on the map, one blob per scene
+   * (`@gdt/shared` map-objects.ts). The demo has none.
+   */
+  mapObjects: (id: number) =>
+    isDemoAccount(id)
+      ? Promise.resolve<MapObjectsResponse>({ scenes: {} })
+      : requestJson<MapObjectsResponse>(accountRead(id, 'map-objects')),
+  /** "Mark found" over objects that kept a marker unmarked: they stop unmarking it. */
+  clearMapObjects: (id: number, body: { scene: number; objects: [number, number][] }) =>
+    accountWrite(id, () =>
+      requestJson<MapObjectsPatchResponse>(`/api/accounts/${id}/map-objects`, {
+        method: 'PATCH',
+        json: body,
+      }),
+    ),
   /** The shared chest figures of a map scene ("From players"): public, cached an hour. */
   mapPool: (scene: number) => requestJson<MapPoolResponse>(`/api/map/pool/${scene}`),
   /** One chest's shared figures and what its openings gave (`chest` = `group:config`). */

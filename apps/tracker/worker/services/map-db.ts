@@ -1,6 +1,7 @@
 /**
  * The `gdt-map` database (binding MAP_DB, schema db/map-schema.ts;
- * docs/plans/database-growth.md): the map's found marks, Capture's chests
+ * docs/plans/database-growth.md): the map's found marks, Capture's chests and
+ * world objects
  * and the import id table. It has no foreign keys into `gdt`, so:
  * - every path that deletes accounts deletes their rows here by hand, after
  *   the main delete (an account delete, a user delete, staff deletes);
@@ -23,11 +24,11 @@ export function mapDb(env: Env): D1Database | null {
 
 /**
  * What this site's snapshot routes announce (`upload` in verify-key, whoami
- * and the import answer): `liveChests` only where `gdt-map` is bound, since
- * `POST /api/irminsul/chests` answers 503 without it.
+ * and the import answer): `liveChests` and `liveObjects` only where `gdt-map`
+ * is bound, since `POST /api/irminsul/chests` answers 503 without it.
  */
 export function uploadSupport(env: Env): UploadSupport {
-  return mapDb(env) ? { ...UPLOAD_SUPPORT, liveChests: true } : UPLOAD_SUPPORT
+  return mapDb(env) ? { ...UPLOAD_SUPPORT, liveChests: true, liveObjects: true } : UPLOAD_SUPPORT
 }
 
 const mapUnavailable = () =>
@@ -77,15 +78,19 @@ export async function mapListeners(
 
 /**
  * Everything `gdt-map` keeps for these accounts (accounts or their users
- * deleted): the marks, and the chest rows with their part taken out of the
- * shared figures (services/map-pool.ts `deleteChestRows`).
+ * deleted): the marks, the world objects, and the chest rows with their part
+ * taken out of the shared figures (services/map-pool.ts `deleteChestRows`).
  */
 export async function deleteMapData(map: D1Database | null, accountIds: number[]): Promise<void> {
   if (!map || accountIds.length === 0) return
+  const ids = JSON.stringify(accountIds)
   await deleteChestRows(map, accountIds, [
     map
       .prepare('DELETE FROM map_marks WHERE account_id IN (SELECT value FROM json_each(?1))')
-      .bind(JSON.stringify(accountIds)),
+      .bind(ids),
+    map
+      .prepare('DELETE FROM map_objects WHERE account_id IN (SELECT value FROM json_each(?1))')
+      .bind(ids),
   ])
 }
 
@@ -115,13 +120,15 @@ export async function sweepMapOrphans(
     const top = await map
       .prepare(
         `SELECT max(a) AS top FROM (SELECT max(account_id) AS a FROM map_marks
-           UNION ALL SELECT max(account_id) FROM map_chests)`,
+           UNION ALL SELECT max(account_id) FROM map_chests
+           UNION ALL SELECT max(account_id) FROM map_objects)`,
       )
       .first<{ top: number | null }>()
     from = Math.floor(Math.random() * ((top?.top ?? 0) + 1))
   }
   // UNION: each account once, whichever table holds it.
-  const ids = `SELECT account_id FROM map_marks UNION SELECT account_id FROM map_chests`
+  const ids = `SELECT account_id FROM map_marks UNION SELECT account_id FROM map_chests
+    UNION SELECT account_id FROM map_objects`
   const [after, before] = await map.batch<{ account_id: number }>([
     map
       .prepare(`SELECT account_id FROM (${ids}) WHERE account_id >= ?1 ORDER BY 1 LIMIT ?2`)

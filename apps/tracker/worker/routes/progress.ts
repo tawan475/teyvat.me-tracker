@@ -22,6 +22,7 @@ import {
   achievementMarksPatch,
   anecdoteMarksPatch,
   mapChestsPatch,
+  mapObjectsPatch,
   mapMarksImport,
   mapMarksPatch,
   plannerStatePatch,
@@ -33,6 +34,8 @@ import {
   type CurrentOverride,
   type MapChestsPatchResponse,
   type MapChestsResponse,
+  type MapObjectsPatchResponse,
+  type MapObjectsResponse,
   type MapMarksImportResponse,
   type MapMarksPatchResponse,
   type MapMarksResponse,
@@ -55,6 +58,7 @@ import { assertAccount, loadAccount } from '../services/accounts'
 import { changeMapChest, chestsUpdatedAt, readMapChests } from '../services/map-chests'
 import { onMapDb, requireMapDb } from '../services/map-db'
 import { changeMapMarks, readMapMarks } from '../services/map-marks'
+import { clearMapObjects, objectsUpdatedAt, readMapObjects } from '../services/map-objects'
 import { importMapMarks } from '../services/map-marks-import'
 import {
   AT_SQL,
@@ -522,6 +526,48 @@ export const progress = new Hono<AppEnv>()
       )
     }
     return c.json<MapChestsPatchResponse>(answer)
+  })
+
+  /**
+   * The world objects Capture saw on the map, one blob per scene
+   * (services/map-objects.ts): they only take wrong Found marks off
+   * markers. The ETag names the data version and the store's newest change.
+   */
+  .get('/:id/map-objects', async (c) => {
+    const id = idParam(c, 'id')
+    const meter = new D1Meter()
+    const account = await loadAccount(getDb(c.env.DB), c.get('userId'), id, 'view')
+    const map = meter.wrap(requireMapDb(c.env))
+    const answer = await onMapDb(() => readMapObjects(map, id))
+    meter.report(c)
+    const cached = checkEtag(c, accountEtag(account, `map-objects.${objectsUpdatedAt(answer)}`))
+    if (cached) return cached
+    return c.json<MapObjectsResponse>(answer)
+  })
+
+  /**
+   * "Mark found" on a marker that objects Capture saw not done kept
+   * unmarked: those objects stop unmarking it until a newer sighting
+   * (objects the store does not have are skipped).
+   */
+  .patch('/:id/map-objects', async (c) => {
+    const id = idParam(c, 'id')
+    const body = await parseJson(c, mapObjectsPatch)
+    const meter = new D1Meter()
+    const d1 = meter.wrap(c.env.DB)
+    await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
+    const map = meter.wrap(requireMapDb(c.env))
+    const { answer, listeners } = await onMapDb(() => clearMapObjects(map, d1, id, body))
+    meter.report(c)
+    if (listeners) {
+      notifyAccount(
+        c,
+        listeners,
+        { type: 'planner', accountId: id, ...senderTab(c) },
+        c.get('userId'),
+      )
+    }
+    return c.json<MapObjectsPatchResponse>(answer)
   })
 
   .get('/:id/quest-marks', async (c) => {

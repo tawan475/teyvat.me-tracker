@@ -16,6 +16,7 @@
     "./leyline": "./src/leyline.ts",
     "./map-comments": "./src/map-comments.ts",
     "./map-marks": "./src/map-marks.ts",
+    "./map-objects": "./src/map-objects.ts",
     "./map-pool": "./src/map-pool.ts",
     "./oauth": "./src/oauth.ts",
     "./off": "./src/off.ts",

@@ -62,6 +62,7 @@ import { deleteLiveData, endJournalBehind, endJournalOn, liveDb } from '../servi
 import { deleteMapData, mapDb } from '../services/map-db'
 import { collectAccountBlobs } from '../services/maintenance'
 import { mergeChestsAfter } from '../services/map-chests'
+import { mergeObjectsAfter } from '../services/map-objects'
 import { countAccountParts, removeAccountPart } from '../services/remove-part'
 
 /** Work that must not hold the response (or fail it): logged under `label` when it fails. */
@@ -263,6 +264,10 @@ export const accounts = new Hono<AppEnv>()
     }
     // Capture's chests: merged after the answer, never able to fail it.
     mergeChestsAfter(c, id, prepared.good.chests, response.takenAt, {
+      userId: c.get('userId'),
+      quiet: c.req.header('x-gdt-live') === 'quiet',
+    })
+    mergeObjectsAfter(c, id, prepared.good.objects, {
       userId: c.get('userId'),
       quiet: c.req.header('x-gdt-live') === 'quiet',
     })

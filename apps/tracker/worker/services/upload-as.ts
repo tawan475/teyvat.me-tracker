@@ -29,6 +29,7 @@ import { snapshotFacts } from './alerts'
 import { anyListening, notifyAccount, notifyUser, tellAlertFacts } from './live'
 import { liveDb, liveUsage, openJournal } from './live-sync'
 import { mergeChestsAfter } from './map-chests'
+import { mergeObjectsAfter } from './map-objects'
 import { uploadSupport } from './map-db'
 
 export async function uploadAs(
@@ -169,6 +170,8 @@ async function store(
   }
   // Capture's chests: merged after the answer, never able to fail it.
   mergeChestsAfter(c, account.id, result.prepared.good.chests, response.takenAt, { userId })
+  // And its world objects (gi_objects), the same way.
+  mergeObjectsAfter(c, account.id, result.prepared.good.objects, { userId })
   stages?.lap('after')
   stages?.done(meter, { status: response.status })
   return c.json<ImportResponse>(

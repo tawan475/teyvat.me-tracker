@@ -48,8 +48,9 @@ export function withoutDropped(good: NormalizedGood): NormalizedGood {
 /**
  * Whether a live change is to a dropped field (it is then not stored).
  * `gi_chests` too: chests ride on snapshots only (merged into the chest
- * store, chests.ts), so a journal never holds them. `gi_achievement_counts`
- * too: Capture sends it with snapshots only (contract v1).
+ * store, chests.ts), so a journal never holds them; `gi_objects` likewise
+ * (map-objects.ts). `gi_achievement_counts` too: Capture sends it with
+ * snapshots only (contract v1).
  */
 export function isDroppedChange(change: DeltaChange): boolean {
   const [root, field] = change[1]
@@ -57,6 +58,7 @@ export function isDroppedChange(change: DeltaChange): boolean {
     root === 'gi_events' ||
     root === 'gi_miliastra' ||
     root === 'gi_chests' ||
+    root === 'gi_objects' ||
     root === 'gi_achievement_counts'
   )
     return true

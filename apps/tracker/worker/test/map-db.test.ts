@@ -45,7 +45,7 @@ async function createAccount(client: Client) {
   })
 }
 
-/** A found mark and a stored chest for the account, written straight into gdt-map. */
+/** A found mark, a stored chest and a world object row for the account, written straight into gdt-map. */
 async function seedMap(accountId: number): Promise<void> {
   await env.MAP_DB.batch([
     env.MAP_DB.prepare(
@@ -55,14 +55,19 @@ async function seedMap(accountId: number): Promise<void> {
       `INSERT INTO map_chests (account_id, scene, data, count, opened, updated_at)
        VALUES (?1, 3, x'00', 0, 0, 1)`,
     ).bind(accountId),
+    env.MAP_DB.prepare(
+      `INSERT INTO map_objects (account_id, scene, data, count, updated_at)
+       VALUES (?1, 3, x'00', 0, 1)`,
+    ).bind(accountId),
   ])
 }
 
-/** gdt-map rows the account still has (marks + chests). */
+/** gdt-map rows the account still has (marks + chests + world objects). */
 async function mapRows(accountId: number): Promise<number> {
   const row = await env.MAP_DB.prepare(
     `SELECT (SELECT count(*) FROM map_marks WHERE account_id = ?1)
-          + (SELECT count(*) FROM map_chests WHERE account_id = ?1) AS n`,
+          + (SELECT count(*) FROM map_chests WHERE account_id = ?1)
+          + (SELECT count(*) FROM map_objects WHERE account_id = ?1) AS n`,
   )
     .bind(accountId)
     .first<{ n: number }>()
@@ -85,12 +90,12 @@ describe('deleting accounts and users clears gdt-map', () => {
     const other = (await createAccount(client)).account
     await seedMap(account.id)
     await seedMap(other.id)
-    expect(await mapRows(account.id)).toBe(2)
+    expect(await mapRows(account.id)).toBe(3)
     const gone = await client.fetch(`/api/accounts/${account.id}`, { method: 'DELETE' })
     expect(gone.status).toBe(204)
     expect(await mapRows(account.id)).toBe(0)
     // The user's other account keeps its rows.
-    expect(await mapRows(other.id)).toBe(2)
+    expect(await mapRows(other.id)).toBe(3)
   })
 
   it('on a user deleting themselves', async () => {
@@ -107,7 +112,7 @@ describe('deleting accounts and users clears gdt-map', () => {
     expect(response.status).toBe(204)
     expect(await mapRows(first.id)).toBe(0)
     expect(await mapRows(second.id)).toBe(0)
-    expect(await mapRows(theirs.id)).toBe(2)
+    expect(await mapRows(theirs.id)).toBe(3)
   })
 
   it('on staff deleting a user, and staff deleting an account', async () => {
@@ -133,7 +138,7 @@ describe('deleting accounts and users clears gdt-map', () => {
     })
     expect(gone.status).toBe(204)
     expect(await mapRows(dropped.id)).toBe(0)
-    expect(await mapRows(kept.id)).toBe(2)
+    expect(await mapRows(kept.id)).toBe(3)
   })
 
   it('keeps an account, its marks and its chests through a staff purge of its snapshots', async () => {
@@ -150,7 +155,7 @@ describe('deleting accounts and users clears gdt-map', () => {
     })
     expect(purged.status).toBe(200)
     expect(((await purged.json()) as { deleted: number }).deleted).toBe(1)
-    expect(await mapRows(account.id)).toBe(2)
+    expect(await mapRows(account.id)).toBe(3)
   })
 })
 
@@ -176,7 +181,7 @@ describe('the nightly sweep of gdt-map', () => {
     expect(result.mapOrphans).toBeGreaterThanOrEqual(ghosts.length)
     expect(result.mapError).toBeUndefined()
     for (const id of ghosts) expect(await mapRows(id)).toBe(0)
-    expect(await mapRows(account.id)).toBe(2)
+    expect(await mapRows(account.id)).toBe(3)
     // Without gdt-map it does nothing and says so with a 0.
     expect((await runMaintenance(env.DB, Date.now(), { map: null })).mapOrphans).toBe(0)
   })
@@ -186,7 +191,7 @@ describe('the nightly sweep of gdt-map', () => {
     for (const id of ghosts) await seedMap(id)
     // Two at a time from the third: the third and fourth go first.
     await sweepMapOrphans(env.DB, env.MAP_DB, { limit: 2, from: 9_100_003 })
-    expect(await Promise.all(ghosts.map(mapRows))).toEqual([2, 2, 0, 0])
+    expect(await Promise.all(ghosts.map(mapRows))).toEqual([3, 3, 0, 0])
     // From past the end: wraps round to the lowest ids.
     await sweepMapOrphans(env.DB, env.MAP_DB, { limit: 10, from: 9_900_000 })
     expect(await Promise.all(ghosts.map(mapRows))).toEqual([0, 0, 0, 0])
@@ -223,6 +228,11 @@ describe('a site without gdt-map', () => {
       [
         `/api/accounts/${id}/map-chests`,
         { method: 'PATCH', json: { scene: 3, group: G, config: 1, opened: true } },
+      ],
+      [`/api/accounts/${id}/map-objects`, {}],
+      [
+        `/api/accounts/${id}/map-objects`,
+        { method: 'PATCH', json: { scene: 3, objects: [[G, 1]] } },
       ],
     ]
     for (const [path, init] of calls) {
@@ -418,6 +428,11 @@ describe('a gdt-map that fails', () => {
         `/api/accounts/${id}/map-chests`,
         { method: 'PATCH', json: { scene: 3, group: G, config: 1, opened: true } },
       ],
+      [`/api/accounts/${id}/map-objects`, {}],
+      [
+        `/api/accounts/${id}/map-objects`,
+        { method: 'PATCH', json: { scene: 3, objects: [[G, 1]] } },
+      ],
     ]
     for (const [path, init] of calls) {
       const response = await client.fetch(path, init)
@@ -447,7 +462,7 @@ describe('a gdt-map that fails', () => {
     await grantOwner(staff.me.id)
     const target = await signUp()
     const account = (await createAccount(target.client)).account
-    for (const path of ['map-marks', 'map-chests']) {
+    for (const path of ['map-marks', 'map-chests', 'map-objects']) {
       const response = await staff.client.fetch(`/api/staff/accounts/${account.id}/${path}`)
       expect(response.status, path).toBe(503)
       expect(((await response.json()) as { error: { code: string } }).error.code).toBe(

@@ -122,6 +122,7 @@ import {
   type DropItem,
   type OwnChestKey,
 } from '@/data/map-chests'
+import { objectGroups, objectOverrides, withoutUnmarked } from '@/data/map-objects'
 import { weaponInfo } from '@gdt/game-data/catalog'
 import { pinFill } from '@/data/map-pins'
 import { mapMarkUrl } from '@/data/map-host'
@@ -190,6 +191,7 @@ import MapRegionPanel from './MapRegionPanel.vue'
 import { useMapSettings } from './map-settings'
 import { useMapMarks } from './use-map-marks'
 import { loadDropItems, useMapChests } from './use-map-chests'
+import { useMapObjects } from './use-map-objects'
 import { useReadOnly } from '@/views/account/context'
 
 /**
@@ -303,6 +305,16 @@ const chests = useMapChests({
 const sceneChests = computed(() => {
   const scene = map.value?.scene
   return (scene === undefined ? undefined : chests.scenes.value.get(scene)) ?? []
+})
+/** The world objects the account's Capture saw (gi_objects): they only unmark markers. */
+const objects = useMapObjects({
+  account: () => props.account,
+  readOnly: () => inspectOnly || props.account?.access === 'viewer',
+})
+/** The account's stored objects on this map (empty signed out). */
+const sceneObjects = computed(() => {
+  const scene = map.value?.scene
+  return (scene === undefined ? undefined : objects.scenes.value.get(scene)) ?? []
 })
 
 const NO_INDEX: TileIndex = { mapId: '', has: () => false }
@@ -697,6 +709,11 @@ const neededGroups = computed(() => {
   }
   // The account's chests on this map are matched to the chests' and puzzles' markers.
   if (sceneChests.value.length) for (const g of CHEST_GROUPS) if (rail.has(g)) need.add(g)
+  // Its world objects seen not done, to the groups of their families' kinds.
+  const kinds = markerBase.value?.kinds.kinds
+  if (sceneObjects.value.length && kinds) {
+    for (const g of objectGroups(sceneObjects.value, kinds)) if (rail.has(g)) need.add(g)
+  }
   return [...need]
 })
 watch(
@@ -938,12 +955,36 @@ const ownGroup = computed(() => {
   if (group.length) fillAreas([group], [...mapMarkers.value.values()])
   return group
 })
-/** Found as the map shows it: the hand marks, the store deciding for its chests (D27). */
-const shownMarks = computed(() =>
-  shownFound(marks.found.value, matchedChests.value, chestMatch.value),
+/**
+ * Markers the account's world objects keep unmarked (data/map-objects.ts):
+ * marker number → those objects, matched over the loaded marker files.
+ */
+const objectUnmarks = computed(() =>
+  objectOverrides(
+    sceneObjects.value,
+    [...mapMarkers.value.values()],
+    markerBase.value?.kinds.kinds ?? [],
+  ),
 )
-/** Markers whose chest the store has closed (Capture or by hand): a bulk mark leaves them unmarked. */
-const capturedClosed = computed(() => closedByCapture(matchedChests.value, chestMatch.value))
+/**
+ * Found as the map shows it: the hand marks, the store deciding for its
+ * chests (D27), and no marker an object Capture saw not done keeps unmarked.
+ */
+const shownMarks = computed(() =>
+  withoutUnmarked(
+    shownFound(marks.found.value, matchedChests.value, chestMatch.value),
+    objectUnmarks.value,
+  ),
+)
+/**
+ * Markers whose chest the store has closed (Capture or by hand), and those
+ * objects keep unmarked: a bulk mark leaves them unmarked.
+ */
+const capturedClosed = computed(() => {
+  const closed = closedByCapture(matchedChests.value, chestMatch.value)
+  if (!objectUnmarks.value.size) return closed
+  return new Set([...closed, ...objectUnmarks.value.keys()])
+})
 /** The canvas's kinds: the marker files' and the own chests'. */
 const canvasKinds = computed(() => {
   const base = markerBase.value?.kinds
@@ -1496,7 +1537,8 @@ const markerDetail = computed(() => {
           savedHere: false,
         }
       : {
-          found: marks.found.value.has(m.n),
+          // An object Capture saw not done keeps it unmarked, whatever the hand mark.
+          found: shownMarks.value.has(m.n),
           chest: kind.group === 'chests',
           canMark: marks.canMark.value,
           savedHere: props.frame === 'public' && !props.account,
@@ -1550,8 +1592,14 @@ function markSelected(found: boolean) {
   const m = selectedMarker.value
   if (!m) return
   const stored = storedChestOf(m.n)
-  if (stored && scene !== undefined) void chests.setOpened(scene, stored, found)
-  else marks.setFound(m.n, found)
+  if (stored && scene !== undefined) {
+    void chests.setOpened(scene, stored, found)
+    return
+  }
+  // Mark found over objects that kept it unmarked: they stop unmarking it until a newer sighting.
+  const unmarking = objectUnmarks.value.get(m.n)
+  if (found && unmarking && scene !== undefined) void objects.clear(scene, unmarking)
+  marks.setFound(m.n, found)
 }
 
 async function copyLink(event: MouseEvent) {

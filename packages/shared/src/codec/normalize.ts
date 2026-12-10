@@ -49,6 +49,7 @@ import { GOOD_LIMITS } from '../import'
 import { readCapture, type GiCapture } from '../live/capture'
 import { offBagKeys, readOff } from '../off'
 import { normalizeChests, type NormalizedChests } from '../chests'
+import { normalizeObjects, type NormalizedObjects } from '../map-objects'
 import { checkRolls, MAX_ROLLS_TEXT, readRollLists, rollsOrdered, type RollsText } from '../rolls'
 
 export interface ArtifactOccurrence {
@@ -111,6 +112,14 @@ export interface NormalizedGood {
    * when the file had none that passed, or its `gi_off` names `gi_chests`.
    */
   chests?: NormalizedChests
+  /**
+   * Teyvat.me Capture's `gi_objects` after the reader's rules
+   * (map-objects.ts): never stored in a section, never part of a hash,
+   * summary or export; the import merges it into the account's object store
+   * (`map_objects`). Absent when the file had none that passed, or its
+   * `gi_off` names `gi_objects`.
+   */
+  objects?: NormalizedObjects
   /**
    * The UID another scanner (GGScanner) writes as a GOOD extension,
    * `metadata.uid`, held to `gi_player.uid`'s range. Routing only: never
@@ -249,6 +258,10 @@ export function normalizeGood(input: unknown, options: NormalizeOptions = {}): N
   if (input.gi_chests !== undefined && !off?.includes('gi_chests')) {
     const chests = normalizeChests(input.gi_chests)
     if (chests) good.chests = chests
+  }
+  if (input.gi_objects !== undefined && !off?.includes('gi_objects')) {
+    const objects = normalizeObjects(input.gi_objects)
+    if (objects) good.objects = objects
   }
   checkKeys(good, options)
   checkWholeCapture(input, good)

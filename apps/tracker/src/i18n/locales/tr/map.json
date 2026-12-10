@@ -234,7 +234,7 @@
     },
     "s2": {
       "title": "İşareti de kaldırır",
-      "text": "Capture bir sandığı hâlâ kapalı görürse, sen işaretlemiş olsan bile harita onu yeniden {notOpened} gösterir."
+      "text": "Capture bir sandığı hâlâ kapalı görürse, sen işaretlemiş olsan bile harita onu yeniden {notOpened} gösterir. Tamamlanmamış gördüğü periler, Element Abideleri, Meşale Bulmacaları, kum saatleri, Zamana Karşı Mücadeleler, kaya yığınları ve gömülü sandıklar için de aynısı geçerli."
     },
     "s3": {
       "title": "Gerisini sen işaretle",

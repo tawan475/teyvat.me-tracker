@@ -345,7 +345,11 @@ describe('POST /api/irminsul/chests: who sends', () => {
         method: 'GET',
         headers: { 'x-import-key': importKey },
       }).then((r) => r.json() as Promise<VerifyKeyResponse>)
-    expect((await verify(direct)).upload).toEqual({ gzip: true, liveChests: true })
+    expect((await verify(direct)).upload).toEqual({
+      gzip: true,
+      liveChests: true,
+      liveObjects: true,
+    })
     expect((await verify(noMap)).upload).toEqual({ gzip: true })
     const bearer = await signInCapture(client)
     const whoami = (transport: typeof direct) =>
@@ -353,10 +357,14 @@ describe('POST /api/irminsul/chests: who sends', () => {
         method: 'GET',
         headers: { authorization: `Bearer ${bearer}` },
       }).then((r) => r.json() as Promise<IrminsulWhoami>)
-    expect((await whoami(direct)).upload).toEqual({ gzip: true, liveChests: true })
+    expect((await whoami(direct)).upload).toEqual({
+      gzip: true,
+      liveChests: true,
+      liveObjects: true,
+    })
     expect((await whoami(noMap)).upload).toEqual({ gzip: true })
     const imported = await upload(importKey, { seen: [seen(3, 1)] }, T)
-    expect(imported.upload).toEqual({ gzip: true, liveChests: true })
+    expect(imported.upload).toEqual({ gzip: true, liveChests: true, liveObjects: true })
   })
 
   it('is limited to 20 a minute per credential, never eating the live batches budget', async () => {

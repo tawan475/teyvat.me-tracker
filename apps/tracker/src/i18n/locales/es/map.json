@@ -216,5 +216,33 @@
   "route": {
     "link": "Ruta de recolección",
     "title": "Abre una ruta de recolección en {site}"
+  },
+  "help": {
+    "open": "Ayuda del mapa",
+    "title": "Ayuda del mapa",
+    "stepOf": "{n} / {total}",
+    "skip": "Omitir",
+    "back": "Volver",
+    "next": "Siguiente",
+    "done": "Entendido",
+    "capture": "Descargar Teyvat.me Capture",
+    "inGame": "En el juego",
+    "onMap": "En el mapa",
+    "s1": {
+      "title": "Capture marca lo que abres",
+      "text": "Con Teyvat.me Capture en tu cuenta, un cofre que abres en el juego pasa a {opened} aquí solo, con lo que obtuviste."
+    },
+    "s2": {
+      "title": "También desmarca",
+      "text": "Si Capture ve un cofre aún cerrado, el mapa vuelve a mostrarlo como {notOpened}, aunque lo hayas marcado."
+    },
+    "s3": {
+      "title": "Marca tú el resto",
+      "text": "Capture no lo ve todo: abre un punto y pulsa {mark}, usa {all} o importa tus marcas de HoYoLAB."
+    },
+    "s4": {
+      "title": "Mira lo que falta",
+      "text": "En el panel de una categoría, activa {hide} o {track}."
+    }
   }
 }

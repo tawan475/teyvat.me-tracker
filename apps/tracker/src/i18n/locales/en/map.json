@@ -216,5 +216,33 @@
   "route": {
     "link": "Farming route",
     "title": "Opens a farming route for it on {site}"
+  },
+  "help": {
+    "open": "Map help",
+    "title": "Map help",
+    "stepOf": "{n} / {total}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Got it",
+    "capture": "Get Teyvat.me Capture",
+    "inGame": "In game",
+    "onMap": "On the map",
+    "s1": {
+      "title": "Capture marks what you open",
+      "text": "With Teyvat.me Capture on your account, a chest you open in game turns {opened} here by itself, with what you got."
+    },
+    "s2": {
+      "title": "It unmarks too",
+      "text": "When Capture sees a chest still closed, the map shows it {notOpened} again, even if you marked it."
+    },
+    "s3": {
+      "title": "Mark the rest yourself",
+      "text": "Capture can't see everything: open a point and press {mark}, use {all}, or import your HoYoLAB marks."
+    },
+    "s4": {
+      "title": "See what is left",
+      "text": "In a category's panel, turn on {hide} or {track}."
+    }
   }
 }

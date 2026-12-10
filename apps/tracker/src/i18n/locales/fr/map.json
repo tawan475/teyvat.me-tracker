@@ -216,5 +216,33 @@
   "route": {
     "link": "Itinéraire de farm",
     "title": "Ouvre un itinéraire de farm sur {site}"
+  },
+  "help": {
+    "open": "Aide de la carte",
+    "title": "Aide de la carte",
+    "stepOf": "{n} / {total}",
+    "skip": "Passer",
+    "back": "Retour",
+    "next": "Suivant",
+    "done": "Compris",
+    "capture": "Obtenir Teyvat.me Capture",
+    "inGame": "En jeu",
+    "onMap": "Sur la carte",
+    "s1": {
+      "title": "Capture marque ce que vous ouvrez",
+      "text": "Avec Teyvat.me Capture sur votre compte, un coffre ouvert en jeu passe tout seul à {opened} ici, avec ce que vous avez obtenu."
+    },
+    "s2": {
+      "title": "Il retire aussi les marques",
+      "text": "Quand Capture voit un coffre encore fermé, la carte le remet à {notOpened}, même si vous l’aviez marqué."
+    },
+    "s3": {
+      "title": "Marquez le reste vous-même",
+      "text": "Capture ne voit pas tout : ouvrez un point et appuyez sur {mark}, utilisez {all} ou importez vos marques HoYoLAB."
+    },
+    "s4": {
+      "title": "Voir ce qui reste",
+      "text": "Dans le panneau d’une catégorie, activez {hide} ou {track}."
+    }
   }
 }

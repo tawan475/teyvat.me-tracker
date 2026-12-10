@@ -1,10 +1,36 @@
 <script setup lang="ts">
 import type { AccountResponse } from '@gdt/shared'
 import type { ChestRecord } from '@gdt/shared/chests'
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { ChevronDown, ChevronUp, Info, Layers, Minus, Plus } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, CircleHelp, Info, Layers, Minus, Plus } from 'lucide-vue-next'
+import { readJson, writeJson } from '@/lib/storage'
+import {
+  decodeMapState,
+  encodeMapState,
+  MAP_STATE_KEY,
+  mapStart,
+  startAllowsHelp,
+  startView,
+  stateOn,
+} from '@/data/map-local-state'
+import {
+  helpShownThisLoad,
+  MAP_HELP_KEY,
+  MAP_HELP_VERSION,
+  noteHelpShown,
+  shouldShowHelp,
+} from '@/data/map-help'
 import NotSharedStrip from '@/components/not-shared/NotSharedStrip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiError from '@/components/ui/UiError.vue'
@@ -33,6 +59,7 @@ import {
   stepLevel,
   toggleHideFound,
   type PointState,
+  type MapViewChange,
   type TileIndex,
 } from '@/data/map-model'
 import {
@@ -118,7 +145,6 @@ import {
   mapOfPoint,
   mapSea,
   menuGroups,
-  parsePointId,
   placeLine,
   placeParts,
   pointLink,
@@ -227,7 +253,18 @@ const hideBlock = computed(() => hideFoundBlock(props.account, progressKnown.val
 // ---- the map shown ------------------------------------------------------------------------
 
 const firstQuery = typeof route.query.m === 'string' ? route.query.m : null
+/**
+ * How the page opened (T24): a link naming a point or another map wins;
+ * else this device's remembered state (also after a reload, whose address
+ * the page wrote itself); else Mondstadt. The map itself follows the
+ * address, then the saved view (`mapView`, the account's when signed in);
+ * the remembered centre, floor and point apply only on their own map.
+ */
+const start = mapStart(route.query, decodeMapState(readJson<unknown>(MAP_STATE_KEY, null)))
 const mapId = ref<string>(firstQuery ?? settings.value.map)
+/** The remembered state for the map that opens, when it is that map's. */
+const restored = stateOn(start, mapId.value)
+const remembered = start.kind === 'restore' ? start.state : null
 const map = computed(() => {
   const maps = data.value?.maps ?? []
   return (
@@ -279,13 +316,17 @@ const index = computed(() => indexRes.data.value ?? NO_INDEX)
 const canvas = useTemplateRef<InstanceType<typeof MapCanvas>>('canvas')
 const zoomLevel = ref<number>(GAME_ZOOM.openLevel)
 const selected = ref<number | null>(null)
-const floor = ref<number | null>(null)
+const floor = ref<number | null>(restored?.floor ?? null)
 const groupId = ref<number | null>(null)
 const query = ref('')
 const menuOpen = ref(false)
-/** The rail's open flyout (desktop; the first group opens with the page), or the phone sheet's pick. */
-const flyout = ref<RailPick | null>('teleports')
-const sheetPick = ref<RailPick>('teleports')
+/**
+ * The rail's open flyout (desktop; the first group opens with the page), or
+ * the phone sheet's pick; both as this device left them (a group the map
+ * lacks falls back below).
+ */
+const flyout = ref<RailPick | null>(remembered ? remembered.flyout : 'teleports')
+const sheetPick = ref<RailPick>(remembered?.sheet ?? 'teleports')
 
 const pointById = computed(() => new Map((data.value?.points ?? []).map((p) => [p.id, p])))
 const selectedPoint = computed(() =>
@@ -324,28 +365,39 @@ function openPoint(point: MapPoint, centre: boolean) {
   floor.value = point.floor || null
 }
 
-// A link's point once the data is in (the canvas mounts with the data, so it can centre).
-const linked = parsePointId(route.query.p)
+/** A link's point (centred on), else the remembered selected point (its card reopens, the view stays). */
+const linked = start.kind === 'link' ? start.point : null
+const wantedPoint = linked ?? restored?.selected ?? null
+/** Set once the page has opened its view and wanted point: the address is written from then on. */
+const opened = ref(false)
+// Once the data is in (the canvas mounts with the data): the view the page opens at, then the
+// wanted point.
 watch(
   () => !!canvas.value && !!data.value,
   (ready) => {
-    if (!ready || linked === null) return
-    const point = pointById.value.get(linked)
-    if (point) openPoint(point, true)
+    if (!ready) return
+    const view = linked === null && map.value ? startView(start, map.value) : null
+    if (view) canvas.value?.centreOn(view.x, view.z, view.level)
+    const point = wantedPoint === null ? undefined : pointById.value.get(wantedPoint)
+    if (point) openPoint(point, linked !== null)
+    opened.value = true
   },
   { once: true },
 )
 
-/** A link's marker id while its groups are searched (`?p=` stays in the address meanwhile). */
-const linkPending = ref<number | null>(linked !== null && isMarkerId(linked) ? linked : null)
+/** A link's (or the remembered) marker id while its groups are searched (`?p=` stays in the address meanwhile). */
+const linkPending = ref<number | null>(
+  wantedPoint !== null && isMarkerId(wantedPoint) ? wantedPoint : null,
+)
 // The visitor picked something meanwhile: the link's marker is no longer wanted.
 watch(selected, (id) => {
   if (id !== null) linkPending.value = null
 })
 
-// The address names the map and the point (a link's marker until it is found or given up).
-watch([() => map.value?.id, selected, linkPending], ([id, point, pending]) => {
-  if (!id) return
+// The address names the map and the point (a link's marker until it is found or given up);
+// a built-in point's not before it is open, or a write naming no point could land after it.
+watch([() => map.value?.id, selected, linkPending, opened], ([id, point, pending, ready]) => {
+  if (!id || (!ready && pending === null)) return
   const query: Record<string, string> = { m: id }
   if (point !== null && !isOwnChest(markerNumber(point))) query.p = String(point)
   else if (pending !== null) query.p = String(pending)
@@ -1206,12 +1258,17 @@ const drawnMarkers = computed<MarkerGroup[]>(() => {
 })
 const markersCapped = ref(false)
 
-/** A marker from a link (`?p=`): its group found and loaded, its kind on for this visit, centred. */
-function openMarker(found: FoundMarker) {
+/**
+ * A marker from a link (`?p=`): its group found and loaded, its kind on for
+ * this visit, centred; the remembered one is not centred (the remembered view stays).
+ */
+function openMarker(found: FoundMarker, centre: boolean) {
   const m = map.value
   if (!m) return
   if (!markersOn.value.has(found.kind)) visitKinds.value = [...visitKinds.value, found.kind]
-  canvas.value?.centreOn(found.x, found.z, Math.min(zoomLevel.value, 3), m.id, sheetCover())
+  if (centre) {
+    canvas.value?.centreOn(found.x, found.z, Math.min(zoomLevel.value, 3), m.id, sheetCover())
+  }
   selected.value = markerId(found.n)
   floor.value = data.value ? markerFloorToShow(found.floor, data.value.floors) : null
 }
@@ -1241,7 +1298,7 @@ watch(
       map: map.value?.id,
     })
     if (linkPending.value === wanted) linkPending.value = null
-    if (found && still) openMarker(found)
+    if (found && still) openMarker(found, linked !== null)
   },
   { once: true },
 )
@@ -1283,9 +1340,9 @@ const regionAreas = computed(() =>
     : new Map<number, number[]>(),
 )
 /** The region picked last ("current", as in the game); null until one is, or on another map. */
-const currentRegion = ref<number | null>(null)
+const currentRegion = ref<number | null>(remembered?.region ?? null)
 const regionTab = ref<'teyvat' | 'other'>('teyvat')
-const regionsFolded = ref(false)
+const regionsFolded = ref(remembered?.folded ?? false)
 const regionsOpen = ref(false)
 watch(
   () => map.value?.id,
@@ -1530,6 +1587,95 @@ const zoomBy = (step: number) => (zoomLevel.value = stepLevel(zoomLevel.value, s
 const railGroup = computed(() => groupOf(flyout.value))
 const sheetGroup = computed(() => groupOf(sheetPick.value))
 const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
+
+// ---- this device's map state (T24) --------------------------------------------------------
+
+/** Where the view settled last (the canvas says so once a move ends), on which map. */
+const settledView = shallowRef<{ map: string; x: number; z: number; level: number } | null>(null)
+function onView(change: MapViewChange) {
+  const id = map.value?.id
+  if (id) settledView.value = { map: id, x: change.x, z: change.z, level: change.level }
+}
+/** Writes the state now (never before the canvas has settled once on this map). */
+function saveState() {
+  clearTimeout(saveTimer)
+  saveTimer = undefined
+  const view = settledView.value
+  if (!view || view.map !== map.value?.id) return
+  const n = selected.value === null ? null : markerNumber(selected.value)
+  const value = encodeMapState({
+    ...view,
+    floor: floor.value,
+    flyout: flyout.value,
+    sheet: sheetPick.value,
+    folded: regionsFolded.value,
+    region: currentRegion.value,
+    // The account's own chests have no lasting id: not kept. A marker still searched for is.
+    selected: selected.value !== null && !isOwnChest(n) ? selected.value : linkPending.value,
+  })
+  if (value) writeJson(MAP_STATE_KEY, value)
+}
+/** Saving waits for a quiet second (the canvas reports only settled views, never every frame). */
+const SAVE_AFTER_MS = 1000
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  [settledView, floor, flyout, sheetPick, regionsFolded, currentRegion, selected, linkPending],
+  () => {
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(saveState, SAVE_AFTER_MS)
+  },
+)
+const onPageHide = () => {
+  if (saveTimer !== undefined) saveState()
+}
+onMounted(() => window.addEventListener('pagehide', onPageHide))
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', onPageHide)
+  onPageHide()
+  clearTimeout(helpTimer)
+})
+
+// ---- the walk-through (T24) ---------------------------------------------------------------
+
+/** Loaded only when it opens: never in the page's first chunk or before the map paints. */
+const MapHelpDialog = defineAsyncComponent(() => import('./MapHelpDialog.vue'))
+const helpOpen = ref(false)
+/** Mounted from its first opening on, so closing it hands the focus back (the native dialog does). */
+const helpLoaded = ref(false)
+watch(helpOpen, (open) => {
+  if (open) helpLoaded.value = true
+})
+/** After the map's first paint, so it never holds the map up. */
+const HELP_AFTER_MS = 700
+let helpTimer: ReturnType<typeof setTimeout> | undefined
+/**
+ * Once per device, by itself (data/map-help.ts): not over a link to a point
+ * (the next plain open shows it) and never over another open dialog. The
+ * record is written when it opens, so a reload half way never shows it again.
+ */
+function helpByItself() {
+  const show = shouldShowHelp({
+    stored: readJson<unknown>(MAP_HELP_KEY, null),
+    shownThisLoad: helpShownThisLoad(),
+    linkToPoint: !startAllowsHelp(start),
+    dialogOpen:
+      menuOpen.value ||
+      regionsOpen.value ||
+      importOpen.value ||
+      !!document.querySelector('dialog[open]'),
+  })
+  if (!show) return
+  noteHelpShown()
+  writeJson(MAP_HELP_KEY, MAP_HELP_VERSION)
+  helpOpen.value = true
+}
+watch(
+  () => !!canvas.value && !!data.value,
+  (ready) => {
+    if (ready) helpTimer = setTimeout(helpByItself, HELP_AFTER_MS)
+  },
+  { once: true },
+)
 </script>
 
 <template>
@@ -1631,6 +1777,7 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             :track-point-kinds="trackPointKinds"
             :track-words="trackWords"
             @markers-capped="markersCapped = $event"
+            @view="onView"
             @edge-pick="onEdgePick"
             @select="onSelect"
             @floor-group="onFloorGroup"
@@ -1784,6 +1931,14 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
             >
               <Minus class="size-5" aria-hidden="true" />
             </UiIconButton>
+            <UiIconButton
+              :label="$t('map.help.open')"
+              aria-haspopup="dialog"
+              class="pointer-events-auto bg-surface-raised shadow-md"
+              @click="helpOpen = true"
+            >
+              <CircleHelp class="size-5" aria-hidden="true" />
+            </UiIconButton>
             <MapFloorPicker
               v-if="choices.length > 1"
               v-model="floor"
@@ -1901,6 +2056,8 @@ const teyvatName = computed(() => mapName(TEYVAT_MAP_ID))
       @close="importOpen = false"
       @imported="marks.reload()"
     />
+
+    <MapHelpDialog v-if="helpLoaded" :open="helpOpen" @close="helpOpen = false" />
 
     <UiModal :open="regionsOpen" :title="$t('map.regions')" sheet @close="regionsOpen = false">
       <MapRegionPanel

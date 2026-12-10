@@ -216,5 +216,33 @@
   "route": {
     "link": "파밍 루트",
     "title": "{site}에서 파밍 루트 열기"
+  },
+  "help": {
+    "open": "지도 도움말",
+    "title": "지도 도움말",
+    "stepOf": "{n} / {total}",
+    "skip": "건너뛰기",
+    "back": "뒤로",
+    "next": "다음",
+    "done": "확인",
+    "capture": "Teyvat.me Capture 받기",
+    "inGame": "게임 안",
+    "onMap": "지도 위",
+    "s1": {
+      "title": "Capture가 연 것을 표시합니다",
+      "text": "계정에 Teyvat.me Capture를 쓰면 게임에서 연 보물상자가 여기서 저절로 {opened}(으)로 바뀌고, 얻은 것도 보입니다."
+    },
+    "s2": {
+      "title": "표시를 지우기도 합니다",
+      "text": "Capture가 보물상자가 아직 닫혀 있는 것을 보면, 직접 표시했더라도 지도에 다시 {notOpened}(으)로 보입니다."
+    },
+    "s3": {
+      "title": "나머지는 직접 표시하세요",
+      "text": "Capture가 모든 것을 보지는 못합니다. 지점을 열고 {mark}을(를) 누르거나, {all}을(를) 쓰거나, HoYoLAB 표시를 가져오세요."
+    },
+    "s4": {
+      "title": "남은 것을 보세요",
+      "text": "카테고리 패널에서 {hide} 또는 {track}을(를) 켜세요."
+    }
   }
 }

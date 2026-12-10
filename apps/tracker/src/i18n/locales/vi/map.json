@@ -216,5 +216,33 @@
   "route": {
     "link": "Lộ trình farm",
     "title": "Mở lộ trình farm trên {site}"
+  },
+  "help": {
+    "open": "Trợ giúp bản đồ",
+    "title": "Trợ giúp bản đồ",
+    "stepOf": "{n} / {total}",
+    "skip": "Bỏ qua",
+    "back": "Quay lại",
+    "next": "Tiếp",
+    "done": "Đã hiểu",
+    "capture": "Tải Teyvat.me Capture",
+    "inGame": "Trong game",
+    "onMap": "Trên bản đồ",
+    "s1": {
+      "title": "Capture đánh dấu những gì bạn mở",
+      "text": "Khi tài khoản của bạn dùng Teyvat.me Capture, rương bạn mở trong game sẽ tự chuyển thành {opened} ở đây, kèm những gì bạn nhận được."
+    },
+    "s2": {
+      "title": "Nó cũng bỏ đánh dấu",
+      "text": "Khi Capture thấy rương vẫn đóng, bản đồ lại hiện nó là {notOpened}, kể cả khi bạn đã đánh dấu."
+    },
+    "s3": {
+      "title": "Phần còn lại bạn tự đánh dấu",
+      "text": "Capture không thấy được mọi thứ: mở một điểm rồi bấm {mark}, dùng {all}, hoặc nhập đánh dấu từ HoYoLAB."
+    },
+    "s4": {
+      "title": "Xem những gì còn lại",
+      "text": "Trong bảng của một danh mục, bật {hide} hoặc {track}."
+    }
   }
 }

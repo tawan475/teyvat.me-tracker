@@ -216,5 +216,33 @@
   "route": {
     "link": "Farmroute",
     "title": "Öffnet eine Farmroute dafür auf {site}"
+  },
+  "help": {
+    "open": "Hilfe zur Karte",
+    "title": "Hilfe zur Karte",
+    "stepOf": "{n} / {total}",
+    "skip": "Überspringen",
+    "back": "Zurück",
+    "next": "Weiter",
+    "done": "Verstanden",
+    "capture": "Teyvat.me Capture holen",
+    "inGame": "Im Spiel",
+    "onMap": "Auf der Karte",
+    "s1": {
+      "title": "Capture markiert, was du öffnest",
+      "text": "Mit Teyvat.me Capture in deinem Konto wird eine Truhe, die du im Spiel öffnest, hier von selbst zu {opened}, mit dem, was du bekommen hast."
+    },
+    "s2": {
+      "title": "Es hebt Markierungen auch auf",
+      "text": "Sieht Capture eine Truhe noch geschlossen, zeigt die Karte sie wieder als {notOpened}, auch wenn du sie markiert hast."
+    },
+    "s3": {
+      "title": "Den Rest markierst du selbst",
+      "text": "Capture sieht nicht alles: Öffne einen Punkt und drücke {mark}, nutze {all} oder importiere deine HoYoLAB-Markierungen."
+    },
+    "s4": {
+      "title": "Sehen, was noch fehlt",
+      "text": "Schalte im Bereich einer Kategorie {hide} oder {track} ein."
+    }
   }
 }

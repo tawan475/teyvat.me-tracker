@@ -216,5 +216,33 @@
   "route": {
     "link": "Rota de farm",
     "title": "Abre uma rota de farm no {site}"
+  },
+  "help": {
+    "open": "Ajuda do mapa",
+    "title": "Ajuda do mapa",
+    "stepOf": "{n} / {total}",
+    "skip": "Pular",
+    "back": "Voltar",
+    "next": "Próximo",
+    "done": "Entendi",
+    "capture": "Baixar o Teyvat.me Capture",
+    "inGame": "No jogo",
+    "onMap": "No mapa",
+    "s1": {
+      "title": "O Capture marca o que você abre",
+      "text": "Com o Teyvat.me Capture na sua conta, um baú que você abre no jogo vira {opened} aqui sozinho, com o que você ganhou."
+    },
+    "s2": {
+      "title": "Ele também desmarca",
+      "text": "Quando o Capture vê um baú ainda fechado, o mapa volta a mostrá-lo como {notOpened}, mesmo que você o tenha marcado."
+    },
+    "s3": {
+      "title": "Marque o resto você mesmo",
+      "text": "O Capture não vê tudo: abra um ponto e toque em {mark}, use {all} ou importe suas marcas do HoYoLAB."
+    },
+    "s4": {
+      "title": "Veja o que falta",
+      "text": "No painel de uma categoria, ligue {hide} ou {track}."
+    }
   }
 }

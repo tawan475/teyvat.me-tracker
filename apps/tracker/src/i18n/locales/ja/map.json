@@ -216,5 +216,33 @@
   "route": {
     "link": "周回ルート",
     "title": "{site}で周回ルートを開く"
+  },
+  "help": {
+    "open": "マップのヘルプ",
+    "title": "マップのヘルプ",
+    "stepOf": "{n} / {total}",
+    "skip": "スキップ",
+    "back": "戻る",
+    "next": "次へ",
+    "done": "OK",
+    "capture": "Teyvat.me Capture を入手",
+    "inGame": "ゲーム内",
+    "onMap": "マップ上",
+    "s1": {
+      "title": "Capture が開けた宝箱を記録",
+      "text": "アカウントで Teyvat.me Capture を使うと、ゲームで開けた宝箱がここで自動的に{opened}になり、手に入れたものも表示されます。"
+    },
+    "s2": {
+      "title": "記録の取り消しも",
+      "text": "Capture が宝箱をまだ閉じていると確認すると、手動で記録していてもマップでは再び{notOpened}になります。"
+    },
+    "s3": {
+      "title": "残りは自分で記録",
+      "text": "Capture がすべてを見られるわけではありません。地点を開いて{mark}を押すか、{all}を使うか、HoYoLAB の記録をインポートしてください。"
+    },
+    "s4": {
+      "title": "残りを確認",
+      "text": "カテゴリのパネルで{hide}または{track}をオンにします。"
+    }
   }
 }

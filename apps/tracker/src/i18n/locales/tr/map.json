@@ -216,5 +216,33 @@
   "route": {
     "link": "Farm rotası",
     "title": "{site} üzerinde bir farm rotası açar"
+  },
+  "help": {
+    "open": "Harita yardımı",
+    "title": "Harita yardımı",
+    "stepOf": "{n} / {total}",
+    "skip": "Atla",
+    "back": "Geri",
+    "next": "İleri",
+    "done": "Anladım",
+    "capture": "Teyvat.me Capture'ı indir",
+    "inGame": "Oyunda",
+    "onMap": "Haritada",
+    "s1": {
+      "title": "Capture açtıklarını işaretler",
+      "text": "Hesabında Teyvat.me Capture varken oyunda açtığın bir sandık burada kendiliğinden {opened} olur, aldıklarınla birlikte."
+    },
+    "s2": {
+      "title": "İşareti de kaldırır",
+      "text": "Capture bir sandığı hâlâ kapalı görürse, sen işaretlemiş olsan bile harita onu yeniden {notOpened} gösterir."
+    },
+    "s3": {
+      "title": "Gerisini sen işaretle",
+      "text": "Capture her şeyi görmez: bir noktayı aç ve {mark} düğmesine bas, {all} kullan ya da HoYoLAB işaretlerini içe aktar."
+    },
+    "s4": {
+      "title": "Kalanları gör",
+      "text": "Bir kategorinin panelinde {hide} ya da {track} seçeneğini aç."
+    }
   }
 }

@@ -216,5 +216,33 @@
   "route": {
     "link": "刷取路線",
     "title": "在 {site} 開啟刷取路線"
+  },
+  "help": {
+    "open": "地圖說明",
+    "title": "地圖說明",
+    "stepOf": "{n} / {total}",
+    "skip": "略過",
+    "back": "返回",
+    "next": "下一步",
+    "done": "知道了",
+    "capture": "取得 Teyvat.me Capture",
+    "inGame": "遊戲內",
+    "onMap": "地圖上",
+    "s1": {
+      "title": "Capture 會標記你開啟的寶箱",
+      "text": "帳號使用 Teyvat.me Capture 時，你在遊戲中開啟的寶箱會在這裡自動變為{opened}，並顯示獲得的物品。"
+    },
+    "s2": {
+      "title": "也會取消標記",
+      "text": "Capture 看到寶箱仍未開啟時，即使你已手動標記，地圖也會重新顯示為{notOpened}。"
+    },
+    "s3": {
+      "title": "其餘的自己標記",
+      "text": "Capture 無法看到所有內容：開啟一個點位並點擊{mark}，使用{all}，或匯入你在 HoYoLAB 的標記。"
+    },
+    "s4": {
+      "title": "查看剩餘",
+      "text": "在分類的面板中開啟{hide}或{track}。"
+    }
   }
 }

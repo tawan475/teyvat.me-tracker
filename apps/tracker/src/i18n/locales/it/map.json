@@ -216,5 +216,33 @@
   "route": {
     "link": "Percorso di farm",
     "title": "Apre un percorso di farm su {site}"
+  },
+  "help": {
+    "open": "Guida alla mappa",
+    "title": "Guida alla mappa",
+    "stepOf": "{n} / {total}",
+    "skip": "Salta",
+    "back": "Indietro",
+    "next": "Avanti",
+    "done": "Ho capito",
+    "capture": "Scarica Teyvat.me Capture",
+    "inGame": "Nel gioco",
+    "onMap": "Sulla mappa",
+    "s1": {
+      "title": "Capture segna ciò che apri",
+      "text": "Con Teyvat.me Capture sul tuo account, uno scrigno che apri nel gioco diventa {opened} qui da solo, con ciò che hai ottenuto."
+    },
+    "s2": {
+      "title": "Toglie anche i segni",
+      "text": "Se Capture vede uno scrigno ancora chiuso, la mappa lo mostra di nuovo come {notOpened}, anche se l’avevi segnato."
+    },
+    "s3": {
+      "title": "Il resto lo segni tu",
+      "text": "Capture non vede tutto: apri un punto e premi {mark}, usa {all} o importa i tuoi segni di HoYoLAB."
+    },
+    "s4": {
+      "title": "Vedi cosa manca",
+      "text": "Nel pannello di una categoria, attiva {hide} o {track}."
+    }
   }
 }

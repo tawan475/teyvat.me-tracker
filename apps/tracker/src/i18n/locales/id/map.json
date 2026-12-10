@@ -216,5 +216,33 @@
   "route": {
     "link": "Rute farming",
     "title": "Buka rute farming untuk ini di {site}"
+  },
+  "help": {
+    "open": "Bantuan peta",
+    "title": "Bantuan peta",
+    "stepOf": "{n} / {total}",
+    "skip": "Lewati",
+    "back": "Kembali",
+    "next": "Berikutnya",
+    "done": "Mengerti",
+    "capture": "Dapatkan Teyvat.me Capture",
+    "inGame": "Di game",
+    "onMap": "Di peta",
+    "s1": {
+      "title": "Capture menandai yang kamu buka",
+      "text": "Dengan Teyvat.me Capture di akunmu, peti yang kamu buka di game otomatis menjadi {opened} di sini, beserta yang kamu dapat."
+    },
+    "s2": {
+      "title": "Tanda juga bisa dicabut",
+      "text": "Saat Capture melihat peti masih tertutup, peta kembali menampilkannya {notOpened}, meski sudah kamu tandai."
+    },
+    "s3": {
+      "title": "Tandai sisanya sendiri",
+      "text": "Capture tidak melihat semuanya: buka sebuah titik lalu tekan {mark}, gunakan {all}, atau impor tanda HoYoLAB-mu."
+    },
+    "s4": {
+      "title": "Lihat yang tersisa",
+      "text": "Di panel sebuah kategori, nyalakan {hide} atau {track}."
+    }
   }
 }

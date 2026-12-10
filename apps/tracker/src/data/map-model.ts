@@ -59,7 +59,10 @@ export const GAME_ZOOM = {
   /** Scale range [far, near]: levels 6 .. 1 (measured on Teyvat; other maps assumed alike). */
   scale: [2 / 6, 2.0] as const,
   openLevel: 3.5,
-  minLevel: 1,
+  /** Ours: the game stops at 1; the map goes 4x closer (the user, 2026-12-10: rooms of a ruin were too small). */
+  minLevel: 0.25,
+  /** The game's own closest level. */
+  nearLevel: 1,
   maxLevel: 6,
   /** Ours, not the game's 1/12: ten notches cross the game's levels (the user: far too slow). */
   wheelLevelPerNotch: 1 / 2,
@@ -271,16 +274,20 @@ export const FAR_STEPS_PER_E = 2
 /** A level as a position on the zoom's steps (the same number up to 6). */
 export function levelStop(level: number): number {
   const far = GAME_ZOOM.maxLevel
+  const near = GAME_ZOOM.nearLevel
+  if (level < near) return near + FAR_STEPS_PER_E * Math.log(level / near)
   return level <= far ? level : far + FAR_STEPS_PER_E * Math.log(level / far)
 }
 
 /** `levelStop` back to a level. */
 export function stopLevel(stop: number): number {
   const far = GAME_ZOOM.maxLevel
+  const near = GAME_ZOOM.nearLevel
+  if (stop < near) return near * Math.exp((stop - near) / FAR_STEPS_PER_E)
   return stop <= far ? stop : far * Math.exp((stop - far) / FAR_STEPS_PER_E)
 }
 
-/** A level moved by `delta` zoom steps (wheel notches, buttons, keys); never nearer than level 1. */
+/** A level moved by `delta` zoom steps (wheel notches, buttons, keys); never nearer than `minLevel`. Nearer than the game's level 1 a step multiplies, like past 6. */
 export function stepLevel(level: number, delta: number): number {
   return Math.max(GAME_ZOOM.minLevel, stopLevel(levelStop(level) + delta))
 }

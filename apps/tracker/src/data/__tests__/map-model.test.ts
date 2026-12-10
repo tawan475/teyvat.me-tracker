@@ -209,7 +209,8 @@ describe('the game zoom', () => {
     expect(clampLevel(30)).toBe(6)
     expect(clampLevel(30, far)).toBe(30)
     expect(clampLevel(far + 5, far)).toBe(far)
-    expect(clampLevel(0.2, far)).toBe(1)
+    expect(clampLevel(0.2, far)).toBe(0.25)
+    expect(clampLevel(0.6, far)).toBe(0.6)
     // A farthest level nearer than 6 never shrinks the game range.
     expect(clampLevel(5.5, 3)).toBe(5.5)
   })
@@ -238,7 +239,11 @@ describe('the game zoom', () => {
   it('steps like the game up to 6, by a factor past it', () => {
     expect(stepLevel(3.5, 1)).toBe(4.5)
     expect(stepLevel(5, 1)).toBe(6)
-    expect(stepLevel(1.5, -1)).toBe(1)
+    // Nearer than the game's level 1 a step multiplies, down to our own limit.
+    expect(stepLevel(1.5, -1)).toBeCloseTo(Math.exp(-0.25), 9)
+    expect(stepLevel(1, -1)).toBeCloseTo(Math.exp(-0.5), 9)
+    expect(stepLevel(stepLevel(1, -1), 1)).toBeCloseTo(1, 9)
+    expect(stepLevel(0.3, -1)).toBe(0.25)
     expect(stepLevel(6, 1)).toBeCloseTo(6 * Math.exp(0.5), 9)
     expect(stepLevel(stepLevel(6, 1), -1)).toBeCloseTo(6, 9)
     expect(stepLevel(stepLevel(20, 1 / 12), -1 / 12)).toBeCloseTo(20, 9)

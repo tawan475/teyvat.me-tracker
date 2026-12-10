@@ -56,7 +56,7 @@ describe('decodeMapState / encodeMapState', () => {
     expect(decodeMapState({ ...good, map: 'Not A Map!' })).toBeNull()
     expect(decodeMapState({ ...good, x: Number.NaN })).toBeNull()
     expect(decodeMapState({ ...good, z: '5' })).toBeNull()
-    expect(decodeMapState({ ...good, level: 0.5 })).toBeNull()
+    expect(decodeMapState({ ...good, level: 0.1 })).toBeNull()
     expect(decodeMapState({ ...good, level: 500 })).toBeNull()
     expect(decodeMapState({ ...good, x: 1e9 })).toBeNull()
     expect(decodeMapState(null)).toBeNull()

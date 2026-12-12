@@ -411,13 +411,27 @@ describe("players' sightings (1.21.20)", () => {
     expect(read).toEqual(records)
   })
 
-  it('a Capture sighting replaces a hand record, whatever their times', () => {
+  it('a Capture sighting newer than a hand record replaces it; an older one goes under the hand mark', () => {
     const made = hand(2)
-    const seen = rec(2, { family: 2, at: T - 1000, state: 0 })
-    expect(joinObject(made, seen)).toEqual(seen)
-    expect(joinObject(seen, made)).toEqual(seen)
+    // Newer (a later `at`): the sighting decides, either order.
     const done = rec(2, { family: 2, at: T + 999, state: 1 })
     expect(joinObject(made, done)).toEqual(done)
+    expect(joinObject(done, made)).toEqual(done)
+    const newer = rec(2, { family: 2, at: T + 51, state: 0 })
+    expect(joinObject(made, newer)).toEqual(newer)
+    expect(joinObject(newer, made)).toEqual(newer)
+    // Older or at the same time: the hand mark stays, over the sighting's facts
+    // (as if the sighting came first and the player marked it found then).
+    for (const at of [T - 1000, T + 50]) {
+      const seen = rec(2, { family: 2, gadget: 7, x: 11, at, state: 0 })
+      const under = { ...seen, at: T + 50, dismissed: true }
+      expect(joinObject(made, seen)).toEqual(under)
+      expect(joinObject(seen, made)).toEqual(under)
+      expect('hand' in joinObject(made, seen)).toBe(false)
+      // Idempotent: the same hand mark or sighting again changes nothing.
+      expect(joinObject(under, made)).toEqual(under)
+      expect(joinObject(under, seen)).toEqual(under)
+    }
     // Two hand records: joined like any two observations (either order, one answer).
     const other = handObject({ group: G, config: 2, family: 2, gadget: 0, x: 10, y: 5, z: -20 }, T)
     expect(joinObject(made, other)).toEqual(made)

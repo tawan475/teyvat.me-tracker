@@ -19,6 +19,8 @@
  */
 
 import {
+  OBJECT_LIMITS,
+  POOL_OBJECT_MIN_ACCOUNTS,
   clearObject,
   decodeObjectStore,
   handObject,
@@ -314,7 +316,9 @@ export interface ObjectsReadAlready {
  * read. `listener`: the account's listeners (and the owner's switch) when
  * the caller read them already (the chests' merge of the same send), so
  * they are not read again. A merge that writes reads the owner's switch
- * (`mapShare`) before its batch, beside the listeners, in one round trip.
+ * (`mapShare`) before its batch, beside the listeners, in one round trip,
+ * and again on each retry (also when the caller gave it): a switch turned
+ * off meanwhile reconciled the row, and the retry must not count it again.
  */
 export async function mergeObjectsAlone(
   d1: D1Database,
@@ -344,6 +348,9 @@ export async function mergeObjectsAlone(
           : given
             ? { share: await ownerShares(main, accountId), listener: given.listener }
             : await shareAndListeners(main, accountId)
+    } else if (attempt > 0) {
+      // A retry: the switch may have changed (and reconciled the row) since it was read.
+      known = { ...known, share: await ownerShares(main, accountId) }
     }
     try {
       await d1.batch(objectStatements(d1, accountId, plan, known.share, Date.now()))
@@ -414,14 +421,36 @@ export const objectsUpdatedAt = (answer: MapObjectsResponse): number =>
   Object.values(answer.scenes).reduce((max, scene) => Math.max(max, scene.updatedAt), 0)
 
 /**
+ * How many of the new hand records `made` fit beside the scene's `kept`
+ * records within the store's limits (as fitObjectScene: OBJECT_LIMITS.perScene
+ * records, OBJECT_LIMITS.sceneBytes bytes), and the blob with them. Hand
+ * records go first: `kept` (Capture's sightings among them) is never trimmed
+ * for them. Null when none fits.
+ */
+export function fitHandRecords(
+  kept: readonly ObjectRecord[],
+  made: readonly ObjectRecord[],
+): { made: number; bytes: Uint8Array } | null {
+  let n = Math.min(made.length, Math.max(0, OBJECT_LIMITS.perScene - kept.length))
+  for (let round = 0; n > 0 && round < 16; round++) {
+    const bytes = encodeObjectStore([...kept, ...made.slice(0, n)])
+    if (bytes.length <= OBJECT_LIMITS.sceneBytes) return { made: n, bytes }
+    n = Math.min(n - 1, Math.floor(n * (OBJECT_LIMITS.sceneBytes / bytes.length) * 0.95))
+  }
+  return null
+}
+
+/**
  * A hand change of some objects of one scene (PATCH …/map-objects):
  *
  * - `found` true (the default; "Mark found"): an object the row has is kept
  *   and dismissed (clearObject), so the next sighting in the same state does
  *   not unmark it again; an object it does not have is made by hand
- *   (handObject, from 1.21.20) when the shared object list has it (its
- *   family and place come from there; a pin of players' Capture), else
- *   skipped.
+ *   (handObject, from 1.21.20) when the shared object list shows it (seen by
+ *   POOL_OBJECT_MIN_ACCOUNTS accounts; its family and place come from there;
+ *   a pin of players' Capture), else skipped; also skipped past the store's
+ *   limits (a new row past OBJECT_LIMITS.scenes, a scene past its size:
+ *   fitHandRecords, never trimming a sighting for a hand record).
  * - `found` false ("Mark not found", from 1.21.20): a hand-made record goes,
  *   a dismissed sighting is no longer dismissed (unclearObject); a sighting
  *   Capture saw done stays.
@@ -443,18 +472,26 @@ export async function clearMapObjects(
   const found = body.found ?? true
   const wanted = new Set(body.objects.map(([group, config]) => `${group}:${config}`))
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    const [rowRead, poolRead] = await d1.batch<Record<string, unknown>>([
+    const [rowRead, poolRead, rowsRead] = await d1.batch<Record<string, unknown>>([
       d1
         .prepare(
           'SELECT data, count, updated_at FROM map_objects WHERE account_id = ?1 AND scene = ?2',
         )
         .bind(accountId, body.scene),
+      // Only objects the public list shows (POOL_OBJECT_MIN_ACCOUNTS): a pin the map can draw.
       d1
         .prepare(
           `SELECT object, family, gadget, x, y, z FROM map_pool_objects
-            WHERE scene = ?1 AND object IN (SELECT value FROM json_each(?2))`,
+            WHERE scene = ?1 AND object IN (SELECT value FROM json_each(?2)) AND seen >= ?3
+            ORDER BY object`,
         )
-        .bind(body.scene, JSON.stringify(found && body.scene > 0 ? [...wanted] : [])),
+        .bind(
+          body.scene,
+          JSON.stringify(found && body.scene > 0 ? [...wanted] : []),
+          POOL_OBJECT_MIN_ACCOUNTS,
+        ),
+      // The account's rows in all: a hand record never makes a row past OBJECT_LIMITS.scenes.
+      d1.prepare('SELECT count(*) AS n FROM map_objects WHERE account_id = ?1').bind(accountId),
     ])
     const row = rowRead!.results[0] as
       | { data: unknown; count: number; updated_at: number }
@@ -484,12 +521,13 @@ export async function clearMapObjects(
       cleared++
       if (changed) next.push(changed)
     }
+    const made: ObjectRecord[] = []
     if (found) {
       for (const pooled of poolRead!.results) {
         const key = String(pooled.object)
         if (have.has(key) || !wanted.has(key)) continue
         const [group, config] = key.split(':').map(Number) as [number, number]
-        next.push(
+        made.push(
           handObject(
             {
               group,
@@ -503,7 +541,28 @@ export async function clearMapObjects(
             now,
           ),
         )
-        cleared++
+      }
+    }
+    let data: Uint8Array | null = null
+    if (made.length > 0) {
+      const rows = Number((rowsRead!.results[0] as { n?: unknown } | undefined)?.n ?? 0)
+      const room =
+        before !== null || (body.scene <= OBJECT_LIMITS.maxScene && rows < OBJECT_LIMITS.scenes)
+      const fitted = room ? fitHandRecords(next, made) : null
+      if (fitted) {
+        cleared += fitted.made
+        next.push(...made.slice(0, fitted.made))
+        data = fitted.bytes
+      }
+      if (!fitted || fitted.made < made.length) {
+        console.warn(
+          'objects_hand_dropped',
+          JSON.stringify({
+            accountId,
+            scene: body.scene,
+            dropped: made.length - (fitted?.made ?? 0),
+          }),
+        )
       }
     }
     if (cleared === 0) {
@@ -518,7 +577,7 @@ export async function clearMapObjects(
       }
     }
     const listening = mapListeners(main, accountId)
-    const data = encodeObjectStore(next)
+    data ??= encodeObjectStore(next)
     const written = before
       ? await d1
           .prepare(

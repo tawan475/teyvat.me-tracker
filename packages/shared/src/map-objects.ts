@@ -226,8 +226,9 @@ export interface ObjectRecord {
   /**
    * Made by hand (from 1.21.20): "Mark found" on a map pin that players'
    * Capture saw (the shared object list) while this account's own Capture
-   * never did. No sighting: never counted in the shared object list, and any
-   * Capture sighting of the object replaces it (joinObject). Always
+   * never did. No sighting: never counted in the shared object list; a
+   * Capture sighting newer than it replaces it, an older one goes under it
+   * as a dismissed sighting (joinObject). Always
    * `dismissed` (found) while it exists; "Mark not found" deletes it. Flags
    * bit 1 in the blob; absent on every other record. A Worker older than
    * 1.21.20 drops the bit when it re-encodes the scene (the record then reads
@@ -380,12 +381,19 @@ function compareObservations(a: ObjectRecord, b: ObjectRecord): number {
  * so a state change that arrives after a newer same-state sighting no
  * longer ends a dismissal that sighting kept.
  *
- * A record made by hand (`hand`: no sighting) gives way to any record that
- * is not, whatever their times: Capture's own sighting of the object then
- * decides (seen not done, the pin is not found again).
+ * A record made by hand (`hand`: no sighting) gives way to a Capture
+ * sighting NEWER than it (a later `at`): the sighting then decides (seen not
+ * done, the pin is not found again). A sighting as old or older keeps the
+ * hand mark: the record becomes that sighting dismissed at the mark's time
+ * (no longer `hand`), as if the sighting came first and the player marked it
+ * found after.
  */
 export function joinObject(a: ObjectRecord, b: ObjectRecord): ObjectRecord {
-  if (!!a.hand !== !!b.hand) return a.hand ? b : a
+  if (!!a.hand !== !!b.hand) {
+    const [made, seen] = a.hand ? [a, b] : [b, a]
+    if (seen.at > made.at) return seen
+    return { ...seen, at: made.at, dismissed: true }
+  }
   const [newer, older] = compareObservations(a, b) >= 0 ? [a, b] : [b, a]
   if (newer.dismissed || !older.dismissed || older.state !== newer.state) return newer
   return { ...newer, dismissed: true }

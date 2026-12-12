@@ -94,7 +94,7 @@ function friendshipBar(c: CharacterView): Bar | null {
   if (c.friendshipExp === null) return null
   return {
     percent: Math.min(100, (c.friendshipExp / need) * 100),
-    text: expText(c.friendshipExp, need),
+    text: `${formatNumber(c.friendshipExp)}/${formatNumber(need)}`,
     title: t('characters.card.friendshipExp', {
       level: c.friendship,
       exp: formatNumber(c.friendshipExp),

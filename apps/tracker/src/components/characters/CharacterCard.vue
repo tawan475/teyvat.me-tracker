@@ -119,6 +119,9 @@ const bars = computed(() => {
 })
 const percent = (bar: { exp: number | null; need: number | null }) =>
   bar.need === null ? 100 : Math.min(100, ((bar.exp ?? 0) / bar.need) * 100)
+/** Friendship EXP is written in full (the user's call: it never passes four digits); level EXP is shortened. */
+const expNumber = (bar: { friendship: boolean }, n: number) =>
+  bar.friendship ? formatNumber(n) : formatShort(n)
 const weaponTitle = computed(() => {
   const w = c.value.weapon
   return w
@@ -217,8 +220,8 @@ const weaponTitle = computed(() => {
                     $t('characters.card.max')
                   }}</span>
                   <span v-else class="min-w-0 truncate font-mono text-text-secondary">
-                    {{ formatShort(bar.exp ?? 0)
-                    }}<span class="text-text-muted">/{{ formatShort(bar.need) }}</span>
+                    {{ expNumber(bar, bar.exp ?? 0)
+                    }}<span class="text-text-muted">/{{ expNumber(bar, bar.need) }}</span>
                   </span>
                 </span>
                 <span

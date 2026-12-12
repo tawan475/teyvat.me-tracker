@@ -85,12 +85,15 @@
   "searchKinds": "ค้นหาในกลุ่มนี้",
   "markFound": "ทำเครื่องหมายว่าพบแล้ว",
   "markOpened": "ทำเครื่องหมายว่าเปิดแล้ว",
+  "markRewardOpened": "ทำเครื่องหมายว่าเปิดหีบแล้ว",
   "markUndo": "กดอีกครั้งเพื่อยกเลิก",
   "markState": {
     "found": "พบแล้ว",
     "notFound": "ยังไม่พบ",
     "opened": "เปิดแล้ว",
-    "notOpened": "ยังไม่เปิด"
+    "notOpened": "ยังไม่เปิด",
+    "rewardNotOpened": "หีบสมบัติรางวัลยังไม่เปิด",
+    "rewardOpened": "หีบสมบัติรางวัลเปิดแล้ว"
   },
   "marksNotSaved": "ยังบันทึกเครื่องหมายที่พบไม่สำเร็จ จะลองใหม่อีกครั้ง",
   "hideFoundMarkTitle": "ซ่อนเครื่องหมายที่ทำว่าพบแล้ว",
@@ -108,6 +111,7 @@
   "chestNotSaved": "บันทึกหีบสมบัติไม่สำเร็จ",
   "chest": {
     "seen": "Capture ของคุณเห็นแล้ว",
+    "seenReward": "Capture ของคุณเห็นหีบนี้แล้ว",
     "got": "ได้รับ",
     "unknownItem": "ไอเทมที่ไม่รู้จัก ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "ในแผงของหมวดหมู่ ให้เปิด {hide} หรือ {track}"
     }
   },
-  "sightedByCapture": "Capture ของผู้เล่นเห็นแล้ว"
+  "sightedByCapture": "Capture ของผู้เล่นเห็นแล้ว",
+  "puzzleDone": "ไขปริศนาแล้ว"
 }

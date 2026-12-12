@@ -85,12 +85,15 @@
   "searchKinds": "Buscar neste grupo",
   "markFound": "Marcar como encontrado",
   "markOpened": "Marcar como aberto",
+  "markRewardOpened": "Marcar baú como aberto",
   "markUndo": "Pressione de novo para desfazer",
   "markState": {
     "found": "Encontrado",
     "notFound": "Não encontrado",
     "opened": "Aberto",
-    "notOpened": "Não aberto"
+    "notOpened": "Não aberto",
+    "rewardNotOpened": "Baú de recompensa não aberto",
+    "rewardOpened": "Baú de recompensa aberto"
   },
   "marksNotSaved": "Suas marcas de encontrado ainda não foram salvas. Será tentado de novo.",
   "hideFoundMarkTitle": "Esconder os marcadores marcados como encontrados",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Não foi possível salvar o baú",
   "chest": {
     "seen": "Seu Capture viu",
+    "seenReward": "Seu Capture viu o baú",
     "got": "Obtido",
     "unknownItem": "Item desconhecido ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "No painel de uma categoria, ligue {hide} ou {track}."
     }
   },
-  "sightedByCapture": "Visto pelo Capture dos jogadores"
+  "sightedByCapture": "Visto pelo Capture dos jogadores",
+  "puzzleDone": "Quebra-cabeça concluído"
 }

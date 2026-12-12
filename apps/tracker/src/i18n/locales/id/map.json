@@ -85,12 +85,15 @@
   "searchKinds": "Cari di grup ini",
   "markFound": "Tandai ditemukan",
   "markOpened": "Tandai dibuka",
+  "markRewardOpened": "Tandai peti dibuka",
   "markUndo": "Tekan lagi untuk membatalkan",
   "markState": {
     "found": "Ditemukan",
     "notFound": "Belum ditemukan",
     "opened": "Dibuka",
-    "notOpened": "Belum dibuka"
+    "notOpened": "Belum dibuka",
+    "rewardNotOpened": "Peti hadiah belum dibuka",
+    "rewardOpened": "Peti hadiah dibuka"
   },
   "marksNotSaved": "Tanda temuanmu belum tersimpan. Akan dicoba lagi.",
   "hideFoundMarkTitle": "Sembunyikan penanda yang sudah ditandai ditemukan",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Peti tidak dapat disimpan",
   "chest": {
     "seen": "Capture-mu melihatnya",
+    "seenReward": "Capture-mu melihat peti ini",
     "got": "Mendapatkan",
     "unknownItem": "Item tidak dikenal ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "Di panel sebuah kategori, nyalakan {hide} atau {track}."
     }
   },
-  "sightedByCapture": "Dilihat oleh Capture para pemain"
+  "sightedByCapture": "Dilihat oleh Capture para pemain",
+  "puzzleDone": "Teka-teki selesai"
 }

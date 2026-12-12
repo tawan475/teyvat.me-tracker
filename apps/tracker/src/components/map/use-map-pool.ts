@@ -23,6 +23,8 @@ const sameFiles = (a: readonly unknown[], b: readonly unknown[]) =>
 export function useMapPool(options: {
   scene: () => number | undefined
   files: () => readonly (MarkerGroup | undefined)[]
+  /** The seed chest kinds' looks (map-chests.ts `chestKindLooks`). */
+  looks?: () => ReadonlyMap<number, number>
 }) {
   const scenes = shallowRef<ReadonlyMap<number, PoolScene>>(new Map())
   const asked = new Set<number>()
@@ -76,9 +78,10 @@ export function useMapPool(options: {
         match.value = null
         return
       }
-      const { x, z, seen } = poolPositions(pool.rows)
+      const { x, z, seen, look } = poolPositions(pool.rows)
       const { matchChestsOffThread } = await import('@/data/decode')
-      const columns = await matchChestsOffThread(x, z, chestCandidates(files), seen)
+      const candidates = chestCandidates(files, options.looks?.())
+      const columns = await matchChestsOffThread(x, z, candidates, seen, look)
       if (mine !== generation) return
       match.value = { scene, pool, files, match: chestMatchOf(columns) }
     },

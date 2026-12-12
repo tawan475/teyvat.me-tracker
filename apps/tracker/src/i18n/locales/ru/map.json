@@ -85,12 +85,15 @@
   "searchKinds": "Искать в этой группе",
   "markFound": "Отметить найденным",
   "markOpened": "Отметить открытым",
+  "markRewardOpened": "Отметить сундук открытым",
   "markUndo": "Нажмите ещё раз, чтобы отменить",
   "markState": {
     "found": "Найдено",
     "notFound": "Не найдено",
     "opened": "Открыт",
-    "notOpened": "Не открыт"
+    "notOpened": "Не открыт",
+    "rewardNotOpened": "Сундук-награда не открыт",
+    "rewardOpened": "Сундук-награда открыт"
   },
   "marksNotSaved": "Отметки находок пока не сохранены. Будет повторная попытка.",
   "hideFoundMarkTitle": "Скрыть маркеры, отмеченные найденными",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Не удалось сохранить сундук",
   "chest": {
     "seen": "Ваш Capture видел его",
+    "seenReward": "Ваш Capture видел сундук",
     "got": "Получено",
     "unknownItem": "Неизвестный предмет ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "На панели категории включите {hide} или {track}."
     }
   },
-  "sightedByCapture": "Замечено Capture игроков"
+  "sightedByCapture": "Замечено Capture игроков",
+  "puzzleDone": "Загадка решена"
 }

@@ -307,6 +307,53 @@ export function markerFloor(
   return null
 }
 
+// ---- the underground badge (T28) ------------------------------------------------------------
+
+/**
+ * The game's badge on a pin of a point under the surface (the user,
+ * 2026-12-12: "just like in game"): `here` while the map shows that point's
+ * own floor (the accent disc), `other` while it shows another floor or the
+ * surface (the grey disc).
+ */
+export type UndergroundBadge = 'here' | 'other'
+
+/**
+ * Which markers of a scene are under the surface (1) by their floor values,
+ * as `markerFloor` reads them: a floor of the map, a layer group (no exact
+ * floor) or -1. Made once per scene and floor list, read per pin.
+ */
+export function undergroundMarkers(
+  floor: ArrayLike<number>,
+  floors: readonly Pick<LayerFloor, 'id'>[],
+  groups: readonly Pick<LayerGroup, 'id'>[],
+): Uint8Array {
+  const out = new Uint8Array(floor.length)
+  const floorIds = new Set(floors.map((f) => f.id))
+  const groupIds = new Set(groups.map((g) => g.id))
+  for (let i = 0; i < floor.length; i++) {
+    const f = floor[i]!
+    if (f === 0) continue
+    if ((f > 0 && floorIds.has(f)) || f === -1 || groupIds.has(f)) out[i] = 1
+  }
+  return out
+}
+
+/**
+ * A marker's badge: none on the surface; `here` when the floor picked is
+ * its own (`markerOnFloor`: its floor, or its layer group while the picker
+ * shows a floor of that group), else `other`.
+ */
+export function markerBadge(underground: boolean, onFloor: boolean): UndergroundBadge | null {
+  if (!underground) return null
+  return onFloor ? 'here' : 'other'
+}
+
+/** A game point's badge (its MapLayerFloor id, 0 the surface): `here` on the floor picked. */
+export function pointBadge(floor: number, picked: number | null): UndergroundBadge | null {
+  if (!floor) return null
+  return floor === picked ? 'here' : 'other'
+}
+
 /** The floor the map shows when a marker is opened: its own floor's id, else none (the surface). */
 export function markerFloorToShow(
   floor: number,

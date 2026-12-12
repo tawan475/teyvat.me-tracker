@@ -6,6 +6,8 @@ import { decodeMarks } from '@gdt/shared/map-marks'
 import { fromBase64 } from '@gdt/shared/base64'
 import {
   CHEST_MATCH_DISTANCE,
+  CHEST_MATCH_FAR,
+  chestKindLooks,
   REMARKABLE_LOOK,
   chestLook,
   OWN_CHEST_BASE,
@@ -38,6 +40,8 @@ import {
   shownFound,
 } from '../map-chests'
 import { matchChestColumns } from '../chest-match'
+import { poolPositions } from '../map-pool'
+import type { PoolChestRow } from '@gdt/shared/map-pool'
 import { markerGroup, type MarkerGroup, type MarkerKind } from '../map-markers'
 
 // Synthetic layouts only: made-up positions, groups and configs.
@@ -284,6 +288,176 @@ describe('matching chests to markers', () => {
     const m = matchChests(records, candidates(group(points)))
     expect(m.byMarker.size).toBe(4_000)
     expect(m.own.length).toBe(8_000)
+  })
+})
+
+describe('the second, far matching pass', () => {
+  // Seed kinds: 1 Common, 3 Precious, 5 Remarkable, 9 a puzzle.
+  const kinds: Pick<MarkerKind, 'id' | 'group' | 'ref' | 'tier'>[] = [
+    { id: 1, group: 'chests', ref: 'chest.common', tier: 1 },
+    { id: 3, group: 'chests', ref: 'chest.precious', tier: 3 },
+    { id: 5, group: 'chests', ref: 'chest.remarkable' },
+    { id: 6, group: 'chests', ref: 'chest.shrine-of-depths' },
+    { id: 9, group: 'puzzles', ref: 'puzzle.elemental-monument' },
+  ]
+  const looks = chestKindLooks(kinds)
+  const withLooks = (...groups: MarkerGroup[]) => chestCandidates(groups, looks)
+  // Model level 4 on an ordinary gadget is a Precious Chest (chestLook).
+  const precious = (x: number, z: number, over: Partial<ChestRecord> = {}) =>
+    record(x, z, { tier: 4, ...over })
+
+  it('reads the seed kinds as looks', () => {
+    expect([...looks]).toEqual([
+      [1, 1],
+      [3, 3],
+      [5, REMARKABLE_LOOK],
+    ])
+    expect(CHEST_MATCH_FAR).toBe(60)
+  })
+
+  it('gives a far chest the free marker of its look when they are mutual nearest', () => {
+    const m = matchChests([precious(0, 0)], withLooks(group([[7, 3, 52, 0]])))
+    expect([...m.byMarker]).toEqual([[7, 0]])
+    expect(m.own).toEqual([])
+  })
+
+  it('never reaches past CHEST_MATCH_FAR', () => {
+    const m = matchChests([precious(0, 0)], withLooks(group([[7, 3, CHEST_MATCH_FAR + 0.5, 0]])))
+    expect(m.byMarker.size).toBe(0)
+    expect(m.own).toEqual([0])
+  })
+
+  it('refuses a marker of another look, of no look, or a chest of unknown look', () => {
+    // A Common chest 30 away from a Precious marker, a puzzle and a Shrine of Depths.
+    const markers = withLooks(
+      group([
+        [7, 3, 30, 0],
+        [8, 9, -30, 0],
+        [9, 6, 0, 30],
+      ]),
+    )
+    expect(matchChests([record(0, 0)], markers).byMarker.size).toBe(0)
+    // No tier known (a list of bare positions): the pass skips it.
+    expect(matchChests([{ x: 0, z: 0 }], withLooks(group([[7, 1, 30, 0]]))).byMarker.size).toBe(0)
+  })
+
+  it('only when the chest is the marker\u2019s nearest unmatched chest of that look', () => {
+    // Marker at 50; chest A at 0, chest B at 90 (40 from it): B takes it, A stays own.
+    const m = matchChests(
+      [precious(0, 0), precious(90, 0, { config: 2 })],
+      withLooks(group([[7, 3, 50, 0]])),
+    )
+    expect([...m.byMarker]).toEqual([[7, 1]])
+    expect(m.own).toEqual([0])
+    // A nearer chest of another look does not stand in the way.
+    const n = matchChests(
+      [precious(0, 0), record(30, 0, { config: 2 })],
+      withLooks(group([[7, 3, 50, 0]])),
+    )
+    expect([...n.byMarker]).toEqual([[7, 0]])
+  })
+
+  it('takes the nearer of two candidate markers and leaves the other free', () => {
+    const m = matchChests(
+      [precious(0, 0)],
+      withLooks(
+        group([
+          [7, 3, 40, 0],
+          [8, 3, -50, 0],
+        ]),
+      ),
+    )
+    expect([...m.byMarker]).toEqual([[7, 0]])
+    // Two far chests, two markers: each its own mutual nearest.
+    const two = matchChests(
+      [precious(0, 0), precious(100, 0, { config: 2 })],
+      withLooks(
+        group([
+          [7, 3, 40, 0],
+          [8, 3, 140, 0],
+        ]),
+      ),
+    )
+    expect([...two.byMarker].sort((a, b) => a[0] - b[0])).toEqual([
+      [7, 0],
+      [8, 1],
+    ])
+  })
+
+  it('never takes a marker the first pass gave away', () => {
+    // Chest A on the marker (first pass), chest B 40 off: B stays own.
+    const m = matchChests(
+      [precious(0, 0), precious(40, 0, { config: 2 })],
+      withLooks(group([[7, 3, 1, 0]])),
+    )
+    expect([...m.byMarker]).toEqual([[7, 0]])
+    expect(m.own).toEqual([1])
+  })
+
+  it('matches a Remarkable pool chest by its gadget, nothing else of the pool', () => {
+    const rows: PoolChestRow[] = [
+      ['1:1', 0, 0, 0, 3, 0, 70211150],
+      ['1:2', 500, 0, 0, 3, 0, 70211012],
+    ]
+    const { x, z, seen, look } = poolPositions(rows)
+    expect([...look]).toEqual([REMARKABLE_LOOK, 0])
+    const markers = withLooks(
+      group([
+        [7, 5, 45, 0],
+        [8, 1, 545, 0],
+      ]),
+    )
+    const columns = matchChestColumns(x, z, markers, seen, look)
+    expect([...columns.marker]).toEqual([7])
+    expect([...columns.own]).toEqual([1])
+  })
+
+  it('leaves the first pass byte for byte the same on the existing layouts', () => {
+    const layouts: [ChestRecord[], MarkerGroup][] = []
+    const dense = [0, 8, 16, 24].map((x, i) => record(x, 0, { config: i + 1 }))
+    layouts.push([
+      dense,
+      group([
+        [1, 1, 1, 0],
+        [2, 1, 9, 0],
+        [3, 1, 17, 0],
+        [4, 1, 23, 0],
+      ]),
+    ])
+    const big: ChestRecord[] = []
+    const points: [number, number, number, number][] = []
+    for (let i = 0; i < 12_000; i++) {
+      const x = (i % 120) * 40
+      const z = Math.floor(i / 120) * 40
+      big.push(record(x, z, { config: i + 1 }))
+      if (i % 3 === 0) points.push([i + 1, 1, x + 1, z])
+    }
+    layouts.push([big, group(points)])
+    layouts.push([
+      [record(0, 0), record(50, 1, { config: 2 }), record(100, 0, { config: 3 })],
+      group([
+        [1, 1, 0, 0, 0],
+        [2, 1, 0, 0, 5001],
+        [3, 1, 50, 0, 5001],
+        [4, 1, 100, 0, -1],
+      ]),
+    ])
+    for (const [records, markers] of layouts) {
+      const { x, z, look } = chestPositions(records)
+      const before = matchChestColumns(x, z, candidates(markers))
+      const after = matchChestColumns(x, z, withLooks(markers), undefined, look)
+      expect(after).toEqual(before)
+    }
+    // And weighted (the pool).
+    const before = matchChestColumns([0, 10], [0, 0], candidates(group([[7, 1, 0, 0]])), [1, 3])
+    const after = matchChestColumns(
+      [0, 10],
+      [0, 0],
+      withLooks(group([[7, 1, 0, 0]])),
+      [1, 3],
+      [1, 1],
+    )
+    expect(after).toEqual(before)
   })
 })
 

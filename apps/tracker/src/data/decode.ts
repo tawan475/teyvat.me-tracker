@@ -116,6 +116,7 @@ export async function matchChestsOffThread(
   z: Float64Array,
   markers: ChestCandidates,
   weight?: Float64Array,
+  look?: Uint8Array,
 ): Promise<ChestMatchColumns> {
   const target = x.length >= MATCH_WORKER_MIN ? start() : null
   if (target) {
@@ -129,8 +130,10 @@ export async function matchChestsOffThread(
         x: markers.x.slice(),
         z: markers.z.slice(),
         floor: markers.floor.slice(),
+        ...(markers.look ? { look: markers.look.slice() } : {}),
       },
       ...(weight ? { weight: weight.slice() } : {}),
+      ...(look ? { look: look.slice() } : {}),
     }
     const m = request.markers
     try {
@@ -141,12 +144,14 @@ export async function matchChestsOffThread(
         m.x.buffer,
         m.z.buffer,
         m.floor.buffer,
+        ...(m.look ? [m.look.buffer] : []),
         ...(request.weight ? [request.weight.buffer] : []),
+        ...(request.look ? [request.look.buffer] : []),
       ])
       if ('match' in reply) return reply.match
     } catch {
       // Matched here below.
     }
   }
-  return matchChestColumns(x, z, markers, weight)
+  return matchChestColumns(x, z, markers, weight, look)
 }

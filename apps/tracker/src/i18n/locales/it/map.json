@@ -85,12 +85,15 @@
   "searchKinds": "Cerca in questo gruppo",
   "markFound": "Segna come trovato",
   "markOpened": "Segna come aperto",
+  "markRewardOpened": "Segna il baule come aperto",
   "markUndo": "Premi di nuovo per annullare",
   "markState": {
     "found": "Trovato",
     "notFound": "Non trovato",
     "opened": "Aperto",
-    "notOpened": "Non aperto"
+    "notOpened": "Non aperto",
+    "rewardNotOpened": "Baule ricompensa non aperto",
+    "rewardOpened": "Baule ricompensa aperto"
   },
   "marksNotSaved": "I tuoi segni di ritrovamento non sono ancora stati salvati. Verrà ritentato.",
   "hideFoundMarkTitle": "Nascondi gli indicatori segnati come trovati",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Non è stato possibile salvare lo scrigno",
   "chest": {
     "seen": "Il tuo Capture l’ha visto",
+    "seenReward": "Il tuo Capture ha visto il baule",
     "got": "Ottenuto",
     "unknownItem": "Oggetto sconosciuto ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "Nel pannello di una categoria, attiva {hide} o {track}."
     }
   },
-  "sightedByCapture": "Visto dal Capture dei giocatori"
+  "sightedByCapture": "Visto dal Capture dei giocatori",
+  "puzzleDone": "Rompicapo risolto"
 }

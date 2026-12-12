@@ -85,12 +85,15 @@
   "searchKinds": "In dieser Gruppe suchen",
   "markFound": "Als gefunden markieren",
   "markOpened": "Als geöffnet markieren",
+  "markRewardOpened": "Truhe als geöffnet markieren",
   "markUndo": "Zum Rückgängigmachen erneut drücken",
   "markState": {
     "found": "Gefunden",
     "notFound": "Nicht gefunden",
     "opened": "Geöffnet",
-    "notOpened": "Nicht geöffnet"
+    "notOpened": "Nicht geöffnet",
+    "rewardNotOpened": "Belohnungstruhe nicht geöffnet",
+    "rewardOpened": "Belohnungstruhe geöffnet"
   },
   "marksNotSaved": "Deine Fund-Markierungen wurden noch nicht gespeichert. Es wird erneut versucht.",
   "hideFoundMarkTitle": "Als gefunden markierte Marker ausblenden",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Die Truhe konnte nicht gespeichert werden",
   "chest": {
     "seen": "Dein Capture hat sie gesehen",
+    "seenReward": "Dein Capture hat die Truhe gesehen",
     "got": "Erhalten",
     "unknownItem": "Unbekannter Gegenstand ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "Schalte im Bereich einer Kategorie {hide} oder {track} ein."
     }
   },
-  "sightedByCapture": "Von Capture der Spieler gesehen"
+  "sightedByCapture": "Von Capture der Spieler gesehen",
+  "puzzleDone": "Rätsel gelöst"
 }

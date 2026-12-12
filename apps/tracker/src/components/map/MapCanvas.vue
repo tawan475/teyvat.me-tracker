@@ -78,9 +78,19 @@ import {
   type MarkerWalk,
   type PinGeometry,
   type ProjectedGroup,
+  UNDERGROUND_BADGE,
+  undergroundRadius,
+  undergroundSpot,
 } from '@/data/map-pins'
 import {
+  markerBadge,
+  pointBadge,
+  undergroundMarkers,
+  type UndergroundBadge,
+} from '@/data/map-marker-view'
+import {
   PinAtlas,
+  paintUndergroundBadge,
   pinPicture,
   type AtlasPicture,
   type PinLook,
@@ -1546,16 +1556,23 @@ function drawPoint(
   if (ringed) trackRing(g, x, y, (mark.ok ? Math.max(w, h) : Math.min(w, h) * 0.56) * 0.5)
   let hit: number
   let ring: number
+  // A point on a floor (T28): the underground badge at the bottom right, bottom left beside a lock.
+  const badge = pointBadge(p.floor, floor)
   if (mark.ok) {
     const source = locked ? (mark.grey ?? mark.img) : mark.img
     g.drawImage(source, x - w / 2, y - h / 2, w, h)
     if (locked) drawLock(g, x + w * 0.32, y + h * 0.36, w * 0.29)
+    if (badge) {
+      const side = locked ? -1 : 1
+      drawBadge(g, badge, x + side * w * 0.32, y + h * 0.36, undergroundRadius(Math.min(w, h)))
+    }
     hit = Math.max(w, h) / 2
     ring = Math.max(w, h) * 0.62
   } else {
     const r = Math.min(w, h) * 0.28
     drawFallbackDot(g, p.kind, x, y, r, locked)
     if (locked) drawLock(g, x + r, y + r, r * 0.8)
+    if (badge) drawBadge(g, badge, x + (locked ? -r : r), y + r, undergroundRadius(r * 2))
     hit = r
     ring = r + 5
   }
@@ -1605,6 +1622,46 @@ function drawFallbackDot(
   g.lineWidth = 2
   g.strokeStyle = '#1e293b'
   g.stroke()
+}
+
+// ---- the underground badge (T28) ------------------------------------------------------------
+
+/** The badge's pictures by state and radius (half px steps), for the pixel ratio and accent they were painted at. */
+const badgeSprites = new Map<number, HTMLCanvasElement | null>()
+let badgesFor = { dpr: 0, accent: '' }
+
+/**
+ * The underground badge centred on (x, y) CSS px, its disc `r` px in
+ * radius: one unscaled drawImage on whole device pixels. Each size is
+ * painted once (a pin's three sizes, a point's, the hover's few steps).
+ */
+function drawBadge(
+  g: CanvasRenderingContext2D,
+  state: UndergroundBadge,
+  x: number,
+  y: number,
+  r: number,
+) {
+  if (badgesFor.dpr !== dpr || badgesFor.accent !== accent || badgeSprites.size > 48) {
+    badgesFor = { dpr, accent }
+    badgeSprites.clear()
+  }
+  const half = Math.round(r * 2) / 2
+  const key = half * 4 + (state === 'here' ? 1 : 0)
+  let sprite = badgeSprites.get(key)
+  if (sprite === undefined) {
+    sprite = paintUndergroundBadge(state === 'here' ? accent : UNDERGROUND_BADGE.other, dpr, half)
+    badgeSprites.set(key, sprite)
+  }
+  if (!sprite) return
+  const side = sprite.width
+  g.drawImage(
+    sprite,
+    (Math.round(x * dpr) - side / 2) / dpr,
+    (Math.round(y * dpr) - side / 2) / dpr,
+    side / dpr,
+    side / dpr,
+  )
 }
 
 /** Design E's lock badge: a dark disc with a white padlock. */
@@ -1769,6 +1826,9 @@ const pinAtlas = new PinAtlas()
 let pinsFor = { d: 0, dpr: 0 }
 let pinGeo: PinGeometry = pinGeometry(PIN_HEAD.wide)
 let pinExt = pinExtent(pinGeo)
+/** The underground badge on a pin (T28): its centre from the tip's end and its radius, for `pinGeo`. */
+let badgeSpot = undergroundSpot(pinGeo)
+let badgeR = undergroundRadius(pinGeo.d)
 
 const settled = (icon: PinIcon | null | undefined) => icon === null || !!icon?.ok || !!icon?.bad
 
@@ -1853,6 +1913,25 @@ const selectedPictureOf = (kind: MarkerKind, found: boolean) =>
 /** The hovered pin's picture at its grown size (drawn smaller while it grows). */
 const hoverPin = onePicture()
 
+/** The markers under the surface (1), by the scene's floor values: made per scene and floor list (T28). */
+const underground = computed(() => {
+  const sc = markerScene.value
+  return sc ? undergroundMarkers(sc.floor, props.floors, props.groups) : null
+})
+
+/** A pin's underground badge (T28) drawn over it, `s` times the normal size, with the pin's alpha. */
+function pinBadge(
+  g: CanvasRenderingContext2D,
+  i: number,
+  x: number,
+  y: number,
+  s: number,
+  onFloor: boolean,
+) {
+  const state = markerBadge(frameUnder?.[i] === 1, onFloor)
+  if (state) drawBadge(g, state, x + badgeSpot.x * s, y + badgeSpot.y * s, badgeR * s)
+}
+
 /** The kinds table by id (an array: read per pin). */
 const kindsById = computed(() => {
   const list: (MarkerKind | undefined)[] = []
@@ -1875,6 +1954,8 @@ let frameKinds: (MarkerKind | undefined)[] = []
 let frameFound: ReadonlySet<number> | undefined
 let frameFloor: number | null = null
 let frameGroup: number | null = null
+/** Which markers of the scene are under the surface (T28), read per pin. */
+let frameUnder: Uint8Array | null = null
 const NO_FOUND: ReadonlySet<number> = new Set()
 /** The alpha last set by a pin (NaN: unknown, set it). */
 let pinAlpha = Number.NaN
@@ -1894,6 +1975,8 @@ function drawMarkers(g: CanvasRenderingContext2D, k: number): number {
     pinsFor = { d, dpr }
     pinGeo = pinGeometry(d)
     pinExt = pinExtent(pinGeo)
+    badgeSpot = undergroundSpot(pinGeo)
+    badgeR = undergroundRadius(d)
     pinPictures = []
     trackPictures = []
     pinAtlas.clear()
@@ -1905,6 +1988,7 @@ function drawMarkers(g: CanvasRenderingContext2D, k: number): number {
   frameFound = props.markerFound ?? NO_FOUND
   frameFloor = props.floor
   frameGroup = frameFloor != null ? (floorById.value.get(frameFloor)?.group ?? null) : null
+  frameUnder = underground.value
   const selN = props.selected != null ? (markerNumber(props.selected) ?? -1) : -1
   // The view in picture px, widened by how far a pin reaches from its position.
   walkMarkers(
@@ -1956,18 +2040,16 @@ function drawPin(
   const y = (sc.py[i]! - cy) * k + H / 2
   // The selected pin is never faded (found, or on another floor): it must stand out.
   // A tracked one off the floor shown dims less: it must stay easy to see.
+  const onFloor = markerOnFloor(sc.floor[i]!, frameFloor, frameGroup)
   const alpha = selected
     ? fade
     : fade *
-      (markerOnFloor(sc.floor[i]!, frameFloor, frameGroup)
-        ? 1
-        : tracked
-          ? TRACK_OFF_FLOOR_ALPHA
-          : OFF_FLOOR_ALPHA) *
+      (onFloor ? 1 : tracked ? TRACK_OFF_FLOOR_ALPHA : OFF_FLOOR_ALPHA) *
       (found ? PIN_FOUND_ALPHA : 1)
   if (alpha !== pinAlpha) g.globalAlpha = pinAlpha = alpha
   stampPicture(g, picture, x, y, 1)
   const scale = selected ? SELECTED_SCALE : tracked ? TRACK_SCALE : 1
+  if (frameUnder?.[i]) pinBadge(g, i, x, y, scale, onFloor)
   pushHit(x, y + pinGeo.hitY * scale, pinGeo.hitR * scale, -(i + 2))
 }
 
@@ -2615,8 +2697,10 @@ function drawHovered(
   hover.x = x
   hover.y = y + pinGeo.hitY * base
   // Unfaded while hovered (found or not); the floor's dimming stays.
-  g.globalAlpha = fade * (markerOnFloor(sc.floor[i]!, frameFloor, frameGroup) ? 1 : OFF_FLOOR_ALPHA)
+  const onFloor = markerOnFloor(sc.floor[i]!, frameFloor, frameGroup)
+  g.globalAlpha = fade * (onFloor ? 1 : OFF_FLOOR_ALPHA)
   stampPicture(g, picture, x, y, grow / HOVER_SCALE)
+  if (frameUnder?.[i]) pinBadge(g, i, x, y, base * grow, onFloor)
   pushHit(x, y + pinGeo.hitY * base * grow, pinGeo.hitR * base * grow, -(i + 2))
   g.globalAlpha = 1
 }

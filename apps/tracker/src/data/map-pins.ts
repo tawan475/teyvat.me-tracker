@@ -128,6 +128,32 @@ export function pinGeometry(d: number): PinGeometry {
   }
 }
 
+/**
+ * The underground badge (T28, after the game's pins): a round badge at the
+ * head's bottom right with a white "stacked layers" glyph and a thin dark
+ * outline, grey (`other`: the map shows another floor) or the accent
+ * (`here`: the point's own floor), the grey darker than the accent so the
+ * two differ in lightness too. Its diameter is `share` of the head, never
+ * under `min` CSS px.
+ */
+export const UNDERGROUND_BADGE = {
+  other: '#374151',
+  outline: '#0f172a',
+  glyph: '#ffffff',
+  share: 0.4,
+  min: 11,
+} as const
+
+/** The badge's radius (CSS px) on a mark `size` px across. */
+export const undergroundRadius = (size: number): number =>
+  Math.max(size * UNDERGROUND_BADGE.share, UNDERGROUND_BADGE.min) / 2
+
+/** The badge's centre relative to the tip's end: on the head's rim, down and to the right. */
+export function undergroundSpot(geo: PinGeometry): { x: number; y: number } {
+  const o = geo.r * Math.SQRT1_2
+  return { x: o, y: geo.headY + o }
+}
+
 /** The centres of the tier dots (x, y pairs) relative to the tip's end. */
 export function pipCentres(tier: number | undefined, geo: PinGeometry): number[] {
   const rows = pipRows(tier)

@@ -85,12 +85,15 @@
   "searchKinds": "Tìm trong nhóm này",
   "markFound": "Đánh dấu đã tìm thấy",
   "markOpened": "Đánh dấu đã mở",
+  "markRewardOpened": "Đánh dấu rương đã mở",
   "markUndo": "Nhấn lần nữa để hoàn tác",
   "markState": {
     "found": "Đã tìm thấy",
     "notFound": "Chưa tìm thấy",
     "opened": "Đã mở",
-    "notOpened": "Chưa mở"
+    "notOpened": "Chưa mở",
+    "rewardNotOpened": "Rương thưởng chưa mở",
+    "rewardOpened": "Rương thưởng đã mở"
   },
   "marksNotSaved": "Chưa lưu được đánh dấu đã tìm thấy. Sẽ thử lại.",
   "hideFoundMarkTitle": "Ẩn các điểm đã đánh dấu tìm thấy",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Không lưu được rương",
   "chest": {
     "seen": "Capture của bạn đã thấy",
+    "seenReward": "Capture của bạn đã thấy rương",
     "got": "Nhận Được",
     "unknownItem": "Vật phẩm không rõ ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "Trong bảng của một danh mục, bật {hide} hoặc {track}."
     }
   },
-  "sightedByCapture": "Capture của người chơi đã thấy"
+  "sightedByCapture": "Capture của người chơi đã thấy",
+  "puzzleDone": "Đã giải đố"
 }

@@ -85,12 +85,15 @@
   "searchKinds": "このグループを検索",
   "markFound": "発見済みにする",
   "markOpened": "開封済みにする",
+  "markRewardOpened": "宝箱を開封済みにする",
   "markUndo": "もう一度押すと取り消し",
   "markState": {
     "found": "発見済み",
     "notFound": "未発見",
     "opened": "開封済み",
-    "notOpened": "未開封"
+    "notOpened": "未開封",
+    "rewardNotOpened": "報酬の宝箱：未開封",
+    "rewardOpened": "報酬の宝箱：開封済み"
   },
   "marksNotSaved": "発見マークをまだ保存できていません。再試行します。",
   "hideFoundMarkTitle": "発見済みにしたマーカーを非表示",
@@ -108,6 +111,7 @@
   "chestNotSaved": "宝箱を保存できませんでした",
   "chest": {
     "seen": "Captureの確認",
+    "seenReward": "Captureが宝箱を確認",
     "got": "獲得",
     "unknownItem": "不明なアイテム ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "カテゴリのパネルで{hide}または{track}をオンにします。"
     }
   },
-  "sightedByCapture": "プレイヤーのCaptureが確認"
+  "sightedByCapture": "プレイヤーのCaptureが確認",
+  "puzzleDone": "謎解き完了"
 }

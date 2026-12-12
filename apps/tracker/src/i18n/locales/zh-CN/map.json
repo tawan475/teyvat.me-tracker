@@ -85,12 +85,15 @@
   "searchKinds": "搜索此分类",
   "markFound": "标记为已发现",
   "markOpened": "标记为已开启",
+  "markRewardOpened": "标记宝箱为已开启",
   "markUndo": "再次点击可撤销",
   "markState": {
     "found": "已发现",
     "notFound": "未发现",
     "opened": "已开启",
-    "notOpened": "未开启"
+    "notOpened": "未开启",
+    "rewardNotOpened": "奖励宝箱未开启",
+    "rewardOpened": "奖励宝箱已开启"
   },
   "marksNotSaved": "你的发现标记尚未保存，将会重试。",
   "hideFoundMarkTitle": "隐藏已标记发现的标点",
@@ -108,6 +111,7 @@
   "chestNotSaved": "宝箱未能保存",
   "chest": {
     "seen": "你的 Capture 看到它",
+    "seenReward": "你的 Capture 看到了宝箱",
     "got": "获得",
     "unknownItem": "未知道具（{id}）"
   },
@@ -255,5 +259,6 @@
       "text": "在分类的面板中开启{hide}或{track}。"
     }
   },
-  "sightedByCapture": "玩家的 Capture 看到过"
+  "sightedByCapture": "玩家的 Capture 看到过",
+  "puzzleDone": "谜题已完成"
 }

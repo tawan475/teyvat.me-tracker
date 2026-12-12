@@ -8,8 +8,11 @@ import {
   groupCounts,
   groupsToLoad,
   linkStillWanted,
+  markerBadge,
   markerFloor,
   markerFloorToShow,
+  pointBadge,
+  undergroundMarkers,
   markerKindRows,
   markerKindsOn,
   markerRailGroups,
@@ -18,6 +21,7 @@ import {
 } from '../map-marker-view'
 import {
   markerGroup,
+  markerOnFloor,
   markerNumberBound,
   parseMarkerIndex,
   parseMarkerKinds,
@@ -370,5 +374,49 @@ describe('the card', () => {
       'Mondstadt',
     ])
     expect(placeLine('', 0, 'Teyvat', places)).toEqual(['Teyvat'])
+  })
+})
+
+describe('the underground badge (T28)', () => {
+  // Made-up ids: floors 31, 32 of layer group 3001 and floor 41 of group 3002.
+  const floors = [
+    { id: 31, group: 3001, level: 1 },
+    { id: 32, group: 3001, level: 2 },
+    { id: 41, group: 3002, level: 1 },
+  ]
+  const groups = [{ id: 3001 }, { id: 3002 }]
+
+  it('marks floors, layer groups and the unknown floor under the surface, not the surface or stray ids', () => {
+    const floor = Int32Array.from([0, 31, 3001, -1, 77, 41])
+    expect([...undergroundMarkers(floor, floors, groups)]).toEqual([0, 1, 1, 1, 0, 1])
+  })
+
+  it('is the accent badge on the point\u2019s own floor, grey elsewhere, none on the surface', () => {
+    const state = (floor: number, picked: number | null) => {
+      const group = picked === null ? null : (floors.find((f) => f.id === picked)?.group ?? null)
+      const under = undergroundMarkers([floor], floors, groups)[0] === 1
+      return markerBadge(under, markerOnFloor(floor, picked, group))
+    }
+    expect(state(0, null)).toBe(null)
+    expect(state(0, 31)).toBe(null)
+    // An exact floor: here only on it.
+    expect(state(31, null)).toBe('other')
+    expect(state(31, 31)).toBe('here')
+    expect(state(31, 32)).toBe('other')
+    expect(state(31, 41)).toBe('other')
+    // A layer group with no exact floor: here on any floor of that group.
+    expect(state(3001, null)).toBe('other')
+    expect(state(3001, 32)).toBe('here')
+    expect(state(3001, 41)).toBe('other')
+    // Underground, floor unknown: never on the floor shown.
+    expect(state(-1, 31)).toBe('other')
+  })
+
+  it('reads a game point\u2019s floor id', () => {
+    expect(pointBadge(0, null)).toBe(null)
+    expect(pointBadge(0, 31)).toBe(null)
+    expect(pointBadge(31, null)).toBe('other')
+    expect(pointBadge(31, 31)).toBe('here')
+    expect(pointBadge(31, 32)).toBe('other')
   })
 })

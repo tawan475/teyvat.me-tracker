@@ -85,12 +85,15 @@
   "searchKinds": "Bu grupta ara",
   "markFound": "Bulundu olarak işaretle",
   "markOpened": "Açıldı olarak işaretle",
+  "markRewardOpened": "Sandığı açıldı olarak işaretle",
   "markUndo": "Geri almak için tekrar bas",
   "markState": {
     "found": "Bulundu",
     "notFound": "Bulunmadı",
     "opened": "Açıldı",
-    "notOpened": "Açılmadı"
+    "notOpened": "Açılmadı",
+    "rewardNotOpened": "Ödül sandığı açılmadı",
+    "rewardOpened": "Ödül sandığı açıldı"
   },
   "marksNotSaved": "Bulundu işaretlerin henüz kaydedilemedi. Yeniden denenecek.",
   "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri gizle",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Sandık kaydedilemedi",
   "chest": {
     "seen": "Capture’ın gördü",
+    "seenReward": "Capture’ın sandığı gördü",
     "got": "Elde Edildi",
     "unknownItem": "Bilinmeyen eşya ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "Bir kategorinin panelinde {hide} ya da {track} seçeneğini aç."
     }
   },
-  "sightedByCapture": "Oyuncuların Capture’ı gördü"
+  "sightedByCapture": "Oyuncuların Capture’ı gördü",
+  "puzzleDone": "Bulmaca tamamlandı"
 }

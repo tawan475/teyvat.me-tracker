@@ -7,12 +7,14 @@ import {
   capturedOpenings,
   clearedLocally,
   kindFamilies,
+  markersDoneByObjects,
   objectGroups,
   objectOverrides,
   objectsToDismiss,
   readObjectScenes,
   withoutUnmarked,
 } from '../map-objects'
+import { foundWords } from '../map-chests'
 
 // Synthetic layouts only: made-up positions, groups and configs.
 
@@ -277,5 +279,41 @@ describe('what the map shows', () => {
     expect([...read.scenes.keys()]).toEqual([3])
     expect(read.readable).toBe(false)
     expect(readObjectScenes({ '3': { data } }).readable).toBe(true)
+  })
+})
+
+describe('the reward chest card (T28)', () => {
+  it('words a Capture chest on a puzzle marker as the reward chest, chest kinds as today', () => {
+    expect(foundWords('chests', true)).toBe('chest')
+    expect(foundWords('chests', false)).toBe('chest')
+    expect(foundWords('puzzles', true)).toBe('reward')
+    expect(foundWords('puzzles', false)).toBe('found')
+    expect(foundWords(undefined, false)).toBe('found')
+  })
+
+  it('finds the markers whose puzzle the account\u2019s Capture saw done', () => {
+    const markers = group([
+      [1, 11, 0, 0],
+      [2, 11, 500, 0],
+      [3, 14, 1000, 0],
+      [4, 11, 1500, 0],
+    ])
+    const done = markersDoneByObjects(
+      [
+        // Three lit monuments around marker 1 (201 = done for a monument).
+        object(1, 2, 4, 0, { state: 201 }),
+        object(2, 2, -6, 3, { state: 201 }),
+        object(3, 2, 0, 8, { state: 201 }),
+        // Marker 2's monument is unlit.
+        object(4, 2, 502, 0, { state: 0 }),
+        // A rock pile has no done state.
+        object(5, 6, 1000, 0, { state: 201 }),
+        // A hand record is no sighting.
+        object(6, 2, 1500, 0, { state: 201, hand: true, dismissed: true }),
+      ],
+      [markers],
+      KINDS,
+    )
+    expect([...done]).toEqual([1])
   })
 })

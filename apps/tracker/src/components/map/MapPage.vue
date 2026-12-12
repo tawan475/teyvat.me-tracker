@@ -107,6 +107,8 @@ import {
   chestLook,
   bulkOffer,
   chestCandidates,
+  chestKindLooks,
+  foundWords,
   chestFacts,
   chestMatchOf,
   chestPositions,
@@ -141,6 +143,7 @@ import { keyPointId, parseKeyPoint } from '@gdt/shared/map-comments'
 import {
   capturedOpenings,
   objectGroups,
+  markersDoneByObjects,
   objectOverrides,
   objectsToDismiss,
   withoutUnmarked,
@@ -1053,6 +1056,8 @@ function pickKind(id: number) {
 // ---- the account's chests (T6) -------------------------------------------------------------
 
 const NO_MATCH: ChestMatch = { byMarker: new Map(), own: [] }
+/** The seed chest kinds' looks (the second, far matching pass: data/chest-match.ts). */
+const chestLooks = computed(() => chestKindLooks(markerBase.value?.kinds.kinds ?? []))
 /** The chests' and puzzles' files the match is made over (undefined: not loaded). */
 const chestFiles = () => CHEST_GROUPS.map((g) => seedMarkers.value.get(g))
 const sameFiles = (a: readonly unknown[], b: readonly unknown[]) =>
@@ -1088,9 +1093,10 @@ watch(
     }
     // Another map's chests are never drawn here meanwhile.
     if (held.scene !== scene) chestState.value = { scene, records: [], files: [], match: NO_MATCH }
-    const { x, z } = chestPositions(records)
+    const { x, z, look } = chestPositions(records)
     const { matchChestsOffThread } = await import('@/data/decode')
-    const columns = await matchChestsOffThread(x, z, chestCandidates(files))
+    const candidates = chestCandidates(files, chestLooks.value)
+    const columns = await matchChestsOffThread(x, z, candidates, undefined, look)
     if (mine !== matchGeneration) return
     chestState.value = { scene, records, files, match: chestMatchOf(columns) }
   },
@@ -1130,6 +1136,14 @@ const objectUnmarks = computed(() =>
     markerBase.value?.kinds.kinds ?? [],
     // A chest Capture saw opened on the same marker since ends an object's override.
     capturedOpenings(matchedChests.value),
+  ),
+)
+/** Markers an object the account's Capture saw done takes (the reward chest card's "Puzzle done"). */
+const objectsDone = computed(() =>
+  markersDoneByObjects(
+    sceneObjects.value,
+    [...seedMarkers.value.values()],
+    markerBase.value?.kinds.kinds ?? [],
   ),
 )
 /**
@@ -1392,7 +1406,11 @@ const selectedMarker = computed<FoundMarker | null>(() => {
 
 // ---- the chests' shared figures (T10) ------------------------------------------------------
 
-const pool = useMapPool({ scene: () => map.value?.scene, files: chestFiles })
+const pool = useMapPool({
+  scene: () => map.value?.scene,
+  files: chestFiles,
+  looks: () => chestLooks.value,
+})
 /** The drop table for the pool's items (shared with "You got"), loaded with the first items shown. */
 function wantDropTable() {
   if (dropTable.value) return
@@ -1871,6 +1889,10 @@ const markerDetail = computed(() => {
           chest: true,
           canMark: chests.canChange.value,
           savedHere: false,
+          // A puzzle's reward chest (T28): the chest's own words, and the puzzle's state beside them.
+          ...(foundWords(kind.group, true) === 'reward'
+            ? { reward: true, puzzleDone: objectsDone.value.has(m.n) }
+            : {}),
         }
       : {
           // An object Capture saw not done keeps it unmarked, whatever the hand mark.

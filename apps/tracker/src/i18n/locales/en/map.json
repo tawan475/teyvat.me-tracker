@@ -85,12 +85,15 @@
   "searchKinds": "Search this group",
   "markFound": "Mark found",
   "markOpened": "Mark opened",
+  "markRewardOpened": "Mark chest opened",
   "markUndo": "Press again to undo",
   "markState": {
     "found": "Found",
     "notFound": "Not found",
     "opened": "Opened",
-    "notOpened": "Not opened"
+    "notOpened": "Not opened",
+    "rewardNotOpened": "Reward chest not opened",
+    "rewardOpened": "Reward chest opened"
   },
   "marksNotSaved": "Your found marks could not be saved yet. They are tried again.",
   "hideFoundMarkTitle": "Hide the markers you marked found",
@@ -108,6 +111,7 @@
   "chestNotSaved": "The chest could not be saved",
   "chest": {
     "seen": "Your Capture saw it",
+    "seenReward": "Your Capture saw the chest",
     "got": "You got",
     "unknownItem": "Unknown item ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "In a category's panel, turn on {hide} or {track}."
     }
   },
-  "sightedByCapture": "Seen by players' Capture"
+  "sightedByCapture": "Seen by players' Capture",
+  "puzzleDone": "Puzzle done"
 }

@@ -7,6 +7,7 @@
  */
 
 import {
+  gadgetLook,
   POOL_ARTIFACTS,
   POOL_ITEMS_MIN_OPENED,
   POOL_LIST_MIN_SEEN,
@@ -28,24 +29,29 @@ export function poolScene(rows: readonly PoolChestRow[]): PoolScene {
 }
 
 /**
- * The pool chests' positions as the matcher's columns (x and z), and each
+ * The pool chests' positions as the matcher's columns (x and z), each
  * one's weight: how many players saw it (a marker takes the chest more
- * players saw, chest-match.ts `matchChestColumns`).
+ * players saw, chest-match.ts `matchChestColumns`), and its look for the
+ * second, far pass: only what the gadget alone tells (`gadgetLook`; a row
+ * has no model level), 0 for the rest, which that pass skips.
  */
 export function poolPositions(rows: readonly PoolChestRow[]): {
   x: Float64Array
   z: Float64Array
   seen: Float64Array
+  look: Uint8Array
 } {
   const x = new Float64Array(rows.length)
   const z = new Float64Array(rows.length)
   const seen = new Float64Array(rows.length)
+  const look = new Uint8Array(rows.length)
   rows.forEach((row, i) => {
     x[i] = row[1]
     z[i] = row[3]
     seen[i] = row[4]
+    look[i] = row[6] ? gadgetLook(row[6]) : 0
   })
-  return { x, z, seen }
+  return { x, z, seen, look }
 }
 
 /**

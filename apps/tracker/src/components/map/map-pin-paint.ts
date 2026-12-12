@@ -12,6 +12,7 @@ import {
   PIN_PIP_EDGE,
   PIN_SHADOW,
   PIN_WHITE,
+  UNDERGROUND_BADGE,
   pinExtent,
   pipCentres,
   type AtlasBox,
@@ -278,4 +279,59 @@ export class PinAtlas {
     stamp(page.g, box.x, box.y, box.w, box.h, dpr)
     return { canvas: page.canvas, sx: box.x, sy: box.y, ...paint, box }
   }
+}
+
+/**
+ * The underground badge (T28) on its own canvas at `dpr`, its disc `r` CSS
+ * px in radius (the canvas square, its centre the disc's): a disc of `fill`
+ * with a thin dark outline and a white glyph of three stacked layers (the
+ * top one filled, two chevrons under it). Painted once per look and size;
+ * the map stamps it unscaled.
+ */
+export function paintUndergroundBadge(
+  fill: string,
+  dpr: number,
+  r: number,
+): HTMLCanvasElement | null {
+  const line = 1
+  const c = r + line
+  const size = Math.ceil(c * dpr) * 2
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const g = canvas.getContext('2d')
+  if (!g) return null
+  g.scale(size / (c * 2), size / (c * 2))
+  g.beginPath()
+  g.arc(c, c, r, 0, 2 * Math.PI)
+  g.fillStyle = fill
+  g.fill()
+  g.lineWidth = line
+  g.strokeStyle = UNDERGROUND_BADGE.outline
+  g.stroke()
+  // Three layers, 0.27 r apart: rhombi 0.5 r wide and 0.24 r tall each side.
+  const a = r * 0.5
+  const b = r * 0.24
+  const step = r * 0.27
+  const top = c - step
+  g.fillStyle = UNDERGROUND_BADGE.glyph
+  g.strokeStyle = UNDERGROUND_BADGE.glyph
+  g.lineWidth = r * 0.12
+  g.lineJoin = 'round'
+  g.lineCap = 'round'
+  g.beginPath()
+  g.moveTo(c, top - b)
+  g.lineTo(c + a, top)
+  g.lineTo(c, top + b)
+  g.lineTo(c - a, top)
+  g.closePath()
+  g.fill()
+  for (const y of [top + step, top + 2 * step]) {
+    g.beginPath()
+    g.moveTo(c - a, y)
+    g.lineTo(c, y + b)
+    g.lineTo(c + a, y)
+    g.stroke()
+  }
+  return canvas
 }

@@ -14,6 +14,7 @@ import {
   OBJECT_FAMILIES,
   clearObject,
   decodeObjectStore,
+  objectNotDone,
   recordUnmarks,
   type ObjectFamily,
   type ObjectRecord,
@@ -161,6 +162,54 @@ export function capturedOpenings(
 }
 
 /**
+ * The marker of a family nearest a spot within OBJECT_MATCH_DISTANCE (the
+ * surface one at an equal distance, then the lower number), or null: over
+ * `groups`' markers of the family's kinds, bucketed once.
+ */
+function familyNearest(
+  groups: readonly (MarkerGroup | undefined)[],
+  kinds: readonly Pick<MarkerKind, 'id' | 'ref'>[],
+): (family: ObjectFamily, px: number, pz: number) => number | null {
+  const families = kindFamilies(kinds)
+  // Per family: its markers bucketed by cells of its own distance.
+  const grids = new Map<number, Map<string, number[][]>>()
+  for (const group of groups) {
+    if (!group) continue
+    for (let i = 0; i < group.length; i++) {
+      for (const family of families.get(group.kind[i]!) ?? []) {
+        const cell = OBJECT_MATCH_DISTANCE[family]
+        let grid = grids.get(family)
+        if (!grid) grids.set(family, (grid = new Map()))
+        const key = `${Math.floor(group.x[i]! / cell)}:${Math.floor(group.z[i]! / cell)}`
+        let list = grid.get(key)
+        if (!list) grid.set(key, (list = []))
+        list.push([group.n[i]!, group.x[i]!, group.z[i]!, group.floor[i]!])
+      }
+    }
+  }
+  /** The marker of `family` nearest (x, z) within its distance, or null. */
+  return (family: ObjectFamily, px: number, pz: number): number | null => {
+    const grid = grids.get(family)
+    if (!grid) return null
+    const reach = OBJECT_MATCH_DISTANCE[family]
+    const cx = Math.floor(px / reach)
+    const cz = Math.floor(pz / reach)
+    let best: { n: number; d: number; floor: number } | null = null
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (const [n, x, z, floor] of grid.get(`${cx + dx}:${cz + dz}`) ?? []) {
+          const d = Math.hypot(x! - px, z! - pz)
+          if (d > reach) continue
+          const next = { n: n!, d, floor: floor! }
+          if (!best || closer(next, best)) best = next
+        }
+      }
+    }
+    return best?.n ?? null
+  }
+}
+
+/**
  * Marker number → the objects that keep it unmarked: every object of the
  * scene's store that Capture saw not done (and not dismissed by hand) takes
  * the NEAREST marker of its family's kinds within OBJECT_MATCH_DISTANCE, on
@@ -186,43 +235,7 @@ export function objectOverrides(
   const out = new Map<number, ObjectKey[]>()
   const live = records.filter(recordUnmarks)
   if (!live.length) return out
-  const families = kindFamilies(kinds)
-  // Per family: its markers bucketed by cells of its own distance.
-  const grids = new Map<number, Map<string, number[][]>>()
-  for (const group of groups) {
-    if (!group) continue
-    for (let i = 0; i < group.length; i++) {
-      for (const family of families.get(group.kind[i]!) ?? []) {
-        const cell = OBJECT_MATCH_DISTANCE[family]
-        let grid = grids.get(family)
-        if (!grid) grids.set(family, (grid = new Map()))
-        const key = `${Math.floor(group.x[i]! / cell)}:${Math.floor(group.z[i]! / cell)}`
-        let list = grid.get(key)
-        if (!list) grid.set(key, (list = []))
-        list.push([group.n[i]!, group.x[i]!, group.z[i]!, group.floor[i]!])
-      }
-    }
-  }
-  /** The marker of `family` nearest (x, z) within its distance, or null. */
-  const nearest = (family: ObjectFamily, px: number, pz: number): number | null => {
-    const grid = grids.get(family)
-    if (!grid) return null
-    const reach = OBJECT_MATCH_DISTANCE[family]
-    const cx = Math.floor(px / reach)
-    const cz = Math.floor(pz / reach)
-    let best: { n: number; d: number; floor: number } | null = null
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 1; dz++) {
-        for (const [n, x, z, floor] of grid.get(`${cx + dx}:${cz + dz}`) ?? []) {
-          const d = Math.hypot(x! - px, z! - pz)
-          if (d > reach) continue
-          const next = { n: n!, d, floor: floor! }
-          if (!best || closer(next, best)) best = next
-        }
-      }
-    }
-    return best?.n ?? null
-  }
+  const nearest = familyNearest(groups, kinds)
   // Per family: marker → the newest Capture opening of a chest that takes it.
   const openings = new Map<ObjectFamily, Map<number, number>>()
   if (opened.length) {
@@ -244,6 +257,36 @@ export function objectOverrides(
     const list = out.get(n) ?? []
     list.push([record.group, record.config])
     out.set(n, list)
+  }
+  return out
+}
+
+/**
+ * The markers an object the account's Capture saw DONE takes (the nearest
+ * of its family's kinds within OBJECT_MATCH_DISTANCE, as objectOverrides):
+ * a sighting (never a hand record) in a state that is not "not done", of a
+ * family with a done state (a rock or sand pile has none). The chest card
+ * says "Puzzle done" on them when a Capture chest is tied there too.
+ */
+export function markersDoneByObjects(
+  records: readonly ObjectRecord[],
+  groups: readonly (MarkerGroup | undefined)[],
+  kinds: readonly Pick<MarkerKind, 'id' | 'ref'>[],
+): Set<number> {
+  const out = new Set<number>()
+  const done = records.filter(
+    (r) =>
+      !r.hand &&
+      r.family !== OBJECT_FAMILIES.rockPile &&
+      r.family !== OBJECT_FAMILIES.sandPile &&
+      r.family in FAMILY_KINDS &&
+      !objectNotDone(r.family, r.state),
+  )
+  if (!done.length) return out
+  const nearest = familyNearest(groups, kinds)
+  for (const record of done) {
+    const n = nearest(record.family as ObjectFamily, record.x, record.z)
+    if (n !== null) out.add(n)
   }
   return out
 }

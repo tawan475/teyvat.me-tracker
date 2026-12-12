@@ -85,12 +85,15 @@
   "searchKinds": "Buscar en este grupo",
   "markFound": "Marcar como encontrado",
   "markOpened": "Marcar como abierto",
+  "markRewardOpened": "Marcar cofre como abierto",
   "markUndo": "Pulsa de nuevo para deshacer",
   "markState": {
     "found": "Encontrado",
     "notFound": "No encontrado",
     "opened": "Abierto",
-    "notOpened": "Sin abrir"
+    "notOpened": "Sin abrir",
+    "rewardNotOpened": "Cofre de recompensa sin abrir",
+    "rewardOpened": "Cofre de recompensa abierto"
   },
   "marksNotSaved": "Tus marcas de encontrado aún no se guardaron. Se volverá a intentar.",
   "hideFoundMarkTitle": "Ocultar los marcadores marcados como encontrados",
@@ -108,6 +111,7 @@
   "chestNotSaved": "No se pudo guardar el cofre",
   "chest": {
     "seen": "Tu Capture lo vio",
+    "seenReward": "Tu Capture vio el cofre",
     "got": "Obtenido",
     "unknownItem": "Objeto desconocido ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "En el panel de una categoría, activa {hide} o {track}."
     }
   },
-  "sightedByCapture": "Visto por el Capture de los jugadores"
+  "sightedByCapture": "Visto por el Capture de los jugadores",
+  "puzzleDone": "Acertijo resuelto"
 }

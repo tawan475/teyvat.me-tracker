@@ -123,8 +123,20 @@ const props = defineProps<{
   /** HoYoLAB's map at this spot, null when the map has no twin there. */
   hoyolab: string | null
   sheet?: boolean
-  /** A marker's found mark: whether it is marked, whether it is a chest, whether it can be changed here, signed out. */
-  foundMark?: { found: boolean; chest: boolean; canMark: boolean; savedHere: boolean } | null
+  /**
+   * A marker's found mark: whether it is marked, whether it is a chest, whether it can be
+   * changed here, signed out; `reward`: a Capture chest tied to a marker of another kind (a
+   * puzzle's reward chest, data/map-chests.ts `foundWords`), `puzzleDone`: and that marker's
+   * puzzle Capture saw done.
+   */
+  foundMark?: {
+    found: boolean
+    chest: boolean
+    canMark: boolean
+    savedHere: boolean
+    reward?: boolean
+    puzzleDone?: boolean
+  } | null
   capture?: ChestCapture | null
   pool?: ChestPool | null
   /** The kind's farming route on Qiqi's Notebook (data/map-routes.ts). */
@@ -138,10 +150,13 @@ defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean] }>()
 const mark = computed(() =>
   props.marker ? props.marker.icon : props.kind ? mapMarkUrl(MAP_MARKS[props.kind].sprite) : '',
 )
-/** The found mark's words: a chest is opened, anything else found. */
+/** The found mark's words: a puzzle's reward chest is the chest's, a chest is opened, anything else found. */
 const markWords = computed(() => {
   const m = props.foundMark
   if (!m) return null
+  if (m.reward) {
+    return { state: m.found ? 'rewardOpened' : 'rewardNotOpened', press: 'markRewardOpened' }
+  }
   return m.chest
     ? { state: m.found ? 'opened' : 'notOpened', press: 'markOpened' }
     : { state: m.found ? 'found' : 'notFound', press: 'markFound' }
@@ -234,6 +249,10 @@ const stateIcon = computed(() =>
         <X class="size-5" aria-hidden="true" />
       </UiIconButton>
     </div>
+    <!-- A reward chest on a puzzle Capture saw done (T28): both facts, the puzzle's muted. -->
+    <p v-if="foundMark?.reward && foundMark.puzzleDone" class="-mb-2 text-xs text-text-muted">
+      {{ $t('map.puzzleDone') }}
+    </p>
     <div v-if="foundMark && markWords" class="flex flex-wrap gap-1.5">
       <UiBadge :tone="foundMark.found ? 'success' : 'neutral'">
         <span class="inline-flex items-center gap-1">
@@ -248,7 +267,9 @@ const stateIcon = computed(() =>
     </div>
     <dl v-if="capture" class="grid gap-1.5 text-sm">
       <div v-if="capture.seenAt !== null" class="flex justify-between gap-2">
-        <dt class="text-text-secondary">{{ $t('map.chest.seen') }}</dt>
+        <dt class="text-text-secondary">
+          {{ foundMark?.reward ? $t('map.chest.seenReward') : $t('map.chest.seen') }}
+        </dt>
         <dd class="tabular text-right font-semibold">{{ formatDateTime(capture.seenAt) }}</dd>
       </div>
       <div v-if="capture.openedAt !== null" class="flex justify-between gap-2">

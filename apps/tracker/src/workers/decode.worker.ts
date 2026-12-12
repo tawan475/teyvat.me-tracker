@@ -27,7 +27,7 @@ const scope = self as unknown as WorkerScope
 scope.onmessage = async ({ data }) => {
   try {
     if (data.kind === 'match') {
-      const match = matchChestColumns(data.x, data.z, data.markers, data.weight)
+      const match = matchChestColumns(data.x, data.z, data.markers, data.weight, data.look)
       scope.postMessage({ id: data.id, ok: true, match }, [
         match.marker.buffer,
         match.chest.buffer,

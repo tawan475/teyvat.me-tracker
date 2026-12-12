@@ -85,12 +85,15 @@
   "searchKinds": "Chercher dans ce groupe",
   "markFound": "Marquer comme trouvé",
   "markOpened": "Marquer comme ouvert",
+  "markRewardOpened": "Marquer le coffre comme ouvert",
   "markUndo": "Appuyez de nouveau pour annuler",
   "markState": {
     "found": "Trouvé",
     "notFound": "Non trouvé",
     "opened": "Ouvert",
-    "notOpened": "Non ouvert"
+    "notOpened": "Non ouvert",
+    "rewardNotOpened": "Coffre de récompense non ouvert",
+    "rewardOpened": "Coffre de récompense ouvert"
   },
   "marksNotSaved": "Vos marques « trouvé » n’ont pas encore été enregistrées. Nouvel essai à venir.",
   "hideFoundMarkTitle": "Masquer les marqueurs marqués comme trouvés",
@@ -108,6 +111,7 @@
   "chestNotSaved": "Le coffre n’a pas pu être enregistré",
   "chest": {
     "seen": "Votre Capture l’a vu",
+    "seenReward": "Votre Capture a vu le coffre",
     "got": "Obtenu",
     "unknownItem": "Objet inconnu ({id})"
   },
@@ -255,5 +259,6 @@
       "text": "Dans le panneau d’une catégorie, activez {hide} ou {track}."
     }
   },
-  "sightedByCapture": "Vu par le Capture des joueurs"
+  "sightedByCapture": "Vu par le Capture des joueurs",
+  "puzzleDone": "Énigme résolue"
 }

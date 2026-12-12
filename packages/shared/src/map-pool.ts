@@ -92,6 +92,17 @@ export function chestLook(record: Pick<ChestRecord, 'tier' | 'gadget'>): number 
   return Math.max(record.tier, 1)
 }
 
+/**
+ * A chest's look from its gadget alone (the pool's chests carry no model
+ * level): 5 for a Remarkable gadget, 4 for a 7.0 model whose level 4 is
+ * Luxurious, else 0 (unknown: `chestLook` needs the level).
+ */
+export function gadgetLook(gadget: number): number {
+  if (REMARKABLE_GADGETS.has(gadget)) return REMARKABLE_LOOK
+  if (LUXURIOUS_LV4_GADGETS.has(gadget)) return 4
+  return 0
+}
+
 // ------------------------------------------------------------------ parts
 
 /** What one account's record of a chest adds to the pool. */

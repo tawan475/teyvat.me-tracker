@@ -48,7 +48,7 @@ export async function readChestScenes(
 
 // ---- matching ---------------------------------------------------------------------------
 
-export { CHEST_MATCH_DISTANCE, type ChestCandidates } from './chest-match'
+export { CHEST_MATCH_DISTANCE, CHEST_MATCH_FAR, type ChestCandidates } from './chest-match'
 
 /**
  * The marker groups a stored chest can be: the chests, and the puzzles
@@ -58,11 +58,35 @@ export { CHEST_MATCH_DISTANCE, type ChestCandidates } from './chest-match'
 export const CHEST_GROUPS: readonly string[] = ['chests', 'puzzles']
 
 /**
+ * Each seed chest kind's look (chestLook's numbers): `chest.remarkable` 5,
+ * a `chests` kind with a tier 1..4 that tier. Kinds missing here (puzzles,
+ * the Shrine of Depths) are no chest of a look: the second matching pass
+ * never gives them a chest (chest-match.ts `matchChestColumns`).
+ */
+export function chestKindLooks(
+  kinds: readonly Pick<MarkerKind, 'id' | 'group' | 'ref' | 'tier'>[],
+): Map<number, number> {
+  const out = new Map<number, number>()
+  for (const kind of kinds) {
+    if (kind.ref === 'chest.remarkable') out.set(kind.id, REMARKABLE_LOOK)
+    else if (kind.group === 'chests' && kind.tier && kind.tier >= 1 && kind.tier <= 4) {
+      out.set(kind.id, kind.tier)
+    }
+  }
+  return out
+}
+
+/**
  * The markers a chest may be: every marker of `groups` (the map's loaded
  * chests and puzzles files), on every floor. The match never depends on the
- * floor picked (that only dims pins), so it is made once per scene.
+ * floor picked (that only dims pins), so it is made once per scene. With
+ * `looks` (`chestKindLooks`) each marker carries its kind's look, which the
+ * second matching pass needs.
  */
-export function chestCandidates(groups: readonly (MarkerGroup | undefined)[]): ChestCandidates {
+export function chestCandidates(
+  groups: readonly (MarkerGroup | undefined)[],
+  looks?: ReadonlyMap<number, number>,
+): ChestCandidates {
   let length = 0
   for (const group of groups) length += group?.length ?? 0
   const out: ChestCandidates = {
@@ -78,8 +102,13 @@ export function chestCandidates(groups: readonly (MarkerGroup | undefined)[]): C
     out.x.set(group.x, at)
     out.z.set(group.z, at)
     out.floor.set(group.floor, at)
+    if (looks) {
+      const look = (out.look ??= new Uint8Array(length))
+      for (let i = 0; i < group.length; i++) look[at + i] = looks.get(group.kind[i]!) ?? 0
+    }
     at += group.length
   }
+  if (looks && !out.look) out.look = new Uint8Array(length)
   return out
 }
 
@@ -91,18 +120,24 @@ export interface ChestMatch {
   own: number[]
 }
 
-/** The records' positions as the matcher's columns. */
-export function chestPositions(records: readonly Pick<ChestRecord, 'x' | 'z'>[]): {
+/** The records' positions as the matcher's columns, and each one's look (`chestLook`, for the second pass). */
+export function chestPositions(
+  records: readonly (Pick<ChestRecord, 'x' | 'z'> &
+    Partial<Pick<ChestRecord, 'tier' | 'gadget'>>)[],
+): {
   x: Float64Array
   z: Float64Array
+  look: Uint8Array
 } {
   const x = new Float64Array(records.length)
   const z = new Float64Array(records.length)
+  const look = new Uint8Array(records.length)
   records.forEach((r, i) => {
     x[i] = r.x
     z[i] = r.z
+    look[i] = r.tier === undefined ? 0 : chestLook({ tier: r.tier, gadget: r.gadget ?? 0 })
   })
-  return { x, z }
+  return { x, z, look }
 }
 
 /** The matcher's columns as a ChestMatch. */
@@ -116,15 +151,17 @@ export function chestMatchOf(columns: ChestMatchColumns): ChestMatch {
 /**
  * Matches a scene's stored chests to markers by position (chest-match.ts
  * `matchChestColumns`: over every floor, stacked markers on other floors
- * never in the way). On the calling thread: the page runs big stores in the
- * decode worker (data/decode.ts `matchChestsOffThread`).
+ * never in the way; the second, far pass by look when `markers` carry
+ * looks). On the calling thread: the page runs big stores in the decode
+ * worker (data/decode.ts `matchChestsOffThread`).
  */
 export function matchChests(
-  records: readonly Pick<ChestRecord, 'x' | 'z'>[],
+  records: readonly (Pick<ChestRecord, 'x' | 'z'> &
+    Partial<Pick<ChestRecord, 'tier' | 'gadget'>>)[],
   markers: ChestCandidates,
 ): ChestMatch {
-  const { x, z } = chestPositions(records)
-  return chestMatchOf(matchChestColumns(x, z, markers))
+  const { x, z, look } = chestPositions(records)
+  return chestMatchOf(matchChestColumns(x, z, markers, undefined, look))
 }
 
 /**
@@ -323,6 +360,21 @@ export function afterFailedChange(state: {
 }
 
 // ---- the card -----------------------------------------------------------------------------
+
+/**
+ * Which words a marker card's found mark takes: `chest` (Opened / Not
+ * opened, Mark opened) for a chest kind, or any marker the account's store
+ * has a chest on whose kind is a chest's; `reward` when a stored chest is
+ * tied to a marker of another kind (a puzzle's reward chest: "Reward chest
+ * not opened", "Mark chest opened", so the puzzle's own state is not read
+ * into the chest's: the user's report of 2026-12-12); else `found`.
+ */
+export type FoundWords = 'chest' | 'reward' | 'found'
+
+export function foundWords(group: string | undefined, stored: boolean): FoundWords {
+  if (group === 'chests') return 'chest'
+  return stored ? 'reward' : 'found'
+}
 
 /** What a stored chest's card says. */
 export interface ChestFacts {

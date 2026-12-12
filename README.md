@@ -1283,7 +1283,7 @@ Account and user deletes and the nightly sweep clear `map_objects`. It is the
 strip). **Never deploy a Worker older than 1.21.18 once Capture sends
 `gi_objects`:** older code cannot read snapshot metas that name the 18th switch.
 
-**Markers from players' sightings (tracker 1.21.20; the user's rule, 2026-12-12).**
+**Markers from players' sightings (tracker 1.21.21; the user's rule, 2026-12-12).**
 HoYoLAB's seed lacks some puzzles, so an object Capture saw becomes a pin of its family's kind
 (the first kind of `FAMILY_KINDS` the seed has; never an hourglass) where no seed marker of the
 family's kinds is within its match distance: on the account's own map at once, on everyone's once
@@ -1312,9 +1312,9 @@ account's own sighting decides (not done: not found; done: found); a hand "Mark 
 record of its own makes a record with flag `hand` (bit 1; family and place from the shared list),
 which any Capture sighting replaces; `PATCH …/map-objects` takes `found: false` to take a hand mark
 back. Signed out and as a guest the hand mark is the browser's found mark of the pin's number.
-**After deploying 1.21.20 run `pnpm --filter @gdt/tracker admin:pool --apply`** once (every
+**After deploying 1.21.21 run `pnpm --filter @gdt/tracker admin:pool --apply`** once (every
 object row written before has `pooled` 0: this counts the rows of every owner who shares), then
-`admin:pool --rebuild` as a dry run (0 differences expected). **A Worker older than 1.21.20
+`admin:pool --rebuild` as a dry run (0 differences expected). **A Worker older than 1.21.21
 writes object rows without the list: after a rollback run `admin:pool --rebuild --apply`.**
 
 **The map border.** Outside the open world the map is opaque (nothing of the tiles shows): a dark

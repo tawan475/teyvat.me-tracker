@@ -13,11 +13,17 @@
  * write came first. A row of a format this Worker cannot read is never
  * overwritten. No data version bump: the map's ETag names the store's newest
  * change, and the `map` live event tells open maps to read again.
+ *
+ * From 1.21.20 every write also carries the row's change in the shared
+ * object list (services/map-object-pool.ts), in the same guarded batch.
  */
 
 import {
   clearObject,
   decodeObjectStore,
+  handObject,
+  unclearObject,
+  type PoolObjectDelta,
   encodeObjectStore,
   fitObjectScene,
   mergeObjects,
@@ -33,9 +39,16 @@ import {
 import type { Context } from 'hono'
 import type { AppEnv } from '../env'
 import { ApiError } from '../lib/http'
-import { listenerOf, notifyAccount, type Listener } from './live'
+import { listenerOf, listenerStatement, notifyAccount, type Listener } from './live'
 import { mapDb, mapListeners } from './map-db'
 import { blobBytes } from './map-marks'
+import {
+  isObjectGuardConflict,
+  objectGuardStatement,
+  objectPoolStatements,
+  rowObjectDelta,
+} from './map-object-pool'
+import { OWNER_SHARES_SQL, ownerShares } from './map-pool'
 
 /** The account's rows (?1 the account). */
 export const OBJECT_ROWS_SQL = `SELECT scene, data, count, last_key, updated_at
@@ -46,9 +59,9 @@ export const OBJECT_ROWS_SQL = `SELECT scene, data, count, last_key, updated_at
  * scenes' rows only, and one more row of scene -1 whose `count` is how many
  * rows the account has in all (the scene limit), never their bytes.
  */
-export const OBJECT_SCENES_SQL = `SELECT scene, data, count, last_key, updated_at
+export const OBJECT_SCENES_SQL = `SELECT scene, data, count, last_key, updated_at, pooled
   FROM map_objects WHERE account_id = ?1 AND scene IN (SELECT value FROM json_each(?2))
-  UNION ALL SELECT -1, NULL, count(*), '', 0 FROM map_objects WHERE account_id = ?1`
+  UNION ALL SELECT -1, NULL, count(*), '', 0, 0 FROM map_objects WHERE account_id = ?1`
 
 export interface ObjectRow {
   scene: number
@@ -56,6 +69,8 @@ export interface ObjectRow {
   count: number
   last_key: string
   updated_at: number
+  /** 1 while its part is counted in the shared object list (services/map-object-pool.ts). */
+  pooled?: number
 }
 
 /** The read a merge of `objects` makes (OBJECT_SCENES_SQL): the scenes it names and scene 0. */
@@ -82,7 +97,13 @@ interface ObjectWrite {
   scene: number
   /** The bytes read (null: there was no row). */
   before: Uint8Array | null
+  /** Their records (null: there was no row). */
+  beforeRecords: ObjectRecord[] | null
+  /** The row's `pooled` as read (0 when there was no row). */
+  pooled: number
   data: Uint8Array | null
+  /** The records written (null: deleted). */
+  records: ObjectRecord[] | null
   count: number
 }
 
@@ -115,12 +136,14 @@ export async function planObjects(
   if (rows.some((row) => row.last_key === key)) return { key, writes: [] }
   const store: ObjectStore = new Map()
   const before = new Map<number, Uint8Array>()
+  const pooled = new Map<number, number>()
   for (const row of rows) {
     const data = blobBytes(row.data)
     const records = decodeObjectStore(data)
     if (records === null) return null
     store.set(row.scene, records)
     before.set(row.scene, data)
+    pooled.set(row.scene, Number(row.pooled ?? 0) === 1 ? 1 : 0)
   }
   const merged = mergeObjects(store, objects, total)
   if (merged.dropped > 0) {
@@ -130,8 +153,14 @@ export async function planObjects(
   for (const [scene, records] of merged.store) {
     if (records === store.get(scene)) continue
     const was = before.get(scene) ?? null
+    const head = {
+      scene,
+      before: was,
+      beforeRecords: store.get(scene) ?? null,
+      pooled: pooled.get(scene) ?? 0,
+    }
     if (records.length === 0) {
-      if (was) writes.push({ scene, before: was, data: null, count: 0 })
+      if (was) writes.push({ ...head, data: null, records: null, count: 0 })
       continue
     }
     const fitted = fitObjectScene(records)
@@ -146,57 +175,64 @@ export async function planObjects(
       )
     }
     if (was && sameBytes(was, fitted.bytes)) continue
-    writes.push({ scene, before: was, data: fitted.bytes, count: fitted.records.length })
+    writes.push({
+      ...head,
+      data: fitted.bytes,
+      records: fitted.records,
+      count: fitted.records.length,
+    })
   }
   return { key, writes }
 }
 
-const GUARD_FAILED = 'NOT NULL constraint failed: map_objects'
-
 /** Whether a merge's batch failed on its guard (a row changed meanwhile): read again. */
-export function isObjectsConflict(error: unknown): boolean {
-  for (let e: unknown = error; e; e = (e as { cause?: unknown }).cause) {
-    const message = e instanceof Error ? e.message : String(e)
-    if (message.includes(GUARD_FAILED)) return true
+export const isObjectsConflict = isObjectGuardConflict
+
+/**
+ * Each written row's `pooled` after it (1 when the owner shares; kept as
+ * read when the switch could not be read, `share` null; 0 for a deleted
+ * row) and the shared list's difference over every written row.
+ */
+export function objectPoolPlan(
+  plan: ObjectPlan,
+  share: boolean | null,
+): { pooled: number[]; delta: PoolObjectDelta[] } {
+  let delta: PoolObjectDelta[] = []
+  const pooled: number[] = []
+  for (const write of plan.writes) {
+    const was = write.before ? write.pooled : 0
+    const now = write.data === null ? 0 : share === null ? was : share ? 1 : 0
+    pooled.push(now)
+    delta = rowObjectDelta(
+      delta,
+      write.scene,
+      write.beforeRecords,
+      was === 1,
+      write.records,
+      now === 1,
+    )
   }
-  return false
+  return { pooled, delta }
 }
 
 /**
- * The batch's guard, its first statement: when a row the plan was made from
- * is no longer what was read (another write came first), it inserts a row
- * without an account, which fails the statement, and D1 rolls the whole
- * batch back (a batch is one transaction), as the chests' figures do
- * (map-pool.ts): never half a merge (records moving from scene 0 deleted
- * there but not written to their scene).
+ * The plan's writes behind their guard (services/map-object-pool.ts: when
+ * a row the plan was made from is no longer what was read, bytes or
+ * `pooled`, the whole batch is rolled back, as the chests' figures do:
+ * never half a merge, records moving from scene 0 deleted there but not
+ * written to their scene), with the shared list's difference in the same
+ * batch. Each write also only over the row it read (or where there was none).
  */
-function guardStatement(d1: D1Database, accountId: number, plan: ObjectPlan): D1PreparedStatement {
-  const blobs: Uint8Array[] = []
-  const checks = plan.writes.map((write) => {
-    const scene = Math.trunc(write.scene)
-    if (!write.before) {
-      return `NOT EXISTS (SELECT 1 FROM map_objects WHERE account_id = ?1 AND scene = ${scene})`
-    }
-    blobs.push(write.before)
-    return `EXISTS (SELECT 1 FROM map_objects WHERE account_id = ?1 AND scene = ${scene}
-      AND data = ?${blobs.length + 1})`
-  })
-  return d1
-    .prepare(
-      `INSERT INTO map_objects (account_id, scene, data, count, last_key, updated_at)
-       SELECT NULL, 0, x'', 0, '', 0 WHERE NOT (${checks.join(' AND ')})`,
-    )
-    .bind(accountId, ...blobs)
-}
-
-/** The plan's writes behind their guard, each also only over the row it read (or where there was none). */
 function objectStatements(
   d1: D1Database,
   accountId: number,
   plan: ObjectPlan,
+  share: boolean | null,
   now: number,
 ): D1PreparedStatement[] {
-  const writes = plan.writes.map((write) => {
+  const { pooled, delta } = objectPoolPlan(plan, share)
+  const pool = objectPoolStatements(d1, delta)
+  const writes = plan.writes.map((write, i) => {
     if (write.data === null) {
       return d1
         .prepare('DELETE FROM map_objects WHERE account_id = ?1 AND scene = ?2 AND data = ?3')
@@ -205,19 +241,47 @@ function objectStatements(
     if (write.before) {
       return d1
         .prepare(
-          `UPDATE map_objects SET data = ?3, count = ?4, last_key = ?5, updated_at = ?6
+          `UPDATE map_objects SET data = ?3, count = ?4, last_key = ?5, updated_at = ?6, pooled = ?8
            WHERE account_id = ?1 AND scene = ?2 AND data = ?7`,
         )
-        .bind(accountId, write.scene, write.data, write.count, plan.key, now, write.before)
+        .bind(
+          accountId,
+          write.scene,
+          write.data,
+          write.count,
+          plan.key,
+          now,
+          write.before,
+          pooled[i] ?? 0,
+        )
     }
     return d1
       .prepare(
-        `INSERT INTO map_objects (account_id, scene, data, count, last_key, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account_id, scene) DO NOTHING`,
+        `INSERT INTO map_objects (account_id, scene, data, count, last_key, updated_at, pooled)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (account_id, scene) DO NOTHING`,
       )
-      .bind(accountId, write.scene, write.data, write.count, plan.key, now)
+      .bind(accountId, write.scene, write.data, write.count, plan.key, now, pooled[i] ?? 0)
   })
-  return [guardStatement(d1, accountId, plan), ...writes]
+  const guards = plan.writes.map((w) => ({ scene: w.scene, before: w.before, pooled: w.pooled }))
+  return [objectGuardStatement(d1, accountId, guards), ...pool.head, ...writes, ...pool.tail]
+}
+
+/** The owner's map switch and the account's listeners, read on `main` (gdt) in one round trip. */
+async function shareAndListeners(
+  main: D1Database,
+  accountId: number,
+): Promise<{ share: boolean | null; listener: Listener[] | undefined }> {
+  try {
+    const [share, listening] = await main.batch([
+      main.prepare(OWNER_SHARES_SQL).bind(accountId),
+      listenerStatement(main, accountId),
+    ])
+    const row = share?.results[0] as { share?: unknown } | undefined
+    return { share: row ? Number(row.share) === 1 : false, listener: listenerOf(listening) }
+  } catch (error) {
+    console.warn('objects_share_failed', JSON.stringify({ accountId }), String(error))
+    return { share: null, listener: undefined }
+  }
 }
 
 /** Tries before a merge that keeps meeting another write gives up. */
@@ -229,30 +293,37 @@ export interface ObjectsMerged {
   listener?: Listener[]
 }
 
+/** What the caller already read on `main`: the listeners, and the owner's switch when known. */
+export interface ObjectsReadAlready {
+  listener: Listener[] | undefined
+  /** Undefined: not read (the merge reads it alone). */
+  share?: boolean | null
+}
+
 /**
  * The merge on its own, never inside an import's batches: one read of `d1`
  * (gdt-map: only the scenes the objects name and scene 0, objectRowsStatement);
  * when something changes, one batch there with the writes behind their guard
- * (guardStatement: a row changed since it was read rolls the whole batch
+ * (objectGuardStatement: a row changed since it was read rolls the whole batch
  * back) beside the listener read on `main` (gdt; its failure only costs the
  * live event; read once however many tries). Read and planned again when
  * another write came first.
  *
  * `rows`: the caller's own read of objectRowsStatement (in a batch beside
  * the chests' read: a live send with both), used in place of the first
- * read. `listener`: the account's listeners when the caller read them
- * already (the chests' merge of the same send), so they are not read again.
+ * read. `listener`: the account's listeners (and the owner's switch) when
+ * the caller read them already (the chests' merge of the same send), so
+ * they are not read again. A merge that writes reads the owner's switch
+ * (`mapShare`) before its batch, beside the listeners, in one round trip.
  */
 export async function mergeObjectsAlone(
   d1: D1Database,
   main: D1Database,
   accountId: number,
   objects: NormalizedObjects,
-  options: { rows?: ObjectRow[]; listener?: { listener: Listener[] | undefined } } = {},
+  options: { rows?: ObjectRow[]; listener?: ObjectsReadAlready } = {},
 ): Promise<ObjectsMerged> {
-  let listening: Promise<Listener[] | undefined> | undefined = options.listener
-    ? Promise.resolve(options.listener.listener)
-    : undefined
+  let known: { share: boolean | null; listener: Listener[] | undefined } | undefined
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const read =
       attempt === 0 && options.rows
@@ -265,15 +336,23 @@ export async function mergeObjectsAlone(
       return { changed: false }
     }
     if (plan.writes.length === 0) return { changed: false }
-    listening ??= mapListeners(main, accountId).then(listenerOf)
+    if (!known) {
+      const given = options.listener
+      known =
+        given && given.share !== undefined
+          ? { share: given.share, listener: given.listener }
+          : given
+            ? { share: await ownerShares(main, accountId), listener: given.listener }
+            : await shareAndListeners(main, accountId)
+    }
     try {
-      await d1.batch(objectStatements(d1, accountId, plan, Date.now()))
+      await d1.batch(objectStatements(d1, accountId, plan, known.share, Date.now()))
     } catch (error) {
       // A row changed since it was read: nothing was written; read and plan again.
       if (isObjectsConflict(error)) continue
       throw error
     }
-    return { changed: true, listener: await listening }
+    return { changed: true, listener: known.listener }
   }
   console.warn('objects_busy', JSON.stringify({ accountId }))
   return { changed: false }
@@ -335,68 +414,130 @@ export const objectsUpdatedAt = (answer: MapObjectsResponse): number =>
   Object.values(answer.scenes).reduce((max, scene) => Math.max(max, scene.updatedAt), 0)
 
 /**
- * A hand clear of some objects of one scene (PATCH …/map-objects: "Mark
- * found" on a marker they kept unmarked): each is kept and dismissed
- * (clearObject), so the next sighting in the same state does not unmark it
- * again. One read of `d1` (gdt-map), then
- * the compare-and-swap write beside the listener read on `main` (gdt); read
- * again when another write came first. Objects the row does not have (or
- * cleared already) are skipped; a clear that clears nothing writes nothing.
- * 409 `objects_format` for a row of a format this Worker cannot read (never
+ * A hand change of some objects of one scene (PATCH …/map-objects):
+ *
+ * - `found` true (the default; "Mark found"): an object the row has is kept
+ *   and dismissed (clearObject), so the next sighting in the same state does
+ *   not unmark it again; an object it does not have is made by hand
+ *   (handObject, from 1.21.20) when the shared object list has it (its
+ *   family and place come from there; a pin of players' Capture), else
+ *   skipped.
+ * - `found` false ("Mark not found", from 1.21.20): a hand-made record goes,
+ *   a dismissed sighting is no longer dismissed (unclearObject); a sighting
+ *   Capture saw done stays.
+ *
+ * Neither changes the row's part in the shared list (a hand record is never
+ * counted, a dismissal is no state), so the write carries no list change and
+ * keeps `pooled`. One read of `d1` (gdt-map), then the compare-and-swap write
+ * beside the listener read on `main` (gdt); read again when another write
+ * came first. A change that changes nothing writes nothing. 409
+ * `objects_format` for a row of a format this Worker cannot read (never
  * overwritten), 409 `objects_busy` after three lost swaps.
  */
 export async function clearMapObjects(
   d1: D1Database,
   main: D1Database,
   accountId: number,
-  body: { scene: number; objects: [number, number][] },
+  body: { scene: number; objects: [number, number][]; found?: boolean },
 ): Promise<{ answer: MapObjectsPatchResponse; listeners: Listener[] | undefined }> {
+  const found = body.found ?? true
   const wanted = new Set(body.objects.map(([group, config]) => `${group}:${config}`))
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    const row = await d1
-      .prepare(
-        'SELECT data, count, updated_at FROM map_objects WHERE account_id = ?1 AND scene = ?2',
-      )
-      .bind(accountId, body.scene)
-      .first<{ data: unknown; count: number; updated_at: number }>()
-    if (!row) {
-      return {
-        answer: { scene: body.scene, count: 0, cleared: 0, updatedAt: 0 },
-        listeners: undefined,
-      }
-    }
-    const before = blobBytes(row.data)
-    const records = decodeObjectStore(before)
+    const [rowRead, poolRead] = await d1.batch<Record<string, unknown>>([
+      d1
+        .prepare(
+          'SELECT data, count, updated_at FROM map_objects WHERE account_id = ?1 AND scene = ?2',
+        )
+        .bind(accountId, body.scene),
+      d1
+        .prepare(
+          `SELECT object, family, gadget, x, y, z FROM map_pool_objects
+            WHERE scene = ?1 AND object IN (SELECT value FROM json_each(?2))`,
+        )
+        .bind(body.scene, JSON.stringify(found && body.scene > 0 ? [...wanted] : [])),
+    ])
+    const row = rowRead!.results[0] as
+      | { data: unknown; count: number; updated_at: number }
+      | undefined
+    const before = row ? blobBytes(row.data) : null
+    const records = before ? decodeObjectStore(before) : []
     if (records === null) {
       throw new ApiError(409, 'objects_format', 'These objects were saved by a newer version')
     }
-    const now = Date.now()
+    const nowMs = Date.now()
+    const now = Math.floor(nowMs / 1000)
     let cleared = 0
-    const next: ObjectRecord[] = records.map((record) => {
-      if (!wanted.has(`${record.group}:${record.config}`)) return record
-      const changed = clearObject(record, Math.floor(now / 1000))
-      if (!changed) return record
+    const next: ObjectRecord[] = []
+    const have = new Set<string>()
+    for (const record of records) {
+      const key = `${record.group}:${record.config}`
+      have.add(key)
+      if (!wanted.has(key)) {
+        next.push(record)
+        continue
+      }
+      const changed = found ? clearObject(record, now) : unclearObject(record, now)
+      if (changed === undefined || (found && changed === null)) {
+        next.push(record)
+        continue
+      }
       cleared++
-      return changed
-    })
+      if (changed) next.push(changed)
+    }
+    if (found) {
+      for (const pooled of poolRead!.results) {
+        const key = String(pooled.object)
+        if (have.has(key) || !wanted.has(key)) continue
+        const [group, config] = key.split(':').map(Number) as [number, number]
+        next.push(
+          handObject(
+            {
+              group,
+              config,
+              family: Number(pooled.family),
+              gadget: Number(pooled.gadget ?? 0),
+              x: Number(pooled.x),
+              y: Number(pooled.y),
+              z: Number(pooled.z),
+            },
+            now,
+          ),
+        )
+        cleared++
+      }
+    }
     if (cleared === 0) {
       return {
-        answer: { scene: body.scene, count: row.count, cleared: 0, updatedAt: row.updated_at },
+        answer: {
+          scene: body.scene,
+          count: row?.count ?? 0,
+          cleared: 0,
+          updatedAt: row?.updated_at ?? 0,
+        },
         listeners: undefined,
       }
     }
     const listening = mapListeners(main, accountId)
-    const written = await d1
-      .prepare(
-        `UPDATE map_objects SET data = ?3, updated_at = ?4
-         WHERE account_id = ?1 AND scene = ?2 AND data = ?5`,
-      )
-      .bind(accountId, body.scene, encodeObjectStore(next), now, before)
-      .run()
+    const data = encodeObjectStore(next)
+    const written = before
+      ? await d1
+          .prepare(
+            `UPDATE map_objects SET data = ?3, count = ?4, updated_at = ?5
+             WHERE account_id = ?1 AND scene = ?2 AND data = ?6`,
+          )
+          .bind(accountId, body.scene, data, next.length, nowMs, before)
+          .run()
+      : await d1
+          .prepare(
+            `INSERT INTO map_objects (account_id, scene, data, count, last_key, updated_at, pooled)
+             VALUES (?1, ?2, ?3, ?4, '', ?5, 0) ON CONFLICT (account_id, scene) DO NOTHING`,
+          )
+          .bind(accountId, body.scene, data, next.length, nowMs)
+          .run()
     const listeners = listenerOf(await listening)
     if ((written.meta.changes ?? 0) > 0) {
       return {
-        answer: { scene: body.scene, count: next.length, cleared, updatedAt: now },
+        answer: { scene: body.scene, count: next.length, cleared, updatedAt: nowMs },
         listeners,
       }
     }

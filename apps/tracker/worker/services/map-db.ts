@@ -15,6 +15,7 @@
 import { UPLOAD_SUPPORT, type UploadSupport } from '@gdt/shared'
 import { ApiError } from '../lib/http'
 import { listenerStatement } from './live'
+import { deleteObjectRows } from './map-object-pool'
 import { deleteChestRows } from './map-pool'
 
 /** The `gdt-map` database, or null where it is not bound. */
@@ -78,20 +79,26 @@ export async function mapListeners(
 
 /**
  * Everything `gdt-map` keeps for these accounts (accounts or their users
- * deleted): the marks, the world objects, and the chest rows with their part
- * taken out of the shared figures (services/map-pool.ts `deleteChestRows`).
+ * deleted): the marks, and the chest and world object rows with their part
+ * taken out of the shared figures (services/map-pool.ts `deleteChestRows`,
+ * services/map-object-pool.ts `deleteObjectRows`).
  */
 export async function deleteMapData(map: D1Database | null, accountIds: number[]): Promise<void> {
   if (!map || accountIds.length === 0) return
   const ids = JSON.stringify(accountIds)
+  // The marks and the object rows not counted in the shared list go in the first batch; the
+  // pooled object rows then one at a time, each with its part out of the list.
   await deleteChestRows(map, accountIds, [
     map
       .prepare('DELETE FROM map_marks WHERE account_id IN (SELECT value FROM json_each(?1))')
       .bind(ids),
     map
-      .prepare('DELETE FROM map_objects WHERE account_id IN (SELECT value FROM json_each(?1))')
+      .prepare(
+        'DELETE FROM map_objects WHERE account_id IN (SELECT value FROM json_each(?1)) AND pooled = 0',
+      )
       .bind(ids),
   ])
+  await deleteObjectRows(map, accountIds)
 }
 
 /** Account ids one maintenance run checks at most. */

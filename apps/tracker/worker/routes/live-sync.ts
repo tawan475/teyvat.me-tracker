@@ -287,7 +287,7 @@ liveChanges.post('/chests', async (c) => {
   const main = meter.wrap(c.env.DB)
   let changed = false
   // Read once for the send: the chests' merge reads them when it writes.
-  let listener: { listener: Listener[] | undefined } | undefined
+  let listener: { listener: Listener[] | undefined; share?: boolean | null } | undefined
   // Both lists: both reads in one round trip.
   let chestRows: ChestRow[] | undefined
   let objectRows: ObjectRow[] | undefined
@@ -309,7 +309,7 @@ liveChanges.post('/chests', async (c) => {
       }),
     )
     changed ||= merged.changed
-    if (merged.changed) listener = { listener: merged.listener }
+    if (merged.changed) listener = { listener: merged.listener, share: merged.share }
   }
   if (withObjects) {
     const merged = await onMapDb(() =>

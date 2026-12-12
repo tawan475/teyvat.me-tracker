@@ -220,7 +220,7 @@
       "comments": "Tus comentarios, votos y denuncias en puntos del mapa, mostrados con tu nombre de usuario",
       "chests": "Dónde vio Capture los cofres y cuándo los abriste, con lo que soltaron. Solo se envía mientras su interruptor esté activado en Capture",
       "objects": "Dónde están los acertijos que Capture vio en tu propio mundo y su estado (Seelie, monumentos, antorchas, desafíos contrarreloj, montones de rocas y de arena). Solo se envía mientras su interruptor esté activado en Capture; se borra con la cuenta de Genshin",
-      "mapPool": "Qué cofres vio y abrió tu Capture y lo que dieron, sumado a las cifras del mapa. Se cuentan cuentas: cada una de tus cuentas es un jugador. Nunca se muestra con un nombre. La ficha de un cofre muestra lo visto y obtenido en él desde el primer jugador, así que pueden verse las recompensas de un solo jugador; las cifras de un tipo de cofre solo desde {openings} aperturas de al menos {min} jugadores. Un cambio puede tardar hasta dos horas en verse. El interruptor está en Ajustes › Mapa."
+      "mapPool": "Qué cofres vio y abrió tu Capture y lo que dieron, sumado a las cifras del mapa. Se cuentan cuentas: cada una de tus cuentas es un jugador. Nunca se muestra con un nombre. La ficha de un cofre muestra lo visto y obtenido en él desde el primer jugador, así que pueden verse las recompensas de un solo jugador; las cifras de un tipo de cofre solo desde {openings} aperturas de al menos {min} jugadores. Un cambio puede tardar hasta dos horas en verse. El interruptor está en Ajustes › Mapa. Los acertijos que vio tu Capture se cuentan igual: dónde están, nunca si los resolviste. Uno visto por {objects} jugadores aparece en el mapa de todos."
     },
     "kept": {
       "forever": "Hasta que lo borres",

@@ -110,8 +110,39 @@ export const mapObjects = sqliteTable(
     count: integer('count').notNull().default(0),
     lastKey: text('last_key').notNull().default(''),
     updatedAt: integer('updated_at').notNull(),
+    /**
+     * 1 while this row's part is counted in the shared object list
+     * (map_pool_objects, from 1.21.20): every write of the row applies the
+     * difference between its old part (when pooled) and its new one (when
+     * the owner shares) in the same batch (services/map-object-pool.ts).
+     */
+    pooled: integer('pooled').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.scene] })],
+)
+
+/**
+ * The shared object list (from 1.21.20; `@gdt/shared` map-objects.ts
+ * `objectContribution`): per scene and object (`object` = `group:config`),
+ * how many pooled `map_objects` rows (one per account and scene) saw it;
+ * family, gadget and position from the first report (kept). Objects seen by
+ * POOL_OBJECT_MIN_ACCOUNTS accounts become map pins for everyone (GET
+ * /api/map/objects/:scene). Totals only: nothing names an account, nothing
+ * holds a state. WITHOUT ROWID, written by hand in the migration.
+ */
+export const mapPoolObjects = sqliteTable(
+  'map_pool_objects',
+  {
+    scene: integer('scene').notNull(),
+    object: text('object').notNull(),
+    family: integer('family').notNull(),
+    gadget: integer('gadget').notNull().default(0),
+    x: integer('x').notNull(),
+    y: integer('y').notNull(),
+    z: integer('z').notNull(),
+    seen: integer('seen').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.scene, t.object] })],
 )
 
 /**

@@ -311,6 +311,8 @@ export interface ChestsMerged {
   /** Whether the merge wrote to the store. */
   changed: boolean
   listener?: Listener[]
+  /** The owner's map switch when the merge read it (a live send that wrote), for the objects' merge. */
+  share?: boolean | null
 }
 
 /** The owner's map switch and the account's listeners, read on `main` (gdt) in one round trip. */
@@ -441,7 +443,7 @@ export async function mergeChestsAlone(
     if (chestsWritten(written, pool.head.length, statements.length)) {
       return bump
         ? bumpAfterMerge(main, accountId)
-        : { dataVersion: null, changed: true, listener: read.listener }
+        : { dataVersion: null, changed: true, listener: read.listener, share: read.share }
     }
   }
   console.warn('chests_busy', JSON.stringify({ accountId }))

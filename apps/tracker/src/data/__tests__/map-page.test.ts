@@ -27,6 +27,7 @@ import {
   MAX_ENTRANCE_LINES,
   menuGroups,
   parsePointId,
+  parseLinkPlace,
   placeParts,
   pointLink,
   pointsInAreas,
@@ -254,6 +255,21 @@ describe('links', () => {
     expect(parsePointId('3:1')).toBeNull()
     expect(parsePointId(undefined)).toBeNull()
     expect(parsePointId('99999999999999')).toBeNull()
+    // A keyed pin's id (a Capture chest's or an object pin's, 1.21.20).
+    expect(parsePointId('1133002011000007')).toBe(1133002011000007)
+    expect(parsePointId('2133002011000007')).toBe(2133002011000007)
+    expect(parsePointId('1133002011000000')).toBeNull()
+    expect(parsePointId('3133002011000007')).toBeNull()
+  })
+
+  it('links a keyed pin with its place, and reads the place back', () => {
+    expect(pointLink('https://teyvat.me', teyvat, 1133002011000007, { x: 12.6, z: -40.2 })).toBe(
+      'https://teyvat.me/map?m=teyvat&p=1133002011000007&at=13,-40',
+    )
+    expect(parseLinkPlace('13,-40')).toEqual({ x: 13, z: -40 })
+    expect(parseLinkPlace(['5,6'])).toEqual({ x: 5, z: 6 })
+    expect(parseLinkPlace('1.5,2')).toBeNull()
+    expect(parseLinkPlace(undefined)).toBeNull()
   })
 })
 

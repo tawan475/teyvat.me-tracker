@@ -38,6 +38,7 @@ import type {
   MapObjectsPatchResponse,
   MapObjectsResponse,
   MapPoolChestResponse,
+  MapPoolObjectsResponse,
   MapPoolResponse,
   MapMarksImportResponse,
   MapMarksPatchResponse,
@@ -500,13 +501,19 @@ export const api = {
       ? Promise.resolve<MapObjectsResponse>({ scenes: {} })
       : requestJson<MapObjectsResponse>(accountRead(id, 'map-objects')),
   /** "Mark found" over objects that kept a marker unmarked: they stop unmarking it. */
-  clearMapObjects: (id: number, body: { scene: number; objects: [number, number][] }) =>
+  clearMapObjects: (
+    id: number,
+    body: { scene: number; objects: [number, number][]; found?: boolean },
+  ) =>
     accountWrite(id, () =>
       requestJson<MapObjectsPatchResponse>(`/api/accounts/${id}/map-objects`, {
         method: 'PATCH',
         json: body,
       }),
     ),
+  /** The world objects players' Capture saw on a map scene (1.21.20): public, cached an hour. */
+  mapPoolObjects: (scene: number) =>
+    requestJson<MapPoolObjectsResponse>(`/api/map/objects/${scene}`),
   /** The shared chest figures of a map scene ("From players"): public, cached an hour. */
   mapPool: (scene: number) => requestJson<MapPoolResponse>(`/api/map/pool/${scene}`),
   /** One chest's shared figures and what its openings gave (`chest` = `group:config`). */

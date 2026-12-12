@@ -254,5 +254,6 @@
       "title": "See what is left",
       "text": "In a category's panel, turn on {hide} or {track}."
     }
-  }
+  },
+  "sightedByCapture": "Seen by players' Capture"
 }

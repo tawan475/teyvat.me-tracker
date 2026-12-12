@@ -4,6 +4,7 @@ import {
   type MapCommentResponse,
   type MapCommentsResponse,
   type StaffMapCommentsResponse,
+  keyPointId,
 } from '@gdt/shared'
 import { env } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
@@ -318,5 +319,25 @@ describe('map comments: the staff list', () => {
       .bind(mod.me.id, Date.now())
       .run()
     expect((await mod.client.fetch('/api/map/staff/comments')).status).toBe(401)
+  })
+})
+
+describe('comments on keyed pins (1.21.20)', () => {
+  it('take a Capture chest or an object pin by its key id, and refuse ids that are neither', async () => {
+    const chest = keyPointId('chest', 133_002_011, 7)!
+    const object = keyPointId('object', 133_002_011, 7)!
+    const writer = await player()
+    await posted(writer.client, chest, 'Behind the waterfall.')
+    await posted(writer.client, object, 'Light the far torch first.')
+    expect((await read(writer.client, chest)).comments.map((c) => c.body)).toEqual([
+      'Behind the waterfall.',
+    ])
+    expect((await read(writer.client, object)).comments.map((c) => c.body)).toEqual([
+      'Light the far torch first.',
+    ])
+    // Past 2^31 and not a keyed pin's id (config 0, or past the object range): not found.
+    for (const bad of [0x80000000, 1e15 + 133_002_011 * 1e6, 3e15 + 1, 9_007_199_254_740_993]) {
+      expect((await writer.client.fetch(`/api/map/points/${bad}/comments`)).status).toBe(404)
+    }
   })
 })

@@ -254,5 +254,6 @@
       "title": "查看剩余",
       "text": "在分类的面板中开启{hide}或{track}。"
     }
-  }
+  },
+  "sightedByCapture": "玩家的 Capture 看到过"
 }

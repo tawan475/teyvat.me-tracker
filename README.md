@@ -1283,6 +1283,40 @@ Account and user deletes and the nightly sweep clear `map_objects`. It is the
 strip). **Never deploy a Worker older than 1.21.18 once Capture sends
 `gi_objects`:** older code cannot read snapshot metas that name the 18th switch.
 
+**Markers from players' sightings (tracker 1.21.20; the user's rule, 2026-12-12).**
+HoYoLAB's seed lacks some puzzles, so an object Capture saw becomes a pin of its family's kind
+(the first kind of `FAMILY_KINDS` the seed has; never an hourglass) where no seed marker of the
+family's kinds is within its match distance: on the account's own map at once, on everyone's once
+`POOL_OBJECT_MIN_ACCOUNTS` = 3 accounts saw it. The count is `gdt-map`'s `map_pool_objects`
+(`migrations-map/0004`; per scene and `group:config`: family, gadget, rounded position, `seen`),
+kept like the chests' figures: every write of a `map_objects` row carries the difference of its
+part (every object of a known scene its own Capture saw, done or not, never a hand record) in the
+same batch, behind the row guard (bytes and `pooled`), with `map_objects.pooled` set by the
+owner's `mapShare` switch; account and user deletes, the nightly sweep and the switch take parts
+out (`services/map-object-pool.ts`). Public `GET /api/map/objects/:scene` answers `{objects:
+[[key, family, x, y, z]]}` (no count, no state, no account), cached an hour at the edge and ten
+minutes in browsers; the map asks for it once per scene, when it shows a group that could hold
+such pins. Pins go into their kind's group file (numbers from 1,050,000,000 by a hash of scene and
+key, so Share links last; objects of one family within 4 units are one pin;
+`src/data/map-object-pins.ts`), so counts, filters, Hide found, Track left and the bulk mark treat
+them as markers; their card says "Seen by players' Capture". **Keyed pins** (pins without a
+marker number of their own: a Capture chest no seed marker took, and these object pins) have
+comments and Share by an id everyone derives from the game's key (`@gdt/shared` map-comments.ts
+`keyPointId`: chests 1e15 + group·1e6 + config, objects 2e15 + …; a config of a million or more,
+or a group of 10^9 or more, has none: no comments); `map_comments.point_id` takes them as they
+are (no migration), `/api/map/points/:point/comments` accepts them (`isCommentPointId`). A Share
+link is `?m=<map>&p=<id>&at=<x>,<z>`: the pin opens when this viewer's map has it, else the map
+opens at `at` (staff links carry no place: the map as it was). An own chest's card names its area
+from the nearest seed point, like the region filter. Found: the
+account's own sighting decides (not done: not found; done: found); a hand "Mark found" with no
+record of its own makes a record with flag `hand` (bit 1; family and place from the shared list),
+which any Capture sighting replaces; `PATCH …/map-objects` takes `found: false` to take a hand mark
+back. Signed out and as a guest the hand mark is the browser's found mark of the pin's number.
+**After deploying 1.21.20 run `pnpm --filter @gdt/tracker admin:pool --apply`** once (every
+object row written before has `pooled` 0: this counts the rows of every owner who shares), then
+`admin:pool --rebuild` as a dry run (0 differences expected). **A Worker older than 1.21.20
+writes object rows without the list: after a rollback run `admin:pool --rebuild --apply`.**
+
 **The map border.** Outside the open world the map is opaque (nothing of the tiles shows): a dark
 navy with large soft clouds (two noise layers on the steady stars' canvas, painted only when the
 sky is laid out) and stars that twinkle one by one. The map keeps its full colour up to the edge,

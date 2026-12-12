@@ -12,11 +12,14 @@
  */
 
 import {
+  POOL_OBJECT_MIN_ACCOUNTS,
   POOL_CHEST_KEY,
   POOL_ITEMS_MIN_OPENED,
   POOL_LIST_MIN_SEEN,
   poolTypesAnswer,
   type MapPoolChestResponse,
+  type MapPoolObjectsResponse,
+  type PoolObjectRow,
   type MapPoolResponse,
   type MapPoolTypesResponse,
   type PoolAmountRow,
@@ -28,6 +31,7 @@ import { Hono, type Context } from 'hono'
 import type { AppEnv } from '../env'
 import { clientIp, notFound, rateLimit } from '../lib/http'
 import { onMapDb, requireMapDb } from '../services/map-db'
+import { POOL_OBJECTS_SQL } from '../services/map-object-pool'
 import {
   POOL_AMOUNTS_SQL,
   POOL_CHEST_SQL,
@@ -126,6 +130,33 @@ export const mapPool = new Hono<AppEnv>()
       ) satisfies MapPoolTypesResponse
     }),
   )
+
+  /**
+   * The scene's world objects seen by at least POOL_OBJECT_MIN_ACCOUNTS
+   * accounts (1.21.20; services/map-object-pool.ts): [key, family, x, y, z].
+   * No count, no state, no account. The map asks for it once per scene, when
+   * it shows a marker group that could hold such pins.
+   */
+  .get('/objects/:scene', async (c) => {
+    const scene = sceneParam(c)
+    return cachedAnswer(c, async (map) => {
+      const { results } = await map
+        .prepare(POOL_OBJECTS_SQL)
+        .bind(scene, POOL_OBJECT_MIN_ACCOUNTS)
+        .all<Record<string, unknown>>()
+      return {
+        objects: results.map(
+          (r): PoolObjectRow => [
+            String(r.object),
+            Number(r.family),
+            Number(r.x),
+            Number(r.y),
+            Number(r.z),
+          ],
+        ),
+      } satisfies MapPoolObjectsResponse
+    })
+  })
 
   /** Every chest of the scene seen by at least POOL_LIST_MIN_SEEN players: [chest, x, y, z, seen, opened, gadget]. */
   .get('/pool/:scene', async (c) => {

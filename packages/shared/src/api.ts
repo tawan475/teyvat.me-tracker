@@ -516,9 +516,12 @@ export const mapChestsPatch = z
   .strict()
 
 /**
- * A hand clear of world objects of the account's object store
+ * A hand change of world objects of the account's object store
  * (map-objects.ts): "Mark found" on a marker that objects Capture saw not
- * done kept unmarked. Objects the store does not have are skipped.
+ * done kept unmarked, or on a pin of an object players' Capture saw (made by
+ * hand when the store does not have it and the shared list does); `found`
+ * false (from 1.21.20) takes a hand mark back. Objects it cannot change are
+ * skipped.
  */
 export const mapObjectsPatch = z
   .object({
@@ -527,6 +530,7 @@ export const mapObjectsPatch = z
       .array(z.tuple([chestId.min(1), chestId.min(1)]))
       .min(1)
       .max(64),
+    found: z.boolean().optional(),
   })
   .strict()
 

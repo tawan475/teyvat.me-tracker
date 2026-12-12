@@ -9,6 +9,10 @@
 //        recompute the pool tables (per chest and per chest type) from every pooled row
 //        and write only the differences (after a rollback to a Worker older than 1.21.3,
 //        or than the version that ships the chest types, or a vandal's rows taken out)
+//
+// Both also cover the world objects' shared list (map_objects rows, map_pool_objects;
+// 1.21.20): run `admin:pool --apply` once after 1.21.20 goes out (every object row
+// written before has pooled 0), and `--rebuild` after a rollback to an older Worker.
 //   ... --local                                           the dev databases instead
 //
 // Needs wrangler signed in (`wrangler login`), or on a server
@@ -20,7 +24,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getPlatformProxy } from 'wrangler'
-import { rebuildPool, reconcilePool } from '../worker/services/map-pool-admin.ts'
+import {
+  rebuildObjectPool,
+  rebuildPool,
+  reconcileObjectPool,
+  reconcilePool,
+} from '../worker/services/map-pool-admin.ts'
 
 const args = process.argv.slice(2)
 const apply = args.includes('--apply')
@@ -89,6 +98,17 @@ try {
     if (report.skipped.length) {
       console.log(`Scenes left as they are (unreadable row or busy): ${report.skipped.join(', ')}`)
     }
+    const objects = await rebuildObjectPool(proxy.env.MAP_DB, {
+      apply,
+      ...(scenes.length ? { scenes } : {}),
+    })
+    console.log(`World object scenes ${apply ? 'rebuilt' : 'checked'}: ${objects.scenes}`)
+    console.log(`Shared object rows that differed: ${objects.objects}`)
+    if (objects.skipped.length) {
+      console.log(
+        `Object scenes left as they are (unreadable row or busy): ${objects.skipped.join(', ')}`,
+      )
+    }
   } else {
     const report = await reconcilePool(proxy.env.DB, proxy.env.MAP_DB, { apply })
     console.log(`${apply ? 'Reconciled' : 'Dry run of the reconcile on'} the ${where} databases`)
@@ -96,6 +116,13 @@ try {
     if (apply) console.log(`Rows changed: ${report.changed}`)
     console.log(`Rows of accounts gdt no longer has (left to the nightly sweep): ${report.orphans}`)
     if (report.skipped) console.log(`Rows skipped (unreadable, busy or failed): ${report.skipped}`)
+    const objects = await reconcileObjectPool(proxy.env.DB, proxy.env.MAP_DB, { apply })
+    console.log(`World object rows whose pooled differs from the owner's switch: ${objects.differ}`)
+    if (apply) console.log(`World object rows changed: ${objects.changed}`)
+    console.log(`World object rows of accounts gdt no longer has: ${objects.orphans}`)
+    if (objects.skipped) {
+      console.log(`World object rows skipped (unreadable, busy or failed): ${objects.skipped}`)
+    }
   }
 } finally {
   await proxy.dispose()

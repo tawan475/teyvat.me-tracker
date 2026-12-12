@@ -254,5 +254,6 @@
       "title": "Sehen, was noch fehlt",
       "text": "Schalte im Bereich einer Kategorie {hide} oder {track} ein."
     }
-  }
+  },
+  "sightedByCapture": "Von Capture der Spieler gesehen"
 }

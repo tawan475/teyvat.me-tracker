@@ -254,5 +254,6 @@
       "title": "남은 것을 보세요",
       "text": "카테고리 패널에서 {hide} 또는 {track}을(를) 켜세요."
     }
-  }
+  },
+  "sightedByCapture": "플레이어들의 Capture가 확인함"
 }

@@ -15,14 +15,24 @@
  *   ships the chest types (which writes them without the type figures), or
  *   after a vandal's rows were taken out.
  *
- * Both are dry runs unless `apply`. A scene's rebuild is written in one batch
+ * - reconcileObjectPool / rebuildObjectPool: the same for the world objects'
+ *   shared list (`map_objects` rows, `map_pool_objects`, from 1.21.20).
+ *
+ * All are dry runs unless `apply`. A scene's rebuild is written in one batch
  * guarded on the scene's pooled rows being what was read (a write meanwhile
  * rolls it back and the scene is read again), so it can run beside live
  * traffic. Prints nothing per player: counts only.
  */
 
-import { decodeChestStore, sceneContribution, typeSums } from '@gdt/shared'
+import {
+  decodeChestStore,
+  decodeObjectStore,
+  objectContribution,
+  sceneContribution,
+  typeSums,
+} from '@gdt/shared'
 import { blobBytes } from '../lib/blob-bytes'
+import { isObjectGuardConflict, reconcileObjectRow } from './map-object-pool'
 import { isPoolConflict, jsonPieces, reconcileRow } from './map-pool'
 
 export interface ReconcileReport {
@@ -479,4 +489,222 @@ function diffRows(
 function itemRow(scene: number, key: string, want: ItemWant): unknown[] {
   const at = key.lastIndexOf('|')
   return [scene, key.slice(0, at), Number(key.slice(at + 1)), want.n, want.total, want.lo, want.hi]
+}
+
+// ------------------------------------------------------------------ the shared object list (1.21.20)
+
+/**
+ * Every `map_objects` row whose `pooled` differs from its owner's switch,
+ * brought to it when `apply` (services/map-object-pool.ts reconcileObjectRow).
+ * Run once after 1.21.20 goes out: every row written before has `pooled` 0,
+ * and this counts the rows of every owner who shares.
+ */
+export async function reconcileObjectPool(
+  main: D1Database,
+  map: D1Database,
+  options: { apply?: boolean } = {},
+): Promise<ReconcileReport> {
+  const report: ReconcileReport = { differ: 0, changed: 0, orphans: 0, skipped: 0 }
+  let after: [number, number] = [0, -1]
+  for (;;) {
+    const { results } = await map
+      .prepare(
+        `SELECT account_id, scene, pooled FROM map_objects
+          WHERE account_id > ?1 OR (account_id = ?1 AND scene > ?2)
+          ORDER BY account_id, scene LIMIT ?3`,
+      )
+      .bind(after[0], after[1], PAGE)
+      .all<{ account_id: number; scene: number; pooled: number }>()
+    if (results.length === 0) return report
+    const last = results[results.length - 1]!
+    after = [Number(last.account_id), Number(last.scene)]
+    const ids = [...new Set(results.map((r) => Number(r.account_id)))]
+    const { results: owners } = await main
+      .prepare(
+        `SELECT a.id AS id, COALESCE(json_extract(u.settings, '$.mapShare'), 1) AS share
+           FROM genshin_accounts AS a JOIN users AS u ON u.id = a.user_id
+          WHERE a.id IN (SELECT value FROM json_each(?1))`,
+      )
+      .bind(JSON.stringify(ids))
+      .all<{ id: number; share: number }>()
+    const share = new Map(owners.map((o) => [Number(o.id), Number(o.share) === 1 ? 1 : 0]))
+    for (const row of results) {
+      const accountId = Number(row.account_id)
+      const want = share.get(accountId)
+      if (want === undefined) {
+        report.orphans++
+        continue
+      }
+      if (Number(row.pooled) === want) continue
+      report.differ++
+      if (!options.apply) continue
+      try {
+        const outcome = await reconcileObjectRow(map, accountId, Number(row.scene), want as 0 | 1)
+        if (outcome === 'changed') report.changed++
+        else if (outcome !== 'same') report.skipped++
+      } catch (error) {
+        console.warn('object_pool_reconcile_failed', JSON.stringify({ accountId }), String(error))
+        report.skipped++
+      }
+    }
+  }
+}
+
+export interface ObjectRebuildReport {
+  scenes: number
+  /** `map_pool_objects` rows that differ from the pooled rows (wrong, missing or extra). */
+  objects: number
+  /** Scenes left as they are: a pooled row this code cannot read, or busy three times. */
+  skipped: number[]
+}
+
+const OBJECT_FINGERPRINT_SQL = `SELECT count(*) AS count, COALESCE(sum(account_id), 0) AS ids,
+    COALESCE(sum(length(data)), 0) AS bytes, COALESCE(sum(updated_at % 1000000007), 0) AS times
+  FROM map_objects WHERE scene = ?1 AND pooled = 1`
+
+/**
+ * `map_pool_objects` recomputed from the `pooled = 1` object rows, scene by
+ * scene (`scenes` to limit it), the differences written when `apply`, each
+ * scene in one batch guarded on its pooled rows being what was read. Repair
+ * after a rollback to a Worker older than 1.21.20 (which writes and deletes
+ * object rows without the list).
+ */
+export async function rebuildObjectPool(
+  map: D1Database,
+  options: { apply?: boolean; scenes?: number[] } = {},
+): Promise<ObjectRebuildReport> {
+  let scenes = options.scenes
+  if (!scenes) {
+    const { results } = await map
+      .prepare(
+        `SELECT scene FROM map_objects WHERE pooled = 1 AND scene > 0
+         UNION SELECT scene FROM map_pool_objects ORDER BY 1`,
+      )
+      .all<{ scene: number }>()
+    scenes = results.map((r) => Number(r.scene))
+  }
+  const report: ObjectRebuildReport = { scenes: scenes.length, objects: 0, skipped: [] }
+  for (const scene of scenes) {
+    let done = false
+    for (let attempt = 0; attempt < TRIES && !done; attempt++) {
+      const outcome = await rebuildObjectScene(map, scene, options.apply ?? false)
+      if (outcome === 'unreadable') break
+      if (outcome === 'busy') continue
+      report.objects += outcome
+      done = true
+    }
+    if (!done) report.skipped.push(scene)
+  }
+  return report
+}
+
+async function rebuildObjectScene(
+  map: D1Database,
+  scene: number,
+  apply: boolean,
+): Promise<number | 'unreadable' | 'busy'> {
+  /** key → seen and every place the rows report: [family, gadget, x, y, z]. */
+  const want = new Map<
+    string,
+    { seen: number; places: [number, number, number, number, number][] }
+  >()
+  const print: Fingerprint = { count: 0, ids: 0, bytes: 0, times: 0 }
+  let after = 0
+  for (;;) {
+    const { results } = await map
+      .prepare(
+        `SELECT account_id, data, updated_at FROM map_objects
+          WHERE scene = ?1 AND pooled = 1 AND account_id > ?2 ORDER BY account_id LIMIT 100`,
+      )
+      .bind(scene, after)
+      .all<{ account_id: number; data: unknown; updated_at: number }>()
+    if (results.length === 0) break
+    after = Number(results[results.length - 1]!.account_id)
+    for (const row of results) {
+      const data = blobBytes(row.data)
+      print.count++
+      print.ids += Number(row.account_id)
+      print.bytes += data.length
+      print.times += Number(row.updated_at) % 1_000_000_007
+      const records = decodeObjectStore(data)
+      if (records === null) {
+        console.warn('object_pool_rebuild_unreadable', JSON.stringify({ scene }))
+        return 'unreadable'
+      }
+      for (const [key, part] of objectContribution(scene, records)) {
+        const held = want.get(key) ?? { seen: 0, places: [] }
+        held.seen++
+        held.places.push([part.family, part.gadget, part.x, part.y, part.z])
+        want.set(key, held)
+      }
+    }
+  }
+  const { results: heldRows } = await map
+    .prepare('SELECT object, family, gadget, x, y, z, seen FROM map_pool_objects WHERE scene = ?1')
+    .bind(scene)
+    .all<Record<string, unknown>>()
+  const held = new Map(heldRows.map((r) => [String(r.object), r]))
+  const upserts: unknown[][] = []
+  const deletes: unknown[][] = []
+  for (const [key, w] of want) {
+    const row = held.get(key)
+    const place = row
+      ? w.places.find(
+          (p) =>
+            p[0] === Number(row.family) &&
+            p[1] === Number(row.gadget) &&
+            p[2] === Number(row.x) &&
+            p[3] === Number(row.y) &&
+            p[4] === Number(row.z),
+        )
+      : undefined
+    if (row && place && Number(row.seen) === w.seen) continue
+    const [family, gadget, x, y, z] = place ?? w.places[0]!
+    upserts.push([scene, key, family, gadget, x, y, z, w.seen])
+  }
+  for (const key of held.keys()) if (!want.has(key)) deletes.push([scene, key])
+  const outcome = upserts.length + deletes.length
+  if (!apply || outcome === 0) return outcome
+  const statements: D1PreparedStatement[] = [
+    // The guard: a pooled row written meanwhile fails this insert (no account), and the batch.
+    map
+      .prepare(
+        `INSERT INTO map_objects (account_id, scene, data, count, last_key, updated_at)
+         SELECT NULL, 0, x'', 0, '', 0 FROM (${OBJECT_FINGERPRINT_SQL.replace('?1', '?5')}) AS f
+          WHERE NOT (f.count = ?1 AND f.ids = ?2 AND f.bytes = ?3 AND f.times = ?4)`,
+      )
+      .bind(print.count, print.ids, print.bytes, print.times, scene),
+  ]
+  for (const piece of upserts.length ? jsonPieces(upserts) : []) {
+    statements.push(
+      map
+        .prepare(
+          `INSERT INTO map_pool_objects (scene, object, family, gadget, x, y, z, seen)
+           SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, j.value ->> 4,
+                  j.value ->> 5, j.value ->> 6, j.value ->> 7
+             FROM json_each(?1) AS j WHERE true
+           ON CONFLICT (scene, object) DO UPDATE SET family = excluded.family,
+             gadget = excluded.gadget, x = excluded.x, y = excluded.y, z = excluded.z,
+             seen = excluded.seen`,
+        )
+        .bind(piece),
+    )
+  }
+  for (const piece of deletes.length ? jsonPieces(deletes) : []) {
+    statements.push(
+      map
+        .prepare(
+          `DELETE FROM map_pool_objects WHERE (scene, object) IN
+             (SELECT j.value ->> 0, j.value ->> 1 FROM json_each(?1) AS j)`,
+        )
+        .bind(piece),
+    )
+  }
+  try {
+    await map.batch(statements)
+  } catch (error) {
+    if (isObjectGuardConflict(error)) return 'busy'
+    throw error
+  }
+  return outcome
 }

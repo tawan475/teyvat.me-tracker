@@ -10,6 +10,7 @@ import {
   shallowRef,
   useTemplateRef,
   watch,
+  watchEffect,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
@@ -101,6 +102,7 @@ import {
 import { foundByKind, markersNotFound } from '@/data/map-marks'
 import {
   CHEST_GROUPS,
+  OWN_CHEST_BASE,
   OWN_KIND_BASE,
   chestLook,
   bulkOffer,
@@ -123,6 +125,19 @@ import {
   type DropItem,
   type OwnChestKey,
 } from '@/data/map-chests'
+import {
+  familyGroups,
+  isObjectPin,
+  objectPins,
+  pinChangeKeys,
+  pinKinds,
+  pinStates,
+  recordsByKey,
+  withObjectPins,
+  type PinState,
+} from '@/data/map-object-pins'
+import { isDemoAccount } from '@/api/inspect'
+import { keyPointId, parseKeyPoint } from '@gdt/shared/map-comments'
 import {
   capturedOpenings,
   objectGroups,
@@ -156,6 +171,7 @@ import {
   placeLine,
   placeParts,
   pointLink,
+  parseLinkPlace,
   pointsInAreas,
   REGION_ZOOM_LEVEL,
   regionAreaLists,
@@ -183,7 +199,7 @@ import MapDetail, { type ChestCapture, type ChestDrop, type ChestPool } from './
 import { orderPoolItems, poolChestOf, poolItemsShown } from '@/data/map-pool'
 import { farmingRouteUrl } from '@/data/map-routes'
 import { POOL_ARTIFACTS, poolItem } from '@gdt/shared/map-pool'
-import { useMapPool } from './use-map-pool'
+import { useMapPool, useMapPoolObjects } from './use-map-pool'
 import MapFloorPicker from './MapFloorPicker.vue'
 import MapMarksImportDialog from './MapMarksImportDialog.vue'
 import MapKindPanel, {
@@ -407,21 +423,43 @@ watch(
 const linkPending = ref<number | null>(
   wantedPoint !== null && isMarkerId(wantedPoint) ? wantedPoint : null,
 )
+/**
+ * A link's keyed pin (a Capture chest or an object pin, by the game's key:
+ * `keyPointId`) while the account's stores and the pins are read; and the
+ * link's place (`?at=`), where the map opens when this viewer's map has no
+ * such pin (another player's own chest).
+ */
+const keyPending = ref<number | null>(
+  wantedPoint !== null && parseKeyPoint(wantedPoint) ? wantedPoint : null,
+)
+const linkPlace = parseLinkPlace(route.query.at)
 // The visitor picked something meanwhile: the link's marker is no longer wanted.
 watch(selected, (id) => {
-  if (id !== null) linkPending.value = null
+  if (id !== null) {
+    linkPending.value = null
+    keyPending.value = null
+  }
 })
+/** The selection's keyed id (an own chest's or an object pin's), set further down. */
+const selectedKeyId = shallowRef<number | null>(null)
 
 // The address names the map and the point (a link's marker until it is found or given up);
 // a built-in point's not before it is open, or a write naming no point could land after it.
-watch([() => map.value?.id, selected, linkPending, opened], ([id, point, pending, ready]) => {
-  if (!id || (!ready && pending === null)) return
-  const query: Record<string, string> = { m: id }
-  if (point !== null && !isOwnChest(markerNumber(point))) query.p = String(point)
-  else if (pending !== null) query.p = String(pending)
-  if (route.query.m === query.m && route.query.p === query.p) return
-  void router.replace({ query, hash: route.hash })
-})
+// A keyed pin is named by its key's id (own chests and object pins, T27).
+watch(
+  [() => map.value?.id, selected, linkPending, keyPending, selectedKeyId, opened],
+  ([id, point, pending, keyed, selectedKey, ready]) => {
+    const waiting = pending ?? keyed
+    if (!id || (!ready && waiting === null)) return
+    const query: Record<string, string> = { m: id }
+    const n = point === null ? null : markerNumber(point)
+    if (selectedKey !== null) query.p = String(selectedKey)
+    else if (point !== null && !isOwnChest(n) && !isObjectPin(n)) query.p = String(point)
+    else if (waiting !== null) query.p = String(waiting)
+    if (route.query.m === query.m && route.query.p === query.p) return
+    void router.replace({ query, hash: route.hash })
+  },
+)
 
 /**
  * The region panel's folded button. Beside an open card the panel is folded
@@ -649,8 +687,8 @@ async function newRevision() {
   await markerBaseRes.reload()
 }
 
-/** The current map's loaded groups, by group. */
-const mapMarkers = computed(() => {
+/** The current map's loaded groups, by group: the seed's files as loaded (never with object pins). */
+const seedMarkers = computed(() => {
   const out = new Map<string, MarkerGroup>()
   const id = map.value?.id
   if (!id) return out
@@ -667,7 +705,106 @@ const mapMarkers = computed(() => {
   return out
 })
 const areasFilled = new WeakSet<MarkerGroup>()
-const markerCounts = computed(() => groupCounts(mapMarkers.value))
+
+// ---- object pins (T27, 1.21.20) -----------------------------------------------------------
+
+/**
+ * The object store is the account's own (signed in, not a guest or the
+ * demo): hand marks of object pins go there. Elsewhere they are the found
+ * marks (this browser's, the guest's), by the pin's number.
+ */
+const pinsByStore = computed(() => {
+  const account = props.account
+  return !!account && account.id > 0 && !isDemoAccount(account.id)
+})
+/** The public object list (players' Capture), by scene. */
+const sharedObjects = useMapPoolObjects()
+/** The rail's groups on this map (a set). */
+const railIds = computed(() => new Set(markerRail.value.map((g) => g.id)))
+/**
+ * Objects players' Capture saw (seen by enough accounts) and the account's
+ * own objects that no seed marker of their kind is near: pins of the kind,
+ * put into its group's file (data/map-object-pins.ts).
+ */
+const objectPinList = computed(() => {
+  const scene = map.value?.scene
+  const base = markerBase.value
+  if (scene === undefined || !base) return []
+  return objectPins({
+    scene,
+    pool: sharedObjects.objects.value.get(scene) ?? [],
+    own: sceneObjects.value,
+    seeds: seedMarkers.value,
+    kinds: base.kinds.kinds,
+    rail: railIds.value,
+  })
+})
+/** The current map's loaded groups with the object pins in (what the page shows and counts). */
+const mapMarkers = computed(() => withObjectPins(seedMarkers.value, objectPinList.value))
+/** Each object pin's state for this account (found, and why). */
+const pinStateMap = computed<ReadonlyMap<number, PinState>>(() =>
+  pinStates(
+    objectPinList.value,
+    sceneObjects.value,
+    pinsByStore.value ? NO_MARKS : marks.found.value,
+  ),
+)
+const NO_MARKS: ReadonlySet<number> = new Set()
+/** The object pin `n` (null when it is none, or not shown now). */
+const pinOf = (n: number) => objectPinList.value.find((p) => p.n === n) ?? null
+/** Whether object pins can be marked here. */
+const pinsCanMark = computed(() =>
+  pinsByStore.value ? !inspectOnly && props.account?.access !== 'viewer' : marks.canMark.value,
+)
+/** The pins' kinds' groups, and every group holding a kind of their family (the seed check needs them all). */
+function pinGroupsFor(need: ReadonlySet<string>): Set<string> {
+  const kinds = markerBase.value?.kinds.kinds
+  const out = new Set<string>()
+  if (!kinds) return out
+  for (const [family, kind] of pinKinds(kinds)) {
+    const keyed = keyPending.value === null ? null : parseKeyPoint(keyPending.value)
+    if (
+      !need.has(kind.group) &&
+      keyed?.kind !== 'object' &&
+      !(linkPending.value !== null && isObjectPin(markerNumber(linkPending.value)))
+    ) {
+      continue
+    }
+    if (!railIds.value.has(kind.group)) continue
+    out.add(kind.group)
+    for (const g of familyGroups(family, kinds)) if (railIds.value.has(g)) out.add(g)
+  }
+  return out
+}
+/**
+ * Marks (`on`) or unmarks object pins by hand: through the object store
+ * (signed in), else the found marks by number. Resolves false when a
+ * request failed.
+ */
+async function setPins(
+  ns: readonly number[],
+  on: boolean,
+  progress?: (done: number, total: number) => void,
+): Promise<boolean> {
+  const scene = map.value?.scene
+  if (scene === undefined || !ns.length) return true
+  if (!pinsByStore.value) return marks.setMany(ns, on, progress)
+  const own = recordsByKey(sceneObjects.value)
+  const keys: [number, number][] = []
+  const copies = new Map<string, { family: number; x: number; y: number; z: number }>()
+  for (const n of ns) {
+    const pin = pinOf(n)
+    if (!pin) continue
+    keys.push(...pinChangeKeys(pin, on, own))
+    for (const [key, copy] of pin.pool) copies.set(key, copy)
+  }
+  const ok = keys.length ? await objects.change(scene, keys, on, copies) : true
+  progress?.(ns.length, ns.length)
+  return ok
+}
+
+// The seed's counts (the rail lists groups by them; the flyout counts with the pins in).
+const markerCounts = computed(() => groupCounts(seedMarkers.value))
 /** A group's file under the region filter, for the flyout's counts (the rail lists groups by the whole map). */
 const inFilter = new WeakMap<MarkerGroup, { key: string; group: MarkerGroup }>()
 function fileInFilter(file: MarkerGroup): MarkerGroup {
@@ -720,8 +857,23 @@ const neededGroups = computed(() => {
   if (sceneObjects.value.length && kinds) {
     for (const g of objectGroups(sceneObjects.value, kinds)) if (rail.has(g)) need.add(g)
   }
+  // Object pins of the groups shown: every group of their families, for the seed check (T27).
+  for (const g of pinGroupsFor(need)) need.add(g)
   return [...need]
 })
+/**
+ * The scene's public object list is asked for once, when the map shows (or
+ * counts) a group that could hold object pins, or a link names one.
+ */
+watch(
+  [() => map.value?.scene, neededGroups],
+  ([scene, list]) => {
+    if (scene === undefined || !markerBase.value) return
+    const groups = new Set([...pinKinds(markerBase.value.kinds.kinds).values()].map((k) => k.group))
+    if (list.some((g) => groups.has(g))) sharedObjects.want(scene)
+  },
+  { immediate: true },
+)
 watch(
   [neededGroups, () => map.value?.id],
   ([list, id]) => {
@@ -825,12 +977,25 @@ function bulkFor(pick: RailPick | null): BulkMark | null {
     view: () => ({
       on: markersOn.value,
       areas: areaFilter.value,
-      hand: marks.found.value,
+      hand: pinsHand.value,
       shown: shownMarks.value,
       closed: capturedClosed.value,
       opened: storeOpened.value,
     }),
-    setMany: (batch, on, progress) => marks.setMany(batch, on, progress),
+    setMany: async (batch, on, progress) => {
+      // Object pins through their own path (T27); the rest are found marks.
+      const pins = batch.filter((n) => isObjectPin(n))
+      const rest = pins.length ? batch.filter((n) => !isObjectPin(n)) : batch
+      const total = batch.length
+      const [a, b] = await Promise.all([
+        rest.length
+          ? marks.setMany(rest, on, (done) => progress(done, total))
+          : Promise.resolve(true),
+        pins.length ? setPins(pins, on) : Promise.resolve(true),
+      ])
+      progress(total, total)
+      return a && b
+    },
   })
 }
 const railBulk = computed(() => bulkFor(railMarker.value?.id ?? null))
@@ -889,7 +1054,7 @@ function pickKind(id: number) {
 
 const NO_MATCH: ChestMatch = { byMarker: new Map(), own: [] }
 /** The chests' and puzzles' files the match is made over (undefined: not loaded). */
-const chestFiles = () => CHEST_GROUPS.map((g) => mapMarkers.value.get(g))
+const chestFiles = () => CHEST_GROUPS.map((g) => seedMarkers.value.get(g))
 const sameFiles = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((file, i) => file === b[i])
 /**
@@ -951,7 +1116,7 @@ const ownKinds = computed(() =>
 /** The chests no marker took, drawn as pins of their own at their exact spot. */
 const ownGroup = computed(() => {
   const group = ownChestGroup(matchedChests.value, chestMatch.value.own, ownKinds.value.kinds)
-  if (group.length) fillAreas([group], [...mapMarkers.value.values()])
+  if (group.length) fillAreas([group], [...seedMarkers.value.values()])
   return group
 })
 /**
@@ -961,7 +1126,7 @@ const ownGroup = computed(() => {
 const objectUnmarks = computed(() =>
   objectOverrides(
     sceneObjects.value,
-    [...mapMarkers.value.values()],
+    [...seedMarkers.value.values()],
     markerBase.value?.kinds.kinds ?? [],
     // A chest Capture saw opened on the same marker since ends an object's override.
     capturedOpenings(matchedChests.value),
@@ -971,23 +1136,46 @@ const objectUnmarks = computed(() =>
  * Found as the map shows it: the hand marks, the store deciding for its
  * chests (D27), and no marker an object Capture saw not done keeps unmarked.
  */
-const shownMarks = computed(() =>
-  withoutUnmarked(
+const shownMarks = computed(() => {
+  const shown = withoutUnmarked(
     shownFound(marks.found.value, matchedChests.value, chestMatch.value),
     objectUnmarks.value,
-  ),
-)
+  )
+  // Object pins (T27): their own state, whatever a found mark of their number says.
+  if (!pinStateMap.value.size) return shown
+  const out = new Set(shown)
+  for (const [n, state] of pinStateMap.value) {
+    if (state.found) out.add(n)
+    else out.delete(n)
+  }
+  return out
+})
+/** What a bulk "not found" may take back: the found marks, and object pins found by hand. */
+const pinsHand = computed(() => {
+  if (!pinStateMap.value.size) return marks.found.value
+  const out = new Set(marks.found.value)
+  for (const [n, state] of pinStateMap.value) {
+    if (state.byHand && !state.byCapture) out.add(n)
+    else out.delete(n)
+  }
+  return out
+})
 /**
  * Markers whose chest the store has closed (Capture or by hand), and those
  * objects keep unmarked: a bulk mark leaves them unmarked.
  */
 const capturedClosed = computed(() => {
   const closed = closedByCapture(matchedChests.value, chestMatch.value)
-  if (!objectUnmarks.value.size) return closed
-  return new Set([...closed, ...objectUnmarks.value.keys()])
+  const pinsSeen = [...pinStateMap.value].filter(([, s]) => s.seenNotDone).map(([n]) => n)
+  if (!objectUnmarks.value.size && !pinsSeen.length) return closed
+  return new Set([...closed, ...objectUnmarks.value.keys(), ...pinsSeen])
 })
-/** Markers the store holds opened: a bulk "not found" leaves them found. */
-const storeOpened = computed(() => openedInStore(matchedChests.value, chestMatch.value))
+/** Markers the store holds opened (and object pins Capture saw done): a bulk "not found" leaves them found. */
+const storeOpened = computed(() => {
+  const opened = openedInStore(matchedChests.value, chestMatch.value)
+  const pinsDone = [...pinStateMap.value].filter(([, s]) => s.byCapture).map(([n]) => n)
+  return pinsDone.length ? new Set([...opened, ...pinsDone]) : opened
+})
 /** The canvas's kinds: the marker files' and the own chests'. */
 const canvasKinds = computed(() => {
   const base = markerBase.value?.kinds
@@ -1158,6 +1346,44 @@ function shownDrops(
   return out
 }
 
+/** The selected object pin (T27), when the selection is one. */
+const selectedPinInfo = computed(() => {
+  const n = selected.value === null ? null : markerNumber(selected.value)
+  return isObjectPin(n) ? pinOf(n) : null
+})
+/**
+ * The selection's keyed id (`keyPointId`): an own chest's or an object
+ * pin's (its lowest key), what its comments and links name; null for the
+ * rest, and for a key too large for an id (then no comments).
+ */
+watchEffect(
+  () => {
+    const own = selectedOwn.value
+    const pin = selectedPinInfo.value
+    const first = pin?.keys[0]
+    selectedKeyId.value = own
+      ? keyPointId('chest', own.group, own.config)
+      : first
+        ? keyPointId('object', first[0], first[1])
+        : null
+    // At once, so the address watcher never sees the previous selection's id.
+  },
+  { flush: 'sync' },
+)
+/** The point the card's comments are on: a keyed pin's id, else the selection; null: none. */
+const commentPoint = computed(() => {
+  const n = selected.value === null ? null : markerNumber(selected.value)
+  if (selectedOwn.value || isObjectPin(n)) return selectedKeyId.value
+  return selected.value
+})
+/** The own chest's area: the nearest seed point's (its pin's, fillAreas). */
+const ownArea = computed(() => {
+  const n = selected.value === null ? null : markerNumber(selected.value)
+  if (!isOwnChest(n)) return 0
+  const i = ownGroup.value.n.indexOf(n)
+  return i < 0 ? 0 : ownGroup.value.area[i]!
+})
+
 /** The selected marker, when it is one and its group is in. */
 const selectedMarker = computed<FoundMarker | null>(() => {
   const n = selected.value === null ? null : markerNumber(selected.value)
@@ -1324,6 +1550,8 @@ watch(
   async (ready) => {
     if (!ready || linkPending.value === null) return
     const wanted = linkPending.value
+    // An object pin's link waits for the pins (the watcher below).
+    if (isObjectPin(markerNumber(wanted))) return
     const base = markerBase.value!
     const id = map.value!.id
     // The rail's groups: kinds.json's order, those with points here and a word in the locales.
@@ -1345,6 +1573,111 @@ watch(
     if (found && still) openMarker(found, linked !== null)
   },
   { once: true },
+)
+
+/**
+ * A link to an object pin (T27): opened once the pins are made (the public
+ * list read, every group of their families loaded); given up when they are
+ * and it is not among them.
+ */
+watch(
+  [linkPending, mapMarkers, () => sharedObjects.objects.value, neededGroups],
+  ([wanted, files, lists, need]) => {
+    const n = wanted === null ? null : markerNumber(wanted)
+    const m = map.value
+    if (!isObjectPin(n) || !m || !markerBase.value) return
+    const found = findLoadedMarker(files, n)
+    if (found) {
+      linkPending.value = null
+      if (
+        linkStillWanted(wanted!, m.id, {
+          selected: selected.value,
+          pending: wanted,
+          p: route.query.p,
+          map: m.id,
+        })
+      ) {
+        openMarker(found, linked !== null)
+      }
+      return
+    }
+    const ready = lists.has(m.scene) && need.every((g) => seedMarkers.value.has(g))
+    if (ready) linkPending.value = null
+  },
+)
+
+/**
+ * A link to a keyed pin (T27): a Capture chest by its key (the account's own
+ * chest, or the seed marker its store matched it to) or an object pin. Opened
+ * once the account's stores and the pins are read; else, once they are and
+ * it is not among them, the map opens at the link's place (`?at=`), or stays.
+ */
+watch(
+  [
+    keyPending,
+    chestState,
+    mapMarkers,
+    () => sharedObjects.objects.value,
+    () => objects.loaded.value,
+    () => chests.loaded.value,
+    neededGroups,
+    () => !!canvas.value,
+  ],
+  ([wanted]) => {
+    const key = wanted === null ? null : parseKeyPoint(wanted)
+    const m = map.value
+    if (!key || !m || !markerBase.value || !canvas.value) return
+    const centre = (x: number, z: number) =>
+      canvas.value?.centreOn(x, z, Math.min(zoomLevel.value, 3), m.id, sheetCover())
+    if (key.kind === 'chest') {
+      const { records, match } = chestState.value
+      const at = records.findIndex((r) => r.group === key.group && r.config === key.config)
+      if (at >= 0 && chestState.value.scene === m.scene) {
+        const record = records[at]!
+        for (const [n, c] of match.byMarker) {
+          if (c !== at) continue
+          const found = findLoadedMarker(seedMarkers.value, n)
+          keyPending.value = null
+          if (found) openMarker(found, true)
+          return
+        }
+        const own = match.own.indexOf(at)
+        if (own >= 0) {
+          // Its look's seed kind on for this visit, so the own chests are drawn.
+          const seed = ownKinds.value.seedOf.get(OWN_KIND_BASE + chestLook(record))
+          if (seed && !markersOn.value.has(seed.id)) {
+            visitKinds.value = [...visitKinds.value, seed.id]
+          }
+          keyPending.value = null
+          centre(record.x, record.z)
+          selected.value = markerId(OWN_CHEST_BASE + own)
+          return
+        }
+      }
+      if (!props.account || chestsSettled.value) {
+        keyPending.value = null
+        if (linkPlace) centre(linkPlace.x, linkPlace.z)
+      }
+      return
+    }
+    const pin = objectPinList.value.find((p) =>
+      p.keys.some(([g, c]) => g === key.group && c === key.config),
+    )
+    if (pin) {
+      const found = findLoadedMarker(mapMarkers.value, pin.n)
+      keyPending.value = null
+      if (found) openMarker(found, true)
+      return
+    }
+    const ready =
+      objects.loaded.value &&
+      sharedObjects.objects.value.has(m.scene) &&
+      neededGroups.value.every((g) => seedMarkers.value.has(g))
+    if (ready) {
+      keyPending.value = null
+      if (linkPlace) centre(linkPlace.x, linkPlace.z)
+    }
+  },
 )
 
 /**
@@ -1543,9 +1876,11 @@ const markerDetail = computed(() => {
           // An object Capture saw not done keeps it unmarked, whatever the hand mark.
           found: shownMarks.value.has(m.n),
           chest: kind.group === 'chests',
-          canMark: marks.canMark.value,
+          canMark: isObjectPin(m.n) ? pinsCanMark.value : marks.canMark.value,
           savedHere: props.frame === 'public' && !props.account,
         },
+    // A pin made from players' Capture sightings (T27): one muted line says so.
+    sighted: isObjectPin(m.n),
     capture: stored ? chestCapture(stored) : null,
     // A kind the names table lacks: its group's word.
     name: tile.name || (groupWorded(kind.group) ? t(`map.group.${kind.group}`) : ''),
@@ -1557,8 +1892,9 @@ const markerDetail = computed(() => {
 })
 
 /**
- * An own chest's card: its look and name (`chestLook`), its map, no comments and
- * no Share (it has no public id).
+ * An own chest's card: its look and name (`chestLook`), its area and map
+ * (the nearest seed point's area, as the canvas's filter reads it), Share
+ * and comments by its key's id (`keyPointId`, T27).
  */
 const ownDetail = computed(() => {
   const record = selectedOwn.value
@@ -1577,9 +1913,8 @@ const ownDetail = computed(() => {
       savedHere: false,
     },
     capture: chestCapture(record),
-    noShare: true,
     name: (seed && markerName(seed)) || t('map.group.chests'),
-    place: mapName(on.id),
+    place: placeLine('', ownArea.value, mapName(on.id), places.value).join(' · '),
     hoyolab: hoyolabLink(on, record.x, record.z, locale.value),
   }
 })
@@ -1594,6 +1929,10 @@ function markSelected(found: boolean) {
   }
   const m = selectedMarker.value
   if (!m) return
+  if (isObjectPin(m.n)) {
+    void setPins([m.n], found)
+    return
+  }
   // Mark found over objects that kept it unmarked: they are dismissed, and stop unmarking it
   // until Capture sees them in another state.
   const unmarking = objectsToDismiss(found, m.n, objectUnmarks.value)
@@ -1608,10 +1947,22 @@ function markSelected(found: boolean) {
 
 async function copyLink(event: MouseEvent) {
   const p = selectedPoint.value
+  const own = selectedOwn.value
+  const pin = selectedPinInfo.value
   const on =
-    p && data.value ? mapOfPoint(data.value.maps, p) : selectedMarker.value ? map.value : undefined
-  if ((!p && !selectedMarker.value) || !on || selected.value === null) return
-  const link = pointLink(location.origin, on, selected.value)
+    p && data.value
+      ? mapOfPoint(data.value.maps, p)
+      : selectedMarker.value || own
+        ? map.value
+        : undefined
+  if ((!p && !selectedMarker.value && !own) || !on || selected.value === null) return
+  // A keyed pin by its key's id, with its place for a viewer whose map lacks it (T27).
+  const keyed = selectedKeyId.value
+  const place = own ? { x: own.x, z: own.z } : pin ? { x: pin.x, z: pin.z } : undefined
+  const link =
+    keyed !== null
+      ? pointLink(location.origin, on, keyed, place)
+      : pointLink(location.origin, on, selected.value)
   // Phones and others with a share sheet get it; elsewhere the link is copied.
   if (typeof navigator.share === 'function') {
     try {
@@ -2023,7 +2374,7 @@ watch(
               @copy="copyLink"
               @mark="markSelected"
             />
-            <MapComments v-if="selected !== null && !selectedOwn" :point="selected" />
+            <MapComments v-if="commentPoint !== null" :point="commentPoint" />
           </div>
         </template>
 
@@ -2040,7 +2391,7 @@ watch(
             @copy="copyLink"
             @mark="markSelected"
           />
-          <MapComments v-if="selected !== null && !selectedOwn" :point="selected" />
+          <MapComments v-if="commentPoint !== null" :point="commentPoint" />
         </aside>
       </div>
     </div>

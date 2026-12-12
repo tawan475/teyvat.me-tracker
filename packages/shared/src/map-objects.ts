@@ -17,7 +17,8 @@
  * record count (varint), then per record, sorted by (group, config): the
  * group's gap from the record before (varint; the first as is), the config
  * (varint), the length of the rest (varint), then the rest: a flags byte
- * (bit 0 = dismissed by hand, ObjectRecord.dismissed; the other bits 0),
+ * (bit 0 = dismissed by hand, ObjectRecord.dismissed; bit 1 = made by hand,
+ * ObjectRecord.hand, from 1.21.20; the other bits 0),
  * family, gadget (0 = unknown), x, y, z (×100, zigzag varints), state, at
  * (unix s). A reader takes the fields it knows and skips to the record's
  * end: fields appended later need no new format. But a Worker that does not
@@ -222,6 +223,17 @@ export interface ObjectRecord {
    * (joinObject). Flags bit 0 in the blob.
    */
   dismissed: boolean
+  /**
+   * Made by hand (from 1.21.20): "Mark found" on a map pin that players'
+   * Capture saw (the shared object list) while this account's own Capture
+   * never did. No sighting: never counted in the shared object list, and any
+   * Capture sighting of the object replaces it (joinObject). Always
+   * `dismissed` (found) while it exists; "Mark not found" deletes it. Flags
+   * bit 1 in the blob; absent on every other record. A Worker older than
+   * 1.21.20 drops the bit when it re-encodes the scene (the record then reads
+   * as a dismissed sighting).
+   */
+  hand?: boolean
 }
 
 export const OBJECT_STORE_FORMAT = 1
@@ -261,7 +273,7 @@ const sortScene = (records: ObjectRecord[]) =>
   records.sort((a, b) => a.group - b.group || a.config - b.config)
 
 function restOf(r: ObjectRecord): number[] {
-  const rest: number[] = [r.dismissed ? 1 : 0]
+  const rest: number[] = [(r.dismissed ? 1 : 0) | (r.hand ? 2 : 0)]
   writeVarint(rest, r.family)
   writeVarint(rest, r.gadget)
   writeVarint(rest, zigzag(Math.round(r.x * 100)))
@@ -332,6 +344,7 @@ export function decodeObjectStore(bytes: Uint8Array): ObjectRecord[] | null {
         state,
         at: time,
         dismissed: (flags & 1) === 1,
+        ...((flags & 2) === 2 ? { hand: true } : {}),
       })
     }
     if (at.i !== body.length) return null
@@ -366,8 +379,13 @@ function compareObservations(a: ObjectRecord, b: ObjectRecord): number {
  * Commutative and idempotent. The store keeps only the newest observation,
  * so a state change that arrives after a newer same-state sighting no
  * longer ends a dismissal that sighting kept.
+ *
+ * A record made by hand (`hand`: no sighting) gives way to any record that
+ * is not, whatever their times: Capture's own sighting of the object then
+ * decides (seen not done, the pin is not found again).
  */
 export function joinObject(a: ObjectRecord, b: ObjectRecord): ObjectRecord {
+  if (!!a.hand !== !!b.hand) return a.hand ? b : a
   const [newer, older] = compareObservations(a, b) >= 0 ? [a, b] : [b, a]
   if (newer.dismissed || !older.dismissed || older.state !== newer.state) return newer
   return { ...newer, dismissed: true }
@@ -397,6 +415,49 @@ export const objectRecord = (entry: ObjectSeen): ObjectRecord => ({
 export function clearObject(record: ObjectRecord, now: number): ObjectRecord | null {
   if (record.dismissed) return null
   return { ...record, dismissed: true, at: Math.max(now, record.at + 1) }
+}
+
+/**
+ * Whether the account's own record shows its object found on a map pin of
+ * its own (an object no marker of the seed has, from 1.21.20): a hand record
+ * while it is dismissed; a sighting dismissed by hand, or seen in a state that
+ * is not "not done" (objectNotDone). A rock or sand pile is never done by its
+ * state: only by hand.
+ */
+export const recordFound = (record: ObjectRecord): boolean =>
+  record.dismissed || (!record.hand && !objectNotDone(record.family, record.state))
+
+/**
+ * "Mark found" on a pin of an object the account has no record of: a record
+ * made by hand at `now` (unix s) with the shared list's family and place.
+ */
+export const handObject = (
+  object: Pick<ObjectRecord, 'group' | 'config' | 'family' | 'gadget' | 'x' | 'y' | 'z'>,
+  now: number,
+): ObjectRecord => ({
+  group: object.group,
+  config: object.config,
+  family: object.family,
+  gadget: object.gadget,
+  x: object.x,
+  y: object.y,
+  z: object.z,
+  state: 0,
+  at: Math.max(1, now),
+  dismissed: true,
+  hand: true,
+})
+
+/**
+ * "Mark not found" on a pin of `record` by hand: a hand record goes (null),
+ * a sighting dismissed by hand is no longer dismissed (moved past its own
+ * time like clearObject). Undefined when there is nothing to take back: a
+ * record Capture saw done stays found (as a chest Capture saw opened).
+ */
+export function unclearObject(record: ObjectRecord, now: number): ObjectRecord | null | undefined {
+  if (record.hand) return null
+  if (!record.dismissed) return undefined
+  return { ...record, dismissed: false, at: Math.max(now, record.at + 1) }
 }
 
 /** Scene → its records: an account's whole store (or the part read). */
@@ -536,6 +597,118 @@ export interface MapObjectsResponse {
 
 /** At most this many objects one hand clear names. */
 export const MAX_OBJECT_CLEARS = 64
+
+// ------------------------------------------------------------------ the shared list (1.21.20)
+
+/**
+ * Accounts that must have seen an object before it shows on everyone's map
+ * as a pin of its own (the user's rule, 2026-12-12: "3 different accounts").
+ */
+export const POOL_OBJECT_MIN_ACCOUNTS = 3
+
+/** One object's part of the shared list, from one account's row: what it was and where (rounded). */
+export interface PoolObject {
+  family: number
+  gadget: number
+  x: number
+  y: number
+  z: number
+}
+
+/**
+ * The families the shared list counts: every family a map pin can be made
+ * for. The desert hourglass is left out: no marker kind holds hourglasses,
+ * so the map could never draw one.
+ */
+export const POOL_OBJECT_FAMILIES: ReadonlySet<number> = new Set(
+  Object.values(OBJECT_FAMILIES).filter((f) => f !== OBJECT_FAMILIES.desertHourglass),
+)
+
+/**
+ * A row's part of the shared list (`map_pool_objects`): every object of a
+ * known scene its account's own Capture saw (done or not: a state is one
+ * player's progress and never counted), never a record made by hand, by key
+ * `group:config`. Empty for scene 0.
+ */
+export function objectContribution(
+  scene: number,
+  records: readonly ObjectRecord[] | null,
+): Map<string, PoolObject> {
+  const out = new Map<string, PoolObject>()
+  if (!records || scene <= 0) return out
+  for (const r of records) {
+    if (r.hand || !POOL_OBJECT_FAMILIES.has(r.family)) continue
+    out.set(objectKey(r), {
+      family: r.family,
+      gadget: r.gadget,
+      x: Math.round(r.x),
+      y: Math.round(r.y),
+      z: Math.round(r.z),
+    })
+  }
+  return out
+}
+
+/** One object's change in the shared list: `seen` +1 (a row took it) or -1 (a row left it). */
+export interface PoolObjectDelta {
+  s: number
+  k: string
+  f: number
+  g: number
+  x: number
+  y: number
+  z: number
+  seen: number
+}
+
+/**
+ * The shared list's change when a row's part goes from `before` to `after`
+ * (either null: no part, as a row not pooled), added to `into` (a new
+ * list; `into` is left as it is): +1 for an object only `after` has, -1 for
+ * one only `before` has. The same key twice (several rows of one batch) is
+ * summed; a key whose sum is 0 is left out.
+ */
+export function addObjectDelta(
+  into: PoolObjectDelta[],
+  scene: number,
+  before: ReadonlyMap<string, PoolObject> | null,
+  after: ReadonlyMap<string, PoolObject> | null,
+): PoolObjectDelta[] {
+  const out = [...into]
+  const at = new Map(out.map((d, i) => [`${d.s}|${d.k}`, i]))
+  const add = (key: string, part: PoolObject, seen: number) => {
+    const i = at.get(`${scene}|${key}`)
+    if (i !== undefined) {
+      out[i] = { ...out[i]!, seen: out[i]!.seen + seen }
+      return
+    }
+    at.set(`${scene}|${key}`, out.length)
+    out.push({
+      s: scene,
+      k: key,
+      f: part.family,
+      g: part.gadget,
+      x: part.x,
+      y: part.y,
+      z: part.z,
+      seen,
+    })
+  }
+  for (const [key, part] of after ?? []) if (!before?.has(key)) add(key, part, 1)
+  for (const [key, part] of before ?? []) if (!after?.has(key)) add(key, part, -1)
+  return out.filter((d) => d.seen !== 0)
+}
+
+/** One object of the public list: [key `group:config`, family, x, y, z] (game units, rounded). */
+export type PoolObjectRow = [key: string, family: number, x: number, y: number, z: number]
+
+/**
+ * `GET /api/map/objects/:scene`: the scene's objects seen by at least
+ * POOL_OBJECT_MIN_ACCOUNTS accounts. Never an account, a state or a time.
+ */
+export interface MapPoolObjectsResponse {
+  objects: PoolObjectRow[]
+}
 
 /** `PATCH /api/accounts/:id/map-objects`: the scene's count after the clear and how many it cleared. */
 export interface MapObjectsPatchResponse {

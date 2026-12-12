@@ -20,6 +20,7 @@ import {
   type MapCommentsResponse,
   type StaffCommentFilter,
   type StaffMapCommentsResponse,
+  isCommentPointId,
 } from '@gdt/shared'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
@@ -154,9 +155,13 @@ function assertCan(reader: Reader): void {
   if (reader.bar) throw new ApiError(403, `comments_${reader.bar}`, BAR_MESSAGE[reader.bar])
 }
 
+/**
+ * A point id: a marker or built-in point (up to 2^31-1), or a keyed pin's
+ * (a Capture chest or an object pin, `keyPointId`, from 1.21.20).
+ */
 function pointParam(c: Context<AppEnv>): number {
   const id = idParam(c, 'point')
-  if (id > 0x7fffffff) throw notFound('Point')
+  if (!isCommentPointId(id)) throw notFound('Point')
   return id
 }
 

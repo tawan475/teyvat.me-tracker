@@ -220,7 +220,7 @@
       "comments": "Komentar, penilaian, dan laporanmu pada titik peta, ditampilkan dengan nama penggunamu",
       "chests": "Di mana Capture melihat peti dan kapan kamu membukanya, beserta isinya. Hanya dikirim selama tombolnya aktif di Capture",
       "objects": "Lokasi teka-teki yang dilihat Capture di duniamu sendiri dan statusnya (Seelie, monumen, obor, tantangan waktu, tumpukan batu dan pasir). Hanya dikirim selama tombolnya aktif di Capture; dihapus bersama akun Genshin",
-      "mapPool": "Peti yang dilihat dan dibuka Capture-mu serta isinya, ditambahkan ke angka peta. Yang dihitung adalah akun: setiap akunmu dihitung satu pemain. Tidak pernah ditampilkan dengan nama. Kartu sebuah peti menunjukkan apa yang terlihat dan didapat darinya mulai dari pemain pertama, jadi hasil satu pemain bisa tampil; angka satu jenis peti hanya mulai dari {openings} pembukaan oleh minimal {min} pemain. Perubahan bisa butuh hingga dua jam untuk muncul. Sakelarnya ada di Pengaturan › Peta."
+      "mapPool": "Peti yang dilihat dan dibuka Capture-mu serta isinya, ditambahkan ke angka peta. Yang dihitung adalah akun: setiap akunmu dihitung satu pemain. Tidak pernah ditampilkan dengan nama. Kartu sebuah peti menunjukkan apa yang terlihat dan didapat darinya mulai dari pemain pertama, jadi hasil satu pemain bisa tampil; angka satu jenis peti hanya mulai dari {openings} pembukaan oleh minimal {min} pemain. Perubahan bisa butuh hingga dua jam untuk muncul. Sakelarnya ada di Pengaturan › Peta. Teka-teki yang dilihat Capture-mu dihitung dengan cara yang sama: letaknya, tidak pernah apakah kamu sudah menyelesaikannya. Yang dilihat {objects} pemain tampil di peta semua orang."
     },
     "kept": {
       "forever": "Sampai kamu hapus",

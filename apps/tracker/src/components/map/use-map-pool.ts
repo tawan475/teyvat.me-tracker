@@ -1,4 +1,5 @@
 import type { MapPoolChestResponse } from '@gdt/shared/map-pool'
+import type { PoolObjectRow } from '@gdt/shared/map-objects'
 import { shallowRef, watch } from 'vue'
 import { api } from '@/api'
 import { chestCandidates, chestMatchOf, type ChestMatch } from '@/data/map-chests'
@@ -102,4 +103,30 @@ export function useMapPool(options: {
   }
 
   return { scenes, match, want, chests, wantChest }
+}
+
+/**
+ * The world objects players' Capture saw (1.21.20; GET /api/map/objects/:scene,
+ * public, cached an hour): by scene, each asked for once (`want`: the map
+ * shows a group that could hold their pins, data/map-object-pins.ts). A
+ * failed read is tried again on the next `want`.
+ */
+export function useMapPoolObjects() {
+  const objects = shallowRef<ReadonlyMap<number, readonly PoolObjectRow[]>>(new Map())
+  const asked = new Set<number>()
+
+  function want(scene: number) {
+    if (asked.has(scene)) return
+    asked.add(scene)
+    api.mapPoolObjects(scene).then(
+      (answer) => {
+        const next = new Map(objects.value)
+        next.set(scene, Array.isArray(answer.objects) ? answer.objects : [])
+        objects.value = next
+      },
+      () => asked.delete(scene),
+    )
+  }
+
+  return { objects, want }
 }

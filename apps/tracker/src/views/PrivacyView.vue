@@ -46,6 +46,7 @@ import {
 } from '@/data/privacy-page'
 import { t } from '@/i18n'
 import { POOL_TYPE_MIN_OPENINGS, POOL_TYPE_MIN_PLAYERS } from '@gdt/shared/map-pool'
+import { POOL_OBJECT_MIN_ACCOUNTS } from '@gdt/shared/map-objects'
 import { DISCORD_URL } from '@/lib/links'
 import { vStickyHead } from '@/lib/sticky-head'
 import { lastAccountId } from '@/stores/accounts'
@@ -81,6 +82,7 @@ const groups = computed(() => visibleGroups(filter.value))
 const rowParams = computed(() => ({
   min: POOL_TYPE_MIN_PLAYERS,
   openings: POOL_TYPE_MIN_OPENINGS,
+  objects: POOL_OBJECT_MIN_ACCOUNTS,
   switch: t('settings.mapShare.label'),
 }))
 

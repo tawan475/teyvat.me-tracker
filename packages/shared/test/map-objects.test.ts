@@ -13,6 +13,12 @@ import {
   normalizeObjects,
   objectNotDone,
   objectRecord,
+  POOL_OBJECT_MIN_ACCOUNTS,
+  addObjectDelta,
+  handObject,
+  objectContribution,
+  recordFound,
+  unclearObject,
   objectScenesRead,
   objectsFingerprint,
   readObjects,
@@ -389,5 +395,84 @@ describe('the contract fixture (Capture writes it, byte for byte here)', () => {
     const short = normalizeGood(fixture.tooShort)
     expect(short.objects).toBeUndefined()
     expect(short.off).toEqual([])
+  })
+})
+
+describe("players' sightings (1.21.20)", () => {
+  const hand = (config: number, more: Partial<ObjectRecord> = {}) =>
+    handObject({ group: G, config, family: 2, gadget: 0, x: 10, y: 5, z: -20, ...more }, T + 50)
+
+  it('keeps the hand flag in the bytes (bit 1), and only on hand records', () => {
+    const records = [rec(1), hand(2), rec(3, { dismissed: true })]
+    const read = decodeObjectStore(encodeObjectStore(records))!
+    expect(read[1]).toMatchObject({ hand: true, dismissed: true, state: 0, at: T + 50 })
+    expect('hand' in read[0]!).toBe(false)
+    expect('hand' in read[2]!).toBe(false)
+    expect(read).toEqual(records)
+  })
+
+  it('a Capture sighting replaces a hand record, whatever their times', () => {
+    const made = hand(2)
+    const seen = rec(2, { family: 2, at: T - 1000, state: 0 })
+    expect(joinObject(made, seen)).toEqual(seen)
+    expect(joinObject(seen, made)).toEqual(seen)
+    const done = rec(2, { family: 2, at: T + 999, state: 1 })
+    expect(joinObject(made, done)).toEqual(done)
+    // Two hand records: joined like any two observations (either order, one answer).
+    const other = handObject({ group: G, config: 2, family: 2, gadget: 0, x: 10, y: 5, z: -20 }, T)
+    expect(joinObject(made, other)).toEqual(made)
+    expect(joinObject(other, made)).toEqual(made)
+  })
+
+  it('is found by its state, a dismissal or a hand mark; a pile only by hand', () => {
+    expect(recordFound(rec(1, { family: 2, state: 0 }))).toBe(false)
+    expect(recordFound(rec(1, { family: 2, state: 1 }))).toBe(true)
+    expect(recordFound(rec(1, { family: 2, state: 0, dismissed: true }))).toBe(true)
+    expect(recordFound(rec(1, { family: 6, state: 3 }))).toBe(false)
+    expect(recordFound(hand(1))).toBe(true)
+  })
+
+  it('takes a hand mark back: a hand record goes, a dismissal ends, a done sighting stays', () => {
+    expect(unclearObject(hand(1), T + 60)).toBeNull()
+    expect(unclearObject(rec(1, { dismissed: true }), T + 60)).toMatchObject({
+      dismissed: false,
+      at: T + 60,
+    })
+    expect(unclearObject(rec(1, { state: 1 }), T + 60)).toBeUndefined()
+    expect(unclearObject(rec(1), T + 60)).toBeUndefined()
+  })
+
+  it('counts every sighting of a known scene, done or not, never a hand record or an hourglass', () => {
+    const records = [
+      rec(1, { family: 1, x: 10.4, y: 2.6, z: -3.5 }),
+      rec(2, { family: 2, state: 1 }),
+      rec(3, { family: 4 }),
+      hand(4),
+      rec(5, { family: 6, dismissed: true }),
+    ]
+    const part = objectContribution(3, records)
+    expect([...part.keys()]).toEqual([`${G}:1`, `${G}:2`, `${G}:5`])
+    expect(part.get(`${G}:1`)).toEqual({ family: 1, gadget: 70710006, x: 10, y: 3, z: -3 })
+    expect(objectContribution(0, records).size).toBe(0)
+    expect(objectContribution(3, null).size).toBe(0)
+  })
+
+  it("a row's change is the set difference of its parts, summed over rows", () => {
+    const a = objectContribution(3, [rec(1), rec(2)])
+    const b = objectContribution(3, [rec(2), rec(3)])
+    const delta = addObjectDelta([], 3, a, b)
+    expect(delta.map((d) => [d.k, d.seen])).toEqual([
+      [`${G}:3`, 1],
+      [`${G}:1`, -1],
+    ])
+    // A second row taking object 3 as well: +2; one giving 3 back: 0 and gone.
+    const twice = addObjectDelta(delta, 3, null, objectContribution(3, [rec(3)]))
+    expect(twice.find((d) => d.k === `${G}:3`)?.seen).toBe(2)
+    const back = addObjectDelta(delta, 3, objectContribution(3, [rec(3)]), null)
+    expect(back.find((d) => d.k === `${G}:3`)).toBeUndefined()
+    // The same part on both sides: nothing.
+    expect(addObjectDelta([], 3, a, a)).toEqual([])
+    expect(addObjectDelta([], 3, null, null)).toEqual([])
+    expect(POOL_OBJECT_MIN_ACCOUNTS).toBe(3)
   })
 })

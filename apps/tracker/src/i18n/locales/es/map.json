@@ -254,5 +254,6 @@
       "title": "Mira lo que falta",
       "text": "En el panel de una categoría, activa {hide} o {track}."
     }
-  }
+  },
+  "sightedByCapture": "Visto por el Capture de los jugadores"
 }

@@ -95,8 +95,8 @@ export interface ChestPool {
  * A chest the account's Capture saw (T6, `capture`) adds E's rows: "Your
  * Capture saw it" with that capture's date, "Opened" with the opening's own
  * time, and "You got" (the drops as small item icons with counts, names in
- * `title`). `noShare`: a chest of the account's own (no public id) has no
- * Share.
+ * `title`). `noShare`: a card without Share (none since 1.21.20: own chests
+ * share by their key, T27).
  *
  * A chest a shared Capture saw (T10, `pool`, design S-B) adds the "This
  * chest" box: how many saw it and opened it, then what the openers got: one
@@ -107,6 +107,9 @@ export interface ChestPool {
  * figures: never its type's (the user's ruling, swarm-log D96). The box
  * folds to a one-line header on a press (`aria-expanded`), open by default,
  * remembered per device.
+ *
+ * A pin made from world objects players' Capture saw (`sighted`, T27) adds
+ * one muted line under the place saying so.
  *
  * A resource kind with a farming route (`route`) adds the link out to it on
  * Qiqi's Notebook, under the buttons.
@@ -127,6 +130,8 @@ const props = defineProps<{
   /** The kind's farming route on Qiqi's Notebook (data/map-routes.ts). */
   route?: string | null
   noShare?: boolean
+  /** A pin made from players' Capture sightings (no seed marker there): "Seen by players' Capture". */
+  sighted?: boolean
 }>()
 defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean] }>()
 
@@ -219,6 +224,10 @@ const stateIcon = computed(() =>
             aria-hidden="true"
           />
           <span class="sr-only">{{ $t('map.tierTitle', { n: marker.tier }) }}</span>
+        </p>
+        <!-- A pin made from players' Capture sightings (T27): one muted line. -->
+        <p v-if="sighted" class="mt-1 text-xs break-words text-text-muted">
+          {{ $t('map.sightedByCapture') }}
         </p>
       </div>
       <UiIconButton :label="$t('common.close')" class="-mt-1 -mr-1.5" @click="$emit('close')">

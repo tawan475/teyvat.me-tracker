@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Somar meus baús aos totais do mapa",
-    "tooltip": "Quais baús seu Capture viu e abriu e o que deram aparecem no mapa, nunca com seu nome: os números de um baú desde o primeiro jogador, os de um tipo de baú a partir de {openings} aberturas de pelo menos {min} jogadores. Desligue para retirar sua parte.",
+    "tooltip": "Quais baús seu Capture viu e abriu e o que deram aparecem no mapa, nunca com seu nome: os números de um baú desde o primeiro jogador, os de um tipo de baú a partir de {openings} aberturas de pelo menos {min} jogadores. Desligue para retirar sua parte. Os quebra-cabeças que seu Capture viu também contam: um visto por {objects} jogadores aparece no mapa de todos.",
     "notSaved": "O compartilhamento do mapa não foi salvo."
   }
 }

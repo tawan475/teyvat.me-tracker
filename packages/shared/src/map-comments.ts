@@ -135,3 +135,48 @@ export interface StaffMapCommentsResponse {
   page: number
   pageSize: number
 }
+
+// ---- points without a marker number (1.21.20) ---------------------------------------------
+
+/**
+ * Comment (and link) ids of map pins that have no marker number of their own,
+ * derived by everyone the same way from the game's own key (group, config):
+ * a Capture chest no seed marker took (`chest`) and a pin made from world
+ * objects (`object`). Chests 1e15 + group·1e6 + config, objects 2e15 + …;
+ * marker and point ids stay below 2^31, so the ranges never meet.
+ */
+export const KEY_POINT_BASE = { chest: 1e15, object: 2e15 } as const
+export type KeyPointKind = keyof typeof KEY_POINT_BASE
+
+/** A config below this fits the id; a group below KEY_POINT_GROUPS. */
+export const KEY_POINT_CONFIGS = 1_000_000
+export const KEY_POINT_GROUPS = 1_000_000_000
+
+/** The id of a keyed pin, or null when its key does not fit (no comments, no keyed link). */
+export function keyPointId(kind: KeyPointKind, group: number, config: number): number | null {
+  if (!Number.isInteger(group) || !Number.isInteger(config)) return null
+  if (group < 1 || group >= KEY_POINT_GROUPS || config < 1 || config >= KEY_POINT_CONFIGS) {
+    return null
+  }
+  return KEY_POINT_BASE[kind] + group * KEY_POINT_CONFIGS + config
+}
+
+/** What a keyed id names, or null when `id` is none (a marker or point id, or out of range). */
+export function parseKeyPoint(
+  id: number,
+): { kind: KeyPointKind; group: number; config: number } | null {
+  if (!Number.isSafeInteger(id)) return null
+  for (const kind of ['chest', 'object'] as const) {
+    const rest = id - KEY_POINT_BASE[kind]
+    if (rest < 0 || rest >= KEY_POINT_GROUPS * KEY_POINT_CONFIGS) continue
+    const group = Math.floor(rest / KEY_POINT_CONFIGS)
+    const config = rest % KEY_POINT_CONFIGS
+    if (group < 1 || config < 1) return null
+    return { kind, group, config }
+  }
+  return null
+}
+
+/** A point id comments accept: a marker or built-in point (1..2^31-1), or a keyed pin's. */
+export const isCommentPointId = (id: number): boolean =>
+  Number.isSafeInteger(id) && ((id > 0 && id <= 0x7fffffff) || parseKeyPoint(id) !== null)

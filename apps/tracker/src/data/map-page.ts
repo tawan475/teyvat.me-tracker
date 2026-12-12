@@ -5,6 +5,7 @@
  * detail card's place line. No Vue, no fetch; the page builds on this and
  * on map-model.ts.
  */
+import { parseKeyPoint } from '@gdt/shared/map-comments'
 import { kindShownAt, POINT_KINDS, type PointState } from './map-model'
 import type {
   LayerFloor,
@@ -666,17 +667,36 @@ export function entranceLines(
 
 // ---- links ----------------------------------------------------------------------------------
 
-/** A point's own address: /map?m=<map>&p=<point id>. */
-export function pointLink(origin: string, map: MapInfo, pointId: number): string {
-  return `${origin}/map?m=${encodeURIComponent(map.id)}&p=${pointId}`
+/**
+ * A point's own address: /map?m=<map>&p=<point id>. A keyed pin (a Capture
+ * chest or an object pin, `keyPointId`) adds where it is (`&at=<x>,<z>`,
+ * whole game units): a viewer whose map lacks that pin opens the map there.
+ */
+export function pointLink(
+  origin: string,
+  map: MapInfo,
+  pointId: number,
+  at?: { x: number; z: number },
+): string {
+  const where = at ? `&at=${Math.round(at.x)},${Math.round(at.z)}` : ''
+  return `${origin}/map?m=${encodeURIComponent(map.id)}&p=${pointId}${where}`
 }
 
-/** `?p=`'s point id, or null when it isn't one. */
+/** `?at=`'s place (whole game units), or null. */
+export function parseLinkPlace(raw: unknown): { x: number; z: number } | null {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (typeof value !== 'string') return null
+  const found = /^(-?\d{1,7}),(-?\d{1,7})$/.exec(value)
+  return found ? { x: Number(found[1]), z: Number(found[2]) } : null
+}
+
+/** `?p=`'s point id, or null when it isn't one: up to 12 digits, or a keyed pin's id. */
 export function parsePointId(raw: unknown): number | null {
   const value = Array.isArray(raw) ? raw[0] : raw
-  if (typeof value !== 'string' || !/^\d{1,12}$/.test(value)) return null
+  if (typeof value !== 'string' || !/^\d{1,16}$/.test(value)) return null
   const id = Number(value)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+  if (!Number.isSafeInteger(id) || id <= 0) return null
+  return value.length <= 12 || parseKeyPoint(id) !== null ? id : null
 }
 
 /** The map a point is on (by scene). */

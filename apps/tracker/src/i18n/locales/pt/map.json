@@ -254,5 +254,6 @@
       "title": "Veja o que falta",
       "text": "No painel de uma categoria, ligue {hide} ou {track}."
     }
-  }
+  },
+  "sightedByCapture": "Visto pelo Capture dos jogadores"
 }

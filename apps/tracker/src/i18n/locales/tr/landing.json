@@ -220,7 +220,7 @@
       "comments": "Harita noktalarındaki yorumların, oyların ve bildirimlerin; kullanıcı adınla gösterilir",
       "chests": "Capture'ın sandıkları gördüğü yerler ve onları ne zaman açtığın, içinden çıkanlarla. Yalnızca anahtarı Capture'da açıkken gönderilir",
       "objects": "Capture'ın kendi dünyanda gördüğü bulmacaların yerleri ve durumları (periler, abideler, meşaleler, zamana karşı mücadeleler, kaya ve kum yığınları). Yalnızca anahtarı Capture'da açıkken gönderilir; Genshin hesabıyla birlikte silinir",
-      "mapPool": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri, haritanın sayılarına eklenir. Hesaplar sayılır: her hesabın bir oyuncudur. Asla bir adla gösterilmez. Bir sandığın kartı orada görüleni ve alınanı ilk oyuncudan itibaren gösterir, yani tek bir oyuncunun ganimeti görünebilir; bir sandık türünün sayıları yalnızca en az {min} oyuncudan {openings} açılıştan itibaren. Bir değişikliğin görünmesi iki saati bulabilir. Anahtar Ayarlar › Harita altında."
+      "mapPool": "Capture’ının gördüğü ve açtığı sandıklar ve verdikleri, haritanın sayılarına eklenir. Hesaplar sayılır: her hesabın bir oyuncudur. Asla bir adla gösterilmez. Bir sandığın kartı orada görüleni ve alınanı ilk oyuncudan itibaren gösterir, yani tek bir oyuncunun ganimeti görünebilir; bir sandık türünün sayıları yalnızca en az {min} oyuncudan {openings} açılıştan itibaren. Bir değişikliğin görünmesi iki saati bulabilir. Anahtar Ayarlar › Harita altında. Capture’ının gördüğü bulmacalar da aynı şekilde sayılır: yalnızca nerede oldukları, çözüp çözmediğin asla. {objects} oyuncunun gördüğü biri herkesin haritasında görünür."
     },
     "kept": {
       "forever": "Sen silene kadar",

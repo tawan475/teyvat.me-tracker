@@ -254,5 +254,6 @@
       "title": "Xem những gì còn lại",
       "text": "Trong bảng của một danh mục, bật {hide} hoặc {track}."
     }
-  }
+  },
+  "sightedByCapture": "Capture của người chơi đã thấy"
 }

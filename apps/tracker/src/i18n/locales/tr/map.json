@@ -254,5 +254,6 @@
       "title": "Kalanları gör",
       "text": "Bir kategorinin panelinde {hide} ya da {track} seçeneğini aç."
     }
-  }
+  },
+  "sightedByCapture": "Oyuncuların Capture’ı gördü"
 }

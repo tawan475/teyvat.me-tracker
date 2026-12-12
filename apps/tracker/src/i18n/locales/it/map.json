@@ -254,5 +254,6 @@
       "title": "Vedi cosa manca",
       "text": "Nel pannello di una categoria, attiva {hide} o {track}."
     }
-  }
+  },
+  "sightedByCapture": "Visto dal Capture dei giocatori"
 }

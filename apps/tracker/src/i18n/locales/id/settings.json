@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Tambahkan peti saya ke total peta",
-    "tooltip": "Peti yang dilihat dan dibuka Capture-mu serta isinya ditampilkan di peta, tidak pernah dengan namamu: angka satu peti mulai dari pemain pertama, angka satu jenis peti mulai dari {openings} pembukaan oleh minimal {min} pemain. Matikan untuk mengeluarkan bagianmu.",
+    "tooltip": "Peti yang dilihat dan dibuka Capture-mu serta isinya ditampilkan di peta, tidak pernah dengan namamu: angka satu peti mulai dari pemain pertama, angka satu jenis peti mulai dari {openings} pembukaan oleh minimal {min} pemain. Matikan untuk mengeluarkan bagianmu. Teka-teki yang dilihat Capture-mu juga dihitung: yang dilihat {objects} pemain tampil di peta semua orang.",
     "notSaved": "Berbagi peta tidak tersimpan."
   }
 }

@@ -254,5 +254,6 @@
       "title": "Lihat yang tersisa",
       "text": "Di panel sebuah kategori, nyalakan {hide} atau {track}."
     }
-  }
+  },
+  "sightedByCapture": "Dilihat oleh Capture para pemain"
 }

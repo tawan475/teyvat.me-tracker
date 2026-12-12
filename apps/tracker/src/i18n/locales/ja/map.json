@@ -254,5 +254,6 @@
       "title": "残りを確認",
       "text": "カテゴリのパネルで{hide}または{track}をオンにします。"
     }
-  }
+  },
+  "sightedByCapture": "プレイヤーのCaptureが確認"
 }

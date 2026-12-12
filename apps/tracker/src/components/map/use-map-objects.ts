@@ -1,6 +1,12 @@
 import type { AccountResponse } from '@gdt/shared'
-import type { ObjectRecord } from '@gdt/shared/map-objects'
-import { onScopeDispose, shallowRef, watch } from 'vue'
+import {
+  MAX_OBJECT_CLEARS,
+  clearObject,
+  handObject,
+  unclearObject,
+  type ObjectRecord,
+} from '@gdt/shared/map-objects'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { api } from '@/api'
 import { clearedLocally, readObjectScenes, type ObjectKey } from '@/data/map-objects'
 import { t } from '@/i18n'
@@ -30,6 +36,8 @@ export function useMapObjects(options: {
 }) {
   const feedback = useFeedback()
   const scenes = shallowRef<ReadonlyMap<number, readonly ObjectRecord[]>>(NONE)
+  /** The account the store was last answered (or refused) for: a link waits for it. */
+  const answeredFor = shallowRef<number | null>(null)
   let generation = 0
 
   const accountId = () => options.account()?.id ?? null
@@ -42,6 +50,7 @@ export function useMapObjects(options: {
     } catch {
       // The map works without them: markers keep their hand marks until the next read.
     }
+    if (mine === generation) answeredFor.value = id
   }
 
   watch(
@@ -101,5 +110,64 @@ export function useMapObjects(options: {
     }
   }
 
-  return { scenes, clear }
+  /**
+   * A hand change of an object pin (1.21.20): found = its objects dismissed,
+   * or made by hand from the public list's `copies` where the store has none;
+   * not found = hand records gone, dismissals taken back (a record Capture
+   * saw done stays). Shown at once, then saved in requests of the server's
+   * limit; read again when one fails. Resolves whether every request went.
+   */
+  async function change(
+    scene: number,
+    keys: readonly ObjectKey[],
+    found: boolean,
+    copies: ReadonlyMap<string, { family: number; x: number; y: number; z: number }>,
+  ): Promise<boolean> {
+    const id = accountId()
+    if (id === null || options.readOnly() || !keys.length) return false
+    const now = Math.floor(Date.now() / 1000)
+    const wanted = new Set(keys.map(([g, c]) => `${g}:${c}`))
+    const list = scenes.value.get(scene) ?? []
+    const next: ObjectRecord[] = []
+    const have = new Set<string>()
+    for (const r of list) {
+      const key = `${r.group}:${r.config}`
+      have.add(key)
+      if (!wanted.has(key)) {
+        next.push(r)
+        continue
+      }
+      const changed = found ? clearObject(r, now) : unclearObject(r, now)
+      if (changed === null && found) next.push(r)
+      else if (changed === undefined) next.push(r)
+      else if (changed) next.push(changed)
+    }
+    if (found) {
+      for (const [g, c] of keys) {
+        const key = `${g}:${c}`
+        const copy = copies.get(key)
+        if (have.has(key) || !copy) continue
+        next.push(handObject({ group: g, config: c, gadget: 0, ...copy }, now))
+      }
+    }
+    const all = new Map(scenes.value)
+    all.set(scene, next)
+    scenes.value = all
+    try {
+      for (let i = 0; i < keys.length; i += MAX_OBJECT_CLEARS) {
+        const objects = keys.slice(i, i + MAX_OBJECT_CLEARS) as [number, number][]
+        await api.clearMapObjects(id, { scene, objects, found })
+      }
+      return true
+    } catch (error) {
+      feedback.error(t('map.marksNotSaved'), error)
+      if (accountId() === id) void load(id)
+      return false
+    }
+  }
+
+  /** Whether the shown account's store has been answered once (signed out: at once). */
+  const loaded = computed(() => accountId() === null || answeredFor.value === accountId())
+
+  return { scenes, clear, change, loaded }
 }

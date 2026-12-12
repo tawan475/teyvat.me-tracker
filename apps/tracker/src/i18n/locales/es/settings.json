@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Sumar mis cofres a los totales del mapa",
-    "tooltip": "Qué cofres vio y abrió tu Capture y lo que dieron se muestran en el mapa, nunca con tu nombre: las cifras de un cofre desde el primer jugador, las de un tipo de cofre desde {openings} aperturas de al menos {min} jugadores. Apágalo para retirar tu parte.",
+    "tooltip": "Qué cofres vio y abrió tu Capture y lo que dieron se muestran en el mapa, nunca con tu nombre: las cifras de un cofre desde el primer jugador, las de un tipo de cofre desde {openings} aperturas de al menos {min} jugadores. Apágalo para retirar tu parte. También cuentan los acertijos que vio tu Capture: uno visto por {objects} jugadores aparece en el mapa de todos.",
     "notSaved": "No se guardó la opción de compartir en el mapa."
   }
 }

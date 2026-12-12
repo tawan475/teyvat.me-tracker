@@ -254,5 +254,6 @@
       "title": "Voir ce qui reste",
       "text": "Dans le panneau d’une catégorie, activez {hide} ou {track}."
     }
-  }
+  },
+  "sightedByCapture": "Vu par le Capture des joueurs"
 }

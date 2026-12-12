@@ -347,7 +347,7 @@
   },
   "mapShare": {
     "label": "Add my chests to the map's totals",
-    "tooltip": "Which chests your Capture saw and opened and what they gave show on the map, never with your name: a chest's own figures from the first player, a chest type's figures from {openings} openings by at least {min} players. Turn this off to take your part out.",
+    "tooltip": "Which chests your Capture saw and opened and what they gave show on the map, never with your name: a chest's own figures from the first player, a chest type's figures from {openings} openings by at least {min} players. Turn this off to take your part out. Puzzles your Capture saw count too: one seen by {objects} players shows on everyone's map.",
     "notSaved": "Map sharing was not saved."
   }
 }

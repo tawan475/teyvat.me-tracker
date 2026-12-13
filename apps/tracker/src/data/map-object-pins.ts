@@ -102,8 +102,12 @@ const keyOf = (group: number, config: number) => `${group}:${config}`
  * family's kinds is loaded (`seeds`: the seed files, never with pins in
  * them), that no seed marker of the family's kinds is within
  * OBJECT_MATCH_DISTANCE of. The desert hourglass has no kind: none. Objects
- * of one family within OBJECT_PIN_MERGE are one pin, numbered from its lowest
- * key (objectPinNumber; the next free number on the rare clash). Ascending.
+ * of one family and one group id (the key's part before `:`) are one puzzle:
+ * one pin at their centre, and none when any of them is near a seed marker
+ * (T29a: a monument's six tablets were six pins). Puzzles of one family
+ * within OBJECT_PIN_MERGE of each other are one pin too. A pin is numbered
+ * from its lowest key (objectPinNumber; the next free number on the rare
+ * clash), so a one-object pin keeps the number it always had. Ascending.
  */
 export function objectPins(input: {
   scene: number
@@ -183,37 +187,65 @@ export function objectPins(input: {
     }
     return false
   }
-  const pins: ObjectPin[] = []
-  const used = new Set<number>()
+  // One puzzle per family and group id (T29a): its objects (a monument's tablets, a time
+  // trial's parts) are one pin, and none at all when any of them is on a seed marker.
+  type Candidate = { group: number; config: number; family: ObjectFamily; x: number; z: number }
+  const clusters = new Map<string, Candidate[]>()
   const sorted = [...candidates.values()].sort((a, b) => a.group - b.group || a.config - b.config)
   for (const c of sorted) {
-    if (nearSeed(c.family, c.x, c.z)) continue
-    const key = keyOf(c.group, c.config)
+    const id = `${c.family}:${c.group}`
+    const list = clusters.get(id)
+    if (list) list.push(c)
+    else clusters.set(id, [c])
+  }
+  const pins: ObjectPin[] = []
+  const used = new Set<number>()
+  // In the order of each cluster's lowest key (the members are ascending), as single objects were.
+  const ordered = [...clusters.values()].sort(
+    (a, b) => a[0]!.group - b[0]!.group || a[0]!.config - b[0]!.config,
+  )
+  for (const members of ordered) {
+    const first = members[0]!
+    if (members.some((c) => nearSeed(c.family, c.x, c.z))) continue
+    const x = centre(members.map((c) => c.x))
+    const z = centre(members.map((c) => c.z))
+    const keys: ObjectKey[] = members.map((c) => [c.group, c.config])
+    const copies = members.flatMap((c) => {
+      const key = keyOf(c.group, c.config)
+      const copy = pooled.get(key)
+      return copy ? [[key, copy] as const] : []
+    })
+    // Another group's pin of the family within a few units: the same puzzle under two keys.
     const near = pins.find(
-      (p) => p.family === c.family && Math.hypot(p.x - c.x, p.z - c.z) <= OBJECT_PIN_MERGE,
+      (p) => p.family === first.family && Math.hypot(p.x - x, p.z - z) <= OBJECT_PIN_MERGE,
     )
-    const copy = pooled.get(key)
     if (near) {
-      near.keys.push([c.group, c.config])
-      if (copy) near.pool.set(key, copy)
+      near.keys.push(...keys)
+      for (const [key, copy] of copies) near.pool.set(key, copy)
       continue
     }
-    let n = objectPinNumber(scene, c.group, c.config)
+    let n = objectPinNumber(scene, first.group, first.config)
     while (used.has(n)) n = n + 1 >= OBJECT_PIN_BASE + OBJECT_PIN_SPAN ? OBJECT_PIN_BASE : n + 1
     used.add(n)
-    const kind = ready.get(c.family)!
+    const kind = ready.get(first.family)!
     pins.push({
       n,
       kind: kind.id,
       group: kind.group,
-      family: c.family,
-      x: c.x,
-      z: c.z,
-      keys: [[c.group, c.config]],
-      pool: new Map(copy ? [[key, copy]] : []),
+      family: first.family,
+      x,
+      z,
+      keys,
+      pool: new Map(copies),
     })
   }
   return pins.sort((a, b) => a.n - b.n)
+}
+
+/** The centre of a puzzle's objects, to the hundredth like the stored positions (one object: its own). */
+function centre(values: readonly number[]): number {
+  const sum = values.reduce((s, v) => s + v, 0)
+  return Math.round((sum / values.length) * 100) / 100
 }
 
 /**
@@ -269,13 +301,21 @@ export interface PinState {
   byHand: boolean
   /** Not found because the account's own Capture saw it not done (a bulk "found" leaves it). */
   seenNotDone: boolean
+  /**
+   * Nothing of the account's own says anything about it (no sighting of any
+   * of its objects, no hand mark): the map cannot know (T29a). Shown not
+   * found, but never tracked, hidden or picked by a bulk mark; the card says
+   * "Not seen by your Capture yet".
+   */
+  unknown: boolean
 }
 
 /**
- * A pin's state: an own sighting not done (and not dismissed) keeps it not
- * found; else a record found (recordFound: done by Capture, or by hand)
- * makes it found; else `local` (the browser's marks, signed out or as a
- * guest) decides; else not found.
+ * A pin's state: an own sighting not done (and not dismissed) of any of its
+ * objects keeps it not found; else a record found (recordFound: done by
+ * Capture, or by hand) makes it found; else `local` (the browser's marks,
+ * signed out or as a guest) decides; else not found, and unknown when no
+ * object of it has a record.
  */
 export function pinState(
   pin: Pick<ObjectPin, 'n' | 'keys'>,
@@ -284,11 +324,36 @@ export function pinState(
 ): PinState {
   const records = pin.keys.flatMap(([g, c]) => own.get(keyOf(g, c)) ?? [])
   if (records.some((r) => !r.hand && recordUnmarks(r))) {
-    return { found: false, byCapture: false, byHand: false, seenNotDone: true }
+    return { found: false, byCapture: false, byHand: false, seenNotDone: true, unknown: false }
   }
   const byCapture = records.some((r) => !r.hand && !r.dismissed && recordFound(r))
   const byHand = records.some((r) => r.dismissed) || local.has(pin.n)
-  return { found: byCapture || byHand, byCapture, byHand, seenNotDone: false }
+  const found = byCapture || byHand
+  return {
+    found,
+    byCapture,
+    byHand,
+    seenNotDone: false,
+    unknown: !found && records.length === 0,
+  }
+}
+
+/** The pins whose state is unknown to the account (PinState.unknown), by number. */
+export function unknownPins(states: ReadonlyMap<number, PinState>): Set<number> {
+  const out = new Set<number>()
+  for (const [n, state] of states) if (state.unknown) out.add(n)
+  return out
+}
+
+/** `set` with `more` in (`set` itself when `more` adds nothing). */
+export function withMore(set: ReadonlySet<number>, more: ReadonlySet<number>): ReadonlySet<number> {
+  let out: Set<number> | null = null
+  for (const n of more) {
+    if (set.has(n)) continue
+    out ??= new Set(set)
+    out.add(n)
+  }
+  return out ?? set
 }
 
 /** The pins' states, by pin number. */

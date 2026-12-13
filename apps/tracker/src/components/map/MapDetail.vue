@@ -90,7 +90,9 @@ export interface ChestPool {
  * "Not found" / "Found": a word and an icon, never colour alone) and the
  * Mark opened / Mark found button, which reads Opened / Found once pressed
  * and undoes on a second press (`mark` event); on a phone sheet signed out,
- * E's "Saved in this browser" line under it.
+ * E's "Saved in this browser" line under it. An object pin of unknown state
+ * (`foundMark.unknown`, T29a) reads "Not seen by your Capture yet" in place
+ * of "Not found"; the button stays.
  *
  * A chest the account's Capture saw (T6, `capture`) adds E's rows: "Your
  * Capture saw it" with that capture's date, "Opened" with the opening's own
@@ -136,6 +138,8 @@ const props = defineProps<{
     savedHere: boolean
     reward?: boolean
     puzzleDone?: boolean
+    /** An object pin nothing of the account's own speaks of (T29a): the state is unknown, not "not found". */
+    unknown?: boolean
   } | null
   capture?: ChestCapture | null
   pool?: ChestPool | null
@@ -157,6 +161,7 @@ const markWords = computed(() => {
   if (m.reward) {
     return { state: m.found ? 'rewardOpened' : 'rewardNotOpened', press: 'markRewardOpened' }
   }
+  if (m.unknown && !m.found) return { state: 'unseen', press: 'markFound' }
   return m.chest
     ? { state: m.found ? 'opened' : 'notOpened', press: 'markOpened' }
     : { state: m.found ? 'found' : 'notFound', press: 'markFound' }

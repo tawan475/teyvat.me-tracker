@@ -93,7 +93,8 @@
     "opened": "열림",
     "notOpened": "열지 않음",
     "rewardNotOpened": "보상 보물상자 열지 않음",
-    "rewardOpened": "보상 보물상자 열림"
+    "rewardOpened": "보상 보물상자 열림",
+    "unseen": "내 Capture가 아직 확인하지 않음"
   },
   "marksNotSaved": "발견 표시를 아직 저장하지 못했습니다. 다시 시도합니다.",
   "hideFoundMarkTitle": "발견으로 표시한 마커 숨기기",

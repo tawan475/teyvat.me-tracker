@@ -135,6 +135,8 @@ import {
   pinKinds,
   pinStates,
   recordsByKey,
+  unknownPins,
+  withMore,
   withObjectPins,
   type PinState,
 } from '@/data/map-object-pins'
@@ -753,6 +755,11 @@ const pinStateMap = computed<ReadonlyMap<number, PinState>>(() =>
   ),
 )
 const NO_MARKS: ReadonlySet<number> = new Set()
+/**
+ * Object pins nothing of the account's own speaks of (T29a): shown not found, never
+ * tracked, hidden or bulk-marked; the card says "Not seen by your Capture yet".
+ */
+const pinsUnknown = computed(() => unknownPins(pinStateMap.value))
 /** The object pin `n` (null when it is none, or not shown now). */
 const pinOf = (n: number) => objectPinList.value.find((p) => p.n === n) ?? null
 /** Whether object pins can be marked here. */
@@ -981,7 +988,8 @@ function bulkFor(pick: RailPick | null): BulkMark | null {
       on: markersOn.value,
       areas: areaFilter.value,
       hand: pinsHand.value,
-      shown: shownMarks.value,
+      // Object pins of unknown state count as settled: neither direction takes them (T29a).
+      shown: settledMarks.value,
       closed: capturedClosed.value,
       opened: storeOpened.value,
     }),
@@ -1184,6 +1192,11 @@ const capturedClosed = computed(() => {
   if (!objectUnmarks.value.size && !pinsSeen.length) return closed
   return new Set([...closed, ...objectUnmarks.value.keys(), ...pinsSeen])
 })
+/**
+ * Found as Track left and the bulk mark read it: object pins of unknown state (T29a) are
+ * never "left", never offered to "Mark all shown…" either way, and not counted in it.
+ */
+const settledMarks = computed(() => withMore(shownMarks.value, pinsUnknown.value))
 /** Markers the store holds opened (and object pins Capture saw done): a bulk "not found" leaves them found. */
 const storeOpened = computed(() => {
   const opened = openedInStore(matchedChests.value, chestMatch.value)
@@ -1900,6 +1913,8 @@ const markerDetail = computed(() => {
           chest: kind.group === 'chests',
           canMark: isObjectPin(m.n) ? pinsCanMark.value : marks.canMark.value,
           savedHere: props.frame === 'public' && !props.account,
+          // A shared pin nothing of the account's own speaks of (T29a): "Not seen by your Capture yet".
+          unknown: pinsUnknown.value.has(m.n),
         },
     // A pin made from players' Capture sightings (T27): one muted line says so.
     sighted: isObjectPin(m.n),
@@ -2198,6 +2213,7 @@ watch(
             :marker-kinds="canvasKinds"
             :marker-kinds-on="canvasKindsOn"
             :marker-found="shownMarks"
+            :track-found="settledMarks"
             :track-kinds="trackKinds"
             :track-point-kinds="trackPointKinds"
             :track-words="trackWords"

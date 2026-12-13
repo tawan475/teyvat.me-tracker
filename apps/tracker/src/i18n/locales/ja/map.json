@@ -93,7 +93,8 @@
     "opened": "開封済み",
     "notOpened": "未開封",
     "rewardNotOpened": "報酬の宝箱：未開封",
-    "rewardOpened": "報酬の宝箱：開封済み"
+    "rewardOpened": "報酬の宝箱：開封済み",
+    "unseen": "あなたのCaptureはまだ確認していません"
   },
   "marksNotSaved": "発見マークをまだ保存できていません。再試行します。",
   "hideFoundMarkTitle": "発見済みにしたマーカーを非表示",

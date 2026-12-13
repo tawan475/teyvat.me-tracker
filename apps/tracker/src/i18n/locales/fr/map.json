@@ -93,7 +93,8 @@
     "opened": "Ouvert",
     "notOpened": "Non ouvert",
     "rewardNotOpened": "Coffre de récompense non ouvert",
-    "rewardOpened": "Coffre de récompense ouvert"
+    "rewardOpened": "Coffre de récompense ouvert",
+    "unseen": "Pas encore vu par votre Capture"
   },
   "marksNotSaved": "Vos marques « trouvé » n’ont pas encore été enregistrées. Nouvel essai à venir.",
   "hideFoundMarkTitle": "Masquer les marqueurs marqués comme trouvés",

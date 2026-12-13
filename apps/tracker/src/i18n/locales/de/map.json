@@ -93,7 +93,8 @@
     "opened": "Geöffnet",
     "notOpened": "Nicht geöffnet",
     "rewardNotOpened": "Belohnungstruhe nicht geöffnet",
-    "rewardOpened": "Belohnungstruhe geöffnet"
+    "rewardOpened": "Belohnungstruhe geöffnet",
+    "unseen": "Von deinem Capture noch nicht gesehen"
   },
   "marksNotSaved": "Deine Fund-Markierungen wurden noch nicht gespeichert. Es wird erneut versucht.",
   "hideFoundMarkTitle": "Als gefunden markierte Marker ausblenden",

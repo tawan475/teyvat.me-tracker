@@ -93,7 +93,8 @@
     "opened": "Açıldı",
     "notOpened": "Açılmadı",
     "rewardNotOpened": "Ödül sandığı açılmadı",
-    "rewardOpened": "Ödül sandığı açıldı"
+    "rewardOpened": "Ödül sandığı açıldı",
+    "unseen": "Capture’ın henüz görmedi"
   },
   "marksNotSaved": "Bulundu işaretlerin henüz kaydedilemedi. Yeniden denenecek.",
   "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri gizle",

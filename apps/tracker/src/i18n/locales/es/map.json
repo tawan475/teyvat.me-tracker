@@ -93,7 +93,8 @@
     "opened": "Abierto",
     "notOpened": "Sin abrir",
     "rewardNotOpened": "Cofre de recompensa sin abrir",
-    "rewardOpened": "Cofre de recompensa abierto"
+    "rewardOpened": "Cofre de recompensa abierto",
+    "unseen": "Tu Capture aún no lo ha visto"
   },
   "marksNotSaved": "Tus marcas de encontrado aún no se guardaron. Se volverá a intentar.",
   "hideFoundMarkTitle": "Ocultar los marcadores marcados como encontrados",

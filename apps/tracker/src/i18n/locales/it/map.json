@@ -93,7 +93,8 @@
     "opened": "Aperto",
     "notOpened": "Non aperto",
     "rewardNotOpened": "Baule ricompensa non aperto",
-    "rewardOpened": "Baule ricompensa aperto"
+    "rewardOpened": "Baule ricompensa aperto",
+    "unseen": "Non ancora visto dal tuo Capture"
   },
   "marksNotSaved": "I tuoi segni di ritrovamento non sono ancora stati salvati. Verrà ritentato.",
   "hideFoundMarkTitle": "Nascondi gli indicatori segnati come trovati",

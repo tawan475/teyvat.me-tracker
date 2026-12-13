@@ -93,7 +93,8 @@
     "opened": "Opened",
     "notOpened": "Not opened",
     "rewardNotOpened": "Reward chest not opened",
-    "rewardOpened": "Reward chest opened"
+    "rewardOpened": "Reward chest opened",
+    "unseen": "Not seen by your Capture yet"
   },
   "marksNotSaved": "Your found marks could not be saved yet. They are tried again.",
   "hideFoundMarkTitle": "Hide the markers you marked found",

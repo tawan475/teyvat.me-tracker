@@ -93,7 +93,8 @@
     "opened": "Dibuka",
     "notOpened": "Belum dibuka",
     "rewardNotOpened": "Peti hadiah belum dibuka",
-    "rewardOpened": "Peti hadiah dibuka"
+    "rewardOpened": "Peti hadiah dibuka",
+    "unseen": "Belum dilihat oleh Capture kamu"
   },
   "marksNotSaved": "Tanda temuanmu belum tersimpan. Akan dicoba lagi.",
   "hideFoundMarkTitle": "Sembunyikan penanda yang sudah ditandai ditemukan",

@@ -93,7 +93,8 @@
     "opened": "Đã mở",
     "notOpened": "Chưa mở",
     "rewardNotOpened": "Rương thưởng chưa mở",
-    "rewardOpened": "Rương thưởng đã mở"
+    "rewardOpened": "Rương thưởng đã mở",
+    "unseen": "Capture của bạn chưa thấy"
   },
   "marksNotSaved": "Chưa lưu được đánh dấu đã tìm thấy. Sẽ thử lại.",
   "hideFoundMarkTitle": "Ẩn các điểm đã đánh dấu tìm thấy",

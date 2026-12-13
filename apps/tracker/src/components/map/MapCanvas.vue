@@ -214,6 +214,8 @@ const props = defineProps<{
   markerKindsOn?: ReadonlySet<number>
   /** Marker numbers found (opened chests, collected oculi). */
   markerFound?: ReadonlySet<number>
+  /** Marker numbers Track left never counts as left (`markerFound` and pins of unknown state); `markerFound` when absent. */
+  trackFound?: ReadonlySet<number>
   /** Track left: marker kind ids tracked (their markers not found show at every zoom, ringed, with edge pins). */
   trackKinds?: ReadonlySet<number>
   /** Track left: point kinds tracked (their locked points, the same way). */
@@ -2108,7 +2110,8 @@ const pinTracking = computed(() => {
   const sc = markerScene.value
   const kinds = props.trackKinds ?? NO_KINDS
   if (!sc || !kinds.size) return { idx: new Int32Array(0), mask: null as Uint8Array | null }
-  const idx = trackedMarkers(sc.n, sc.kind, sc.length, kinds, props.markerFound ?? NO_FOUND)
+  const found = props.trackFound ?? props.markerFound ?? NO_FOUND
+  const idx = trackedMarkers(sc.n, sc.kind, sc.length, kinds, found)
   const mask = idx.length ? new Uint8Array(sc.length) : null
   for (const i of idx) mask![i] = 1
   return { idx, mask }
@@ -2865,6 +2868,7 @@ watch(
     props.markers,
     props.markerKinds,
     props.markerFound,
+    props.trackFound,
     props.trackKinds,
     props.trackPointKinds,
   ],

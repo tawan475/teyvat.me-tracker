@@ -93,7 +93,8 @@
     "opened": "已開啟",
     "notOpened": "未開啟",
     "rewardNotOpened": "獎勵寶箱未開啟",
-    "rewardOpened": "獎勵寶箱已開啟"
+    "rewardOpened": "獎勵寶箱已開啟",
+    "unseen": "你的 Capture 尚未看到"
   },
   "marksNotSaved": "你的發現標記尚未儲存，將會重試。",
   "hideFoundMarkTitle": "隱藏已標記發現的標點",

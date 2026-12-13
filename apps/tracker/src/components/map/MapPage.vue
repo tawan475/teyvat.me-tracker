@@ -47,6 +47,7 @@ import {
   loadMapData,
   loadMapFloorShapes,
   loadMapText,
+  loadPinFloors,
   loadTileIndex,
 } from '@/data/map-data'
 import {
@@ -89,7 +90,6 @@ import {
   tierRows,
   type FoundMarker,
 } from '@/data/map-marker-view'
-import { countByKind } from '@/data/map-markers'
 import {
   isMarkerId,
   markerId,
@@ -99,7 +99,7 @@ import {
   type MarkerGroup,
   type MarkerKind,
 } from '@/data/map-markers'
-import { foundByKind, markersNotFound } from '@/data/map-marks'
+import { flyoutCounts, markersNotFound } from '@/data/map-marks'
 import {
   CHEST_GROUPS,
   OWN_CHEST_BASE,
@@ -140,6 +140,7 @@ import {
   withObjectPins,
   type PinState,
 } from '@/data/map-object-pins'
+import { pinFloorAt, type FloorOf } from '@/data/map-pin-floor'
 import { isDemoAccount } from '@/api/inspect'
 import { keyPointId, parseKeyPoint } from '@gdt/shared/map-comments'
 import {
@@ -487,6 +488,9 @@ function onSelect(id: number | null) {
   const marker = n === null ? null : findLoadedMarker(mapMarkers.value, n)
   const on = marker && data.value ? markerFloorToShow(marker.floor, data.value.floors) : null
   if (on !== null && on !== floor.value) floor.value = on
+  // An own chest is in no marker file: its own floor.
+  const own = isOwnChest(n) ? capturePinFloor(n) : undefined
+  if (own !== undefined && own !== null && own !== floor.value) floor.value = own
 }
 
 // ---- floors -------------------------------------------------------------------------------
@@ -718,6 +722,21 @@ const areasFilled = new WeakSet<MarkerGroup>()
 // ---- object pins (T27, 1.21.20) -----------------------------------------------------------
 
 /**
+ * The floors of pins placed from Capture's own positions (object pins, own
+ * chests; data/map-pin-floor.ts): their data (the outlines' file) is loaded
+ * once the first such pin is there, never for the map's first paint. Until
+ * it is in, they stand on the surface.
+ */
+const wantPinFloors = ref(false)
+const pinFloorsRes = useResource(wantPinFloors, (want) =>
+  want ? loadPinFloors().catch(() => null) : Promise.resolve(null),
+)
+const floorOfPin = computed<FloorOf | undefined>(() => {
+  const floors = pinFloorsRes.data.value
+  return floors ? (scene, x, y, z) => pinFloorAt(floors, scene, x, y, z) : undefined
+})
+
+/**
  * The object store is the account's own (signed in, not a guest or the
  * demo): hand marks of object pins go there. Elsewhere they are the found
  * marks (this browser's, the guest's), by the pin's number.
@@ -746,6 +765,7 @@ const objectPinList = computed(() => {
     seeds: seedMarkers.value,
     kinds: base.kinds.kinds,
     rail: railIds.value,
+    floorOf: floorOfPin.value,
   })
 })
 /** The current map's loaded groups with the object pins in (what the page shows and counts). */
@@ -936,7 +956,9 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
   const whole = mapMarkers.value.get(pick)
   const file = whole ? fileInFilter(whole) : undefined
   const all = markerCounts.value.get(pick)
-  const here = file ? countByKind(file) : null
+  // Object pins of unknown state (T29a) count neither as found nor in the total.
+  const counts = file ? flyoutCounts(file, shownMarks.value, pinsUnknown.value) : null
+  const here = counts?.total ?? null
   const rows =
     all && here
       ? markerKindRows(base.kinds, pick, all, base.names).map((row) => ({
@@ -945,7 +967,7 @@ function markerFlyout(pick: RailPick | null): MarkerFlyout | null {
         }))
       : null
   // Found / total once any of the group's markers is marked, plain totals before.
-  const foundKinds = file ? foundByKind(file, shownMarks.value) : new Map<number, number>()
+  const foundKinds = counts?.found ?? new Map<number, number>()
   const marked = foundKinds.size > 0
   return {
     id: pick,
@@ -1133,10 +1155,51 @@ const ownKinds = computed(() =>
 )
 /** The chests no marker took, drawn as pins of their own at their exact spot. */
 const ownGroup = computed(() => {
-  const group = ownChestGroup(matchedChests.value, chestMatch.value.own, ownKinds.value.kinds)
+  const scene = map.value?.scene
+  const floorOf = floorOfPin.value
+  const group = ownChestGroup(
+    matchedChests.value,
+    chestMatch.value.own,
+    ownKinds.value.kinds,
+    scene !== undefined && floorOf ? { scene, floorOf } : undefined,
+  )
   if (group.length) fillAreas([group], [...seedMarkers.value.values()])
   return group
 })
+// The pins' floor data, once the first object pin or own chest is there to place.
+watch(
+  () => objectPinList.value.length > 0 || ownGroup.value.length > 0,
+  (some) => {
+    if (some) wantPinFloors.value = true
+  },
+  { immediate: true },
+)
+/**
+ * The floor to show for an object pin or own chest `n` (its own floor's id,
+ * null for the surface); undefined when `n` is neither.
+ */
+function capturePinFloor(n: number | null): number | null | undefined {
+  if (n === null || !data.value) return undefined
+  let on: number
+  if (isOwnChest(n)) {
+    const i = ownGroup.value.n.indexOf(n)
+    on = i < 0 ? 0 : ownGroup.value.floor[i]!
+  } else if (isObjectPin(n)) {
+    on = objectPinList.value.find((p) => p.n === n)?.floor ?? 0
+  } else {
+    return undefined
+  }
+  return markerFloorToShow(on, data.value.floors)
+}
+// A pin opened before its floor was known (a link): its floor, once the data is in.
+watch(
+  () => pinFloorsRes.data.value,
+  (floors) => {
+    if (!floors || selected.value === null) return
+    const on = capturePinFloor(markerNumber(selected.value))
+    if (on !== undefined && on !== null && on !== floor.value) floor.value = on
+  },
+)
 /**
  * Markers the account's world objects keep unmarked (data/map-objects.ts):
  * marker number → those objects, matched over the loaded marker files.
@@ -1686,6 +1749,8 @@ watch(
           keyPending.value = null
           centre(record.x, record.z)
           selected.value = markerId(OWN_CHEST_BASE + own)
+          const on = capturePinFloor(OWN_CHEST_BASE + own)
+          if (on !== undefined && on !== null) floor.value = on
           return
         }
       }

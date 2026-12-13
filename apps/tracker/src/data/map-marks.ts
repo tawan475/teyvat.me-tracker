@@ -8,7 +8,7 @@
 
 import { MAP_MARK_LIMITS, decodeMarks, encodeMarks, isMarkNumber } from '@gdt/shared/map-marks'
 import { fromBase64, toBase64 } from '@gdt/shared/base64'
-import { markerGroup, type MarkerGroup } from './map-markers'
+import { countByKind, markerGroup, type MarkerGroup } from './map-markers'
 
 // ---- in this browser ----------------------------------------------------------------------
 
@@ -377,6 +377,20 @@ export function foundByKind(group: MarkerGroup, found: ReadonlySet<number>): Map
     out.set(kind, (out.get(kind) ?? 0) + 1)
   }
   return out
+}
+
+/**
+ * The flyout's found / total per kind of a group: points in `leaveOut`
+ * (object pins of unknown state, T29a: the map cannot know them) count in
+ * neither.
+ */
+export function flyoutCounts(
+  group: MarkerGroup,
+  found: ReadonlySet<number>,
+  leaveOut: ReadonlySet<number>,
+): { total: Map<number, number>; found: Map<number, number> } {
+  const counted = markersNotFound(group, leaveOut, null)
+  return { total: countByKind(counted), found: foundByKind(counted, found) }
 }
 
 /**

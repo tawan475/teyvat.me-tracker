@@ -14,6 +14,7 @@ import { fromBase64 } from '@gdt/shared/base64'
 import { REMARKABLE_LOOK, chestLook } from '@gdt/shared/map-pool'
 import { markerGroup, type MarkerGroup, type MarkerKind, type MarkerKinds } from './map-markers'
 import { matchChestColumns, type ChestCandidates, type ChestMatchColumns } from './chest-match'
+import type { FloorOf } from './map-pin-floor'
 
 // ---- the store ----------------------------------------------------------------------------
 
@@ -277,13 +278,15 @@ export function ownChestKinds(kinds: Pick<MarkerKinds, 'kinds'>): {
 /**
  * The own chests as a marker group the canvas draws like the others:
  * numbers OWN_CHEST_BASE + i (i into `own`), the kind of their look, their
- * exact position, the surface, no area (so a region filter keeps them).
- * Records of a look with no kind are left out.
+ * exact position, the floor `place` puts it on (data/map-pin-floor.ts; the
+ * surface without it), no area (so a region filter keeps them). Records of a
+ * look with no kind are left out.
  */
 export function ownChestGroup(
   records: readonly ChestRecord[],
   own: readonly number[],
   kinds: readonly MarkerKind[],
+  place?: { scene: number; floorOf: FloorOf },
 ): MarkerGroup {
   const has = new Set(kinds.map((k) => k.id))
   const keep = own.filter((c) => has.has(OWN_KIND_BASE + chestLook(records[c]!)))
@@ -297,6 +300,7 @@ export function ownChestGroup(
     group.kind[at] = OWN_KIND_BASE + chestLook(r)
     group.x[at] = r.x
     group.z[at] = r.z
+    group.floor[at] = place ? place.floorOf(place.scene, r.x, r.y, r.z) : 0
     at++
   }
   return group

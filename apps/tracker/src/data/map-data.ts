@@ -1,4 +1,5 @@
-import { loadFloorShapes, loadMap, mapText } from '@gdt/game-data/map'
+import { loadFloorRanges, loadFloorShapes, loadMap, mapText } from '@gdt/game-data/map'
+import { pinFloors, type PinFloors } from './map-pin-floor'
 import { collectionText, loadCollections } from '@gdt/game-data/collections'
 import { indexUrl, tileIndex, type TileIndex } from './map-model'
 import { areaPlaces, cachedLoad as cached, type AreaPlace, type ExploreAreaRow } from './map-page'
@@ -17,6 +18,21 @@ export const loadMapData = (): Promise<MapData> => data('')
 
 const shapes = cached<'', FloorShape[]>(() => loadFloorShapes())
 export const loadMapFloorShapes = (): Promise<FloorShape[]> => shapes('')
+
+/**
+ * What places Capture's own pins on floors (data/map-pin-floor.ts): the map
+ * section, the outlines and the outline-less floors' heights (the outlines'
+ * file). Loaded only once such a pin is to be placed.
+ */
+const pinFloorData = cached<'', PinFloors>(async () => {
+  const [map, outlines, ranges] = await Promise.all([
+    loadMapData(),
+    loadMapFloorShapes(),
+    loadFloorRanges(),
+  ])
+  return pinFloors(map, outlines, ranges)
+})
+export const loadPinFloors = (): Promise<PinFloors> => pinFloorData('')
 
 export const loadMapText: (lang: SiteLanguage) => Promise<MapText> = cached((lang) => mapText(lang))
 

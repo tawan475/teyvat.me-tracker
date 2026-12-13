@@ -21,6 +21,7 @@ import {
 import { FAMILY_KINDS, OBJECT_MATCH_DISTANCE, type ObjectKey } from './map-objects'
 import { markerGroup, type MarkerGroup, type MarkerKind } from './map-markers'
 import { fillAreas } from './map-marker-view'
+import type { FloorOf } from './map-pin-floor'
 
 /**
  * Object pins take marker numbers from here, OBJECT_PIN_SPAN of them: above
@@ -87,6 +88,11 @@ export interface ObjectPin {
   family: ObjectFamily
   x: number
   z: number
+  /**
+   * Its floor, as the seed markers' `floor` column (a MapLayerFloor id, 0 the
+   * surface): its lowest key's object's, by `floorOf` (0 without it).
+   */
+  floor: number
   /** Every object the pin stands for (one, or several of one place), ascending. */
   keys: ObjectKey[]
   /** The public list's copy of each key it has: what a hand mark makes a record from. */
@@ -107,7 +113,9 @@ const keyOf = (group: number, config: number) => `${group}:${config}`
  * (T29a: a monument's six tablets were six pins). Puzzles of one family
  * within OBJECT_PIN_MERGE of each other are one pin too. A pin is numbered
  * from its lowest key (objectPinNumber; the next free number on the rare
- * clash), so a one-object pin keeps the number it always had. Ascending.
+ * clash), so a one-object pin keeps the number it always had. Its floor is
+ * the lowest key's object's place by `floorOf` (data/map-pin-floor.ts; the
+ * surface without it). Ascending.
  */
 export function objectPins(input: {
   scene: number
@@ -116,6 +124,7 @@ export function objectPins(input: {
   seeds: ReadonlyMap<string, MarkerGroup>
   kinds: readonly MarkerKind[]
   rail: ReadonlySet<string>
+  floorOf?: FloorOf
 }): ObjectPin[] {
   const { scene, seeds, kinds, rail } = input
   const pinKind = pinKinds(kinds)
@@ -130,14 +139,14 @@ export function objectPins(input: {
   // The candidates, by key: the account's own sightings over the list's copies.
   const candidates = new Map<
     string,
-    { group: number; config: number; family: ObjectFamily; x: number; z: number }
+    { group: number; config: number; family: ObjectFamily; x: number; y: number; z: number }
   >()
   const pooled = new Map<string, { family: number; x: number; y: number; z: number }>()
   for (const [key, family, x, y, z] of input.pool) {
     const [group, config] = key.split(':').map(Number) as [number, number]
     if (!group || !config || !ready.has(family as ObjectFamily)) continue
     pooled.set(key, { family, x, y, z })
-    candidates.set(key, { group, config, family: family as ObjectFamily, x, z })
+    candidates.set(key, { group, config, family: family as ObjectFamily, x, y, z })
   }
   for (const r of input.own) {
     if (r.hand || !ready.has(r.family as ObjectFamily)) continue
@@ -146,6 +155,7 @@ export function objectPins(input: {
       config: r.config,
       family: r.family as ObjectFamily,
       x: r.x,
+      y: r.y,
       z: r.z,
     })
   }
@@ -189,7 +199,14 @@ export function objectPins(input: {
   }
   // One puzzle per family and group id (T29a): its objects (a monument's tablets, a time
   // trial's parts) are one pin, and none at all when any of them is on a seed marker.
-  type Candidate = { group: number; config: number; family: ObjectFamily; x: number; z: number }
+  type Candidate = {
+    group: number
+    config: number
+    family: ObjectFamily
+    x: number
+    y: number
+    z: number
+  }
   const clusters = new Map<string, Candidate[]>()
   const sorted = [...candidates.values()].sort((a, b) => a.group - b.group || a.config - b.config)
   for (const c of sorted) {
@@ -235,6 +252,7 @@ export function objectPins(input: {
       family: first.family,
       x,
       z,
+      floor: input.floorOf?.(scene, first.x, first.y, first.z) ?? 0,
       keys,
       pool: new Map(copies),
     })
@@ -251,8 +269,9 @@ function centre(values: readonly number[]): number {
 /**
  * The seed files with the pins put in (each into its kind's group, after
  * the seed's points: their numbers are above every seed number, so the file
- * stays sorted). Pins are on the surface (no floor, like the own chests);
- * their area is the nearest seed point's (fillAreas). A file without pins is
+ * stays sorted). Each pin keeps its floor (ObjectPin.floor: the badge, the
+ * floor picker and opening it read it like a seed marker's); its area is the
+ * nearest seed point's (fillAreas). A file without pins is
  * the seed's own object.
  */
 export function withObjectPins(
@@ -273,6 +292,7 @@ export function withObjectPins(
       own.kind[i] = pin.kind
       own.x[i] = pin.x
       own.z[i] = pin.z
+      own.floor[i] = pin.floor
     })
     fillAreas([own], [...seeds.values()])
     const seed = seeds.get(id)!

@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Seen by players' Capture",
-  "puzzleDone": "Puzzle done"
+  "puzzleDone": "Puzzle done",
+  "report": {
+    "button": "Report",
+    "title": "Report this point",
+    "reason": "What is wrong?",
+    "reasons": {
+      "wrong_place": "Wrong place",
+      "not_in_game": "Not in the game",
+      "wrong_type": "Wrong type",
+      "wrong_status": "Wrong status",
+      "other": "Other"
+    },
+    "note": "Note (optional)",
+    "notePlaceholder": "What did you see in the game?",
+    "cancel": "Cancel",
+    "send": "Send",
+    "sent": "Report sent",
+    "signIn": "Sign in to report",
+    "failed": "Could not send the report",
+    "blocked": "You can't report points",
+    "tooLong": "A note is at most {n} characters"
+  }
 }

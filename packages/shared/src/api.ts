@@ -9,6 +9,13 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
 import { MAP_MARK_LIMITS } from './map-marks'
 import {
+  MAP_REPORT_LIMITS,
+  MAP_REPORT_REASONS,
+  MAP_REPORT_SOURCES,
+  MAP_REPORT_STATUS_FROM,
+  isReportPointId,
+} from './map-reports'
+import {
   MAX_FAVORITE_CHARACTERS,
   MAX_MAP_AREAS,
   MAX_MAP_HIDE_FOUND,
@@ -533,6 +540,60 @@ export const mapObjectsPatch = z
     found: z.boolean().optional(),
   })
   .strict()
+
+/**
+ * `POST /api/map/reports` (map-reports.ts): a point the reporter's map
+ * showed wrong, with where it sat and what the card said. The point id must
+ * be of its source's id space (`isReportPointId`); `note` is checked again
+ * after trimming, `context` by its size as JSON.
+ */
+export const mapReportPost = z
+  .object({
+    accountId: z.number().int().min(1).max(2_147_483_647).nullable().default(null),
+    scene: chestId.min(0),
+    pointId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    source: z.enum(MAP_REPORT_SOURCES),
+    kind: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,39}$/i),
+    x: z.number().finite().min(-1e7).max(1e7),
+    z: z.number().finite().min(-1e7).max(1e7),
+    floor: z.number().int().min(-2_147_483_648).max(2_147_483_647).nullable().default(null),
+    reason: z.enum(MAP_REPORT_REASONS),
+    note: z
+      .string()
+      .max(MAP_REPORT_LIMITS.note * 4)
+      .default(''),
+    context: z
+      .object({
+        name: z.string().max(120).optional(),
+        map: z
+          .string()
+          .regex(/^[a-z][a-z0-9-]{0,39}$/)
+          .optional(),
+        shown: z.enum(['found', 'not_found', 'unknown', 'unlocked', 'locked']).optional(),
+        from: z.enum(MAP_REPORT_STATUS_FROM).optional(),
+        key: z
+          .string()
+          .regex(/^\d{1,10}:\d{1,10}$/)
+          .optional(),
+        rev: z.string().max(40).optional(),
+        app: z.string().max(40).optional(),
+      })
+      .strict()
+      .default({}),
+  })
+  .strict()
+  .refine((body) => isReportPointId(body.source, body.pointId), {
+    message: "The point id is not of the source's kind",
+    path: ['pointId'],
+  })
+  .refine(
+    (body) =>
+      new TextEncoder().encode(JSON.stringify(body.context)).length <= MAP_REPORT_LIMITS.context,
+    {
+      message: `The context is at most ${MAP_REPORT_LIMITS.context} bytes`,
+      path: ['context'],
+    },
+  )
 
 const talentLevel = z.number().int().min(1).max(10)
 

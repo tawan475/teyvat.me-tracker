@@ -30,7 +30,7 @@
 import { KEEP_EXPIRED_MS } from './auth-tokens'
 import { CODE_KEEP_MS } from './irminsul'
 import { recordJob } from './job-runs'
-import { sweepMapOrphans } from './map-db'
+import { sweepMapOrphans, sweepReportOrphans } from './map-db'
 import { COLLECT_LEGACY_BLOBS, repack, type RepackResult } from './repack'
 import { REFS_SQL, withLegacySchema } from './storage'
 import { expiredInvitesStatement } from './sharing'
@@ -52,7 +52,7 @@ export interface MaintenanceResult {
   invites: number
   /** Why the v2 section collection failed (the other clean-ups are done; `blobs` then counts only v1 ones). */
   blobsError?: string
-  /** Accounts whose leftover `gdt-map` rows were deleted (0 without gdt-map). */
+  /** Accounts (and reporters of map reports) whose leftover `gdt-map` rows were deleted (0 without gdt-map). */
   mapOrphans: number
   /** Why the gdt-map sweep failed (everything else is done). */
   mapError?: string
@@ -177,6 +177,8 @@ export async function runMaintenance(
   let mapError: string | undefined
   try {
     mapOrphans = await sweepMapOrphans(d1, options.map ?? null)
+    // Map reports of users who are gone (by user id: a report may name no account).
+    mapOrphans += await sweepReportOrphans(d1, options.map ?? null)
   } catch (error) {
     mapError = String(error).slice(0, 300)
   }

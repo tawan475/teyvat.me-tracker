@@ -995,5 +995,27 @@
     "barDetail": "Their comments stop showing and they can't write, vote or report until the bar is lifted.",
     "empty": "No comments here",
     "openPoint": "Open on the map"
+  },
+  "reports": {
+    "view": "View",
+    "comments": "Comments",
+    "reports": "Reports",
+    "filter": "Show",
+    "open": "Open",
+    "done": "Done",
+    "all": "All",
+    "when": "When",
+    "reporter": "Reporter",
+    "reason": "Reason",
+    "note": "Note",
+    "point": "Point",
+    "status": "Status",
+    "markDone": "Mark done",
+    "reopen": "Reopen",
+    "doneBy": "Done by {user} · {date}",
+    "empty": "No reports here",
+    "openPoint": "Open on the map",
+    "goneUser": "Deleted user",
+    "details": "What the reporter's card showed"
   }
 }

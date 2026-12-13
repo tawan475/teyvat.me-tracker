@@ -15,6 +15,7 @@
  *   snapshots, delete a Genshin account, inspect (read-only, logged).
  * - `GET /storage` (data.storage), roles (roles.manage), `GET /audit`.
  * - `GET /metrics/*` (site.metrics): routes/staff-metrics.ts.
+ * - `GET /map/reports`, done / reopen (map.comments): routes/map-reports.ts.
  */
 
 import {
@@ -146,6 +147,7 @@ import { UPLOAD_SETTING_KEYS, utcDay } from '../services/upload-limits'
 import { readWishHistory } from '../services/wishes'
 import { staffInsights } from './staff-insights'
 import { staffMetrics } from './staff-metrics'
+import { staffMapReports } from './map-reports'
 import {
   readAchievementMarks,
   readAnecdoteMarks,
@@ -354,6 +356,9 @@ export const staff = new Hono<AppEnv>()
 
   // Who the users are and what they use (routes/staff-insights.ts).
   .route('/insights', staffInsights)
+
+  // Players' reports on map points (map.comments; routes/map-reports.ts).
+  .route('/map/reports', staffMapReports)
 
   /** What is switched on and whether the scheduled jobs run (the Overview's panels). */
   .get('/health', async (c) => c.json<StaffHealthResponse>(await siteHealth(c.env, c.req.url)))

@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Visto dal Capture dei giocatori",
-  "puzzleDone": "Rompicapo risolto"
+  "puzzleDone": "Rompicapo risolto",
+  "report": {
+    "button": "Segnala",
+    "title": "Segnala questo punto",
+    "reason": "Cosa non va?",
+    "reasons": {
+      "wrong_place": "Posizione errata",
+      "not_in_game": "Non è nel gioco",
+      "wrong_type": "Tipo errato",
+      "wrong_status": "Stato errato",
+      "other": "Altro"
+    },
+    "note": "Nota (facoltativa)",
+    "notePlaceholder": "Cosa hai visto nel gioco?",
+    "cancel": "Annulla",
+    "send": "Invia",
+    "sent": "Segnalazione inviata",
+    "signIn": "Accedi per segnalare",
+    "failed": "Impossibile inviare la segnalazione",
+    "blocked": "Non puoi segnalare punti",
+    "tooLong": "Una nota ha al massimo {n} caratteri"
+  }
 }

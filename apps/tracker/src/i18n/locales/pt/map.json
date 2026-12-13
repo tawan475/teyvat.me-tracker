@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Visto pelo Capture dos jogadores",
-  "puzzleDone": "Quebra-cabeça concluído"
+  "puzzleDone": "Quebra-cabeça concluído",
+  "report": {
+    "button": "Reportar",
+    "title": "Reportar este ponto",
+    "reason": "O que está errado?",
+    "reasons": {
+      "wrong_place": "Lugar errado",
+      "not_in_game": "Não está no jogo",
+      "wrong_type": "Tipo errado",
+      "wrong_status": "Estado errado",
+      "other": "Outro"
+    },
+    "note": "Nota (opcional)",
+    "notePlaceholder": "O que você viu no jogo?",
+    "cancel": "Cancelar",
+    "send": "Enviar",
+    "sent": "Relato enviado",
+    "signIn": "Entre para reportar",
+    "failed": "Não foi possível enviar o relato",
+    "blocked": "Você não pode reportar pontos",
+    "tooLong": "Uma nota tem no máximo {n} caracteres"
+  }
 }

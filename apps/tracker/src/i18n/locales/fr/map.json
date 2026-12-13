@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Vu par le Capture des joueurs",
-  "puzzleDone": "Énigme résolue"
+  "puzzleDone": "Énigme résolue",
+  "report": {
+    "button": "Signaler",
+    "title": "Signaler ce point",
+    "reason": "Qu'est-ce qui ne va pas ?",
+    "reasons": {
+      "wrong_place": "Mauvais endroit",
+      "not_in_game": "Absent du jeu",
+      "wrong_type": "Mauvais type",
+      "wrong_status": "Mauvais état",
+      "other": "Autre"
+    },
+    "note": "Note (facultative)",
+    "notePlaceholder": "Qu'avez-vous vu dans le jeu ?",
+    "cancel": "Annuler",
+    "send": "Envoyer",
+    "sent": "Signalement envoyé",
+    "signIn": "Connectez-vous pour signaler",
+    "failed": "Impossible d'envoyer le signalement",
+    "blocked": "Vous ne pouvez pas signaler de points",
+    "tooLong": "Une note fait au plus {n} caractères"
+  }
 }

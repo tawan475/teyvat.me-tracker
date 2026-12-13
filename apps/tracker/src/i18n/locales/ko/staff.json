@@ -995,5 +995,27 @@
     "barDetail": "이 사용자의 댓글은 더 이상 표시되지 않으며, 차단이 해제될 때까지 작성, 투표, 신고를 할 수 없습니다.",
     "empty": "댓글이 없습니다",
     "openPoint": "지도에서 열기"
+  },
+  "reports": {
+    "view": "보기",
+    "comments": "댓글",
+    "reports": "제보",
+    "filter": "표시",
+    "open": "미처리",
+    "done": "처리됨",
+    "all": "전체",
+    "when": "일시",
+    "reporter": "제보자",
+    "reason": "사유",
+    "note": "메모",
+    "point": "지점",
+    "status": "상태",
+    "markDone": "처리됨으로 표시",
+    "reopen": "다시 열기",
+    "doneBy": "{user} 처리 · {date}",
+    "empty": "제보가 없습니다",
+    "openPoint": "지도에서 열기",
+    "goneUser": "삭제된 사용자",
+    "details": "제보자의 카드에 보였던 내용"
   }
 }

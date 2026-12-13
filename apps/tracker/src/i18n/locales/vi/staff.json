@@ -995,5 +995,27 @@
     "barDetail": "Bình luận của người này sẽ không còn hiển thị và họ không thể viết, bình chọn hay báo cáo cho đến khi bỏ cấm.",
     "empty": "Không có bình luận nào",
     "openPoint": "Mở trên bản đồ"
+  },
+  "reports": {
+    "view": "Xem",
+    "comments": "Bình luận",
+    "reports": "Báo lỗi",
+    "filter": "Hiện",
+    "open": "Đang mở",
+    "done": "Đã xử lý",
+    "all": "Tất cả",
+    "when": "Thời gian",
+    "reporter": "Người báo",
+    "reason": "Lý do",
+    "note": "Ghi chú",
+    "point": "Điểm",
+    "status": "Trạng thái",
+    "markDone": "Đánh dấu đã xử lý",
+    "reopen": "Mở lại",
+    "doneBy": "{user} đã xử lý · {date}",
+    "empty": "Không có báo lỗi nào",
+    "openPoint": "Mở trên bản đồ",
+    "goneUser": "Người dùng đã xóa",
+    "details": "Những gì thẻ của người báo hiển thị"
   }
 }

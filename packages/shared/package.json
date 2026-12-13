@@ -18,6 +18,7 @@
     "./map-marks": "./src/map-marks.ts",
     "./map-objects": "./src/map-objects.ts",
     "./map-pool": "./src/map-pool.ts",
+    "./map-reports": "./src/map-reports.ts",
     "./oauth": "./src/oauth.ts",
     "./off": "./src/off.ts",
     "./permissions": "./src/permissions.ts",

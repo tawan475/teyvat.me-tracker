@@ -5,6 +5,7 @@ import {
   Circle,
   CircleCheck,
   CircleHelp,
+  Flag,
   Flower2,
   Lock,
   LockOpen,
@@ -115,6 +116,10 @@ export interface ChestPool {
  *
  * A resource kind with a farming route (`route`) adds the link out to it on
  * Qiqi's Notebook, under the buttons.
+ *
+ * Report (T30), beside Share on every card: the `report` event (MapPage opens
+ * the report dialog, or says to sign in). `noReport`: a pin with no id to
+ * report by (a key too large for one).
  */
 const props = defineProps<{
   kind?: PointKind
@@ -146,10 +151,11 @@ const props = defineProps<{
   /** The kind's farming route on Qiqi's Notebook (data/map-routes.ts). */
   route?: string | null
   noShare?: boolean
+  noReport?: boolean
   /** A pin made from players' Capture sightings (no seed marker there): "Seen by players' Capture". */
   sighted?: boolean
 }>()
-defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean] }>()
+defineEmits<{ close: []; copy: [event: MouseEvent]; mark: [found: boolean]; report: [] }>()
 
 const mark = computed(() =>
   props.marker ? props.marker.icon : props.kind ? mapMarkUrl(MAP_MARKS[props.kind].sprite) : '',
@@ -490,6 +496,10 @@ const stateIcon = computed(() =>
       <UiButton v-if="!noShare" size="sm" variant="secondary" @click="$emit('copy', $event)">
         <Share2 class="size-4" aria-hidden="true" />
         {{ $t('share.export.share') }}
+      </UiButton>
+      <UiButton v-if="!noReport" size="sm" variant="secondary" @click="$emit('report')">
+        <Flag class="size-4" aria-hidden="true" />
+        {{ $t('map.report.button') }}
       </UiButton>
       <UiButton v-if="hoyolab" size="sm" variant="ghost" :href="hoyolab">
         <SquareArrowOutUpRight class="size-4" aria-hidden="true" />

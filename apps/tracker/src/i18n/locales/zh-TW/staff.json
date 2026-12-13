@@ -995,5 +995,27 @@
     "barDetail": "該使用者的留言不再顯示，在解除之前不能發表、投票或檢舉。",
     "empty": "這裡沒有留言",
     "openPoint": "在地圖上開啟"
+  },
+  "reports": {
+    "view": "檢視",
+    "comments": "留言",
+    "reports": "回報",
+    "filter": "顯示",
+    "open": "待處理",
+    "done": "已處理",
+    "all": "全部",
+    "when": "時間",
+    "reporter": "回報者",
+    "reason": "原因",
+    "note": "備註",
+    "point": "地點",
+    "status": "狀態",
+    "markDone": "標為已處理",
+    "reopen": "重新開啟",
+    "doneBy": "{user} 已處理 · {date}",
+    "empty": "這裡沒有回報",
+    "openPoint": "在地圖上開啟",
+    "goneUser": "已刪除的使用者",
+    "details": "回報者卡片上顯示的內容"
   }
 }

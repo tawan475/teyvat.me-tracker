@@ -995,5 +995,27 @@
     "barDetail": "Sus comentarios dejan de mostrarse y no puede escribir, votar ni denunciar hasta que se quite el veto.",
     "empty": "No hay comentarios aquí",
     "openPoint": "Abrir en el mapa"
+  },
+  "reports": {
+    "view": "Vista",
+    "comments": "Comentarios",
+    "reports": "Reportes",
+    "filter": "Mostrar",
+    "open": "Abiertos",
+    "done": "Resueltos",
+    "all": "Todos",
+    "when": "Cuándo",
+    "reporter": "Reportado por",
+    "reason": "Motivo",
+    "note": "Nota",
+    "point": "Punto",
+    "status": "Estado",
+    "markDone": "Marcar como resuelto",
+    "reopen": "Reabrir",
+    "doneBy": "Resuelto por {user} · {date}",
+    "empty": "No hay reportes aquí",
+    "openPoint": "Abrir en el mapa",
+    "goneUser": "Usuario eliminado",
+    "details": "Lo que mostraba la tarjeta de quien reportó"
   }
 }

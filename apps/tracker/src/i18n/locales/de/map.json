@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Von Capture der Spieler gesehen",
-  "puzzleDone": "Rätsel gelöst"
+  "puzzleDone": "Rätsel gelöst",
+  "report": {
+    "button": "Melden",
+    "title": "Diesen Punkt melden",
+    "reason": "Was stimmt nicht?",
+    "reasons": {
+      "wrong_place": "Falscher Ort",
+      "not_in_game": "Nicht im Spiel",
+      "wrong_type": "Falscher Typ",
+      "wrong_status": "Falscher Status",
+      "other": "Sonstiges"
+    },
+    "note": "Notiz (optional)",
+    "notePlaceholder": "Was hast du im Spiel gesehen?",
+    "cancel": "Abbrechen",
+    "send": "Senden",
+    "sent": "Meldung gesendet",
+    "signIn": "Zum Melden anmelden",
+    "failed": "Meldung konnte nicht gesendet werden",
+    "blocked": "Du kannst keine Punkte melden",
+    "tooLong": "Eine Notiz hat höchstens {n} Zeichen"
+  }
 }

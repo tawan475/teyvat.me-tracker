@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "プレイヤーのCaptureが確認",
-  "puzzleDone": "謎解き完了"
+  "puzzleDone": "謎解き完了",
+  "report": {
+    "button": "報告",
+    "title": "この地点を報告",
+    "reason": "どこが違いますか？",
+    "reasons": {
+      "wrong_place": "場所が違う",
+      "not_in_game": "ゲームにない",
+      "wrong_type": "種類が違う",
+      "wrong_status": "状態が違う",
+      "other": "その他"
+    },
+    "note": "メモ（任意）",
+    "notePlaceholder": "ゲームで何を見ましたか？",
+    "cancel": "キャンセル",
+    "send": "送信",
+    "sent": "報告を送信しました",
+    "signIn": "ログインして報告",
+    "failed": "報告を送信できませんでした",
+    "blocked": "地点を報告できません",
+    "tooLong": "メモは {n} 文字までです"
+  }
 }

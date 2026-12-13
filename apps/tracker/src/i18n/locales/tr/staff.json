@@ -995,5 +995,27 @@
     "barDetail": "Yorumları artık gösterilmez; engel kaldırılana kadar yazamaz, oy veremez ve bildiremez.",
     "empty": "Burada yorum yok",
     "openPoint": "Haritada aç"
+  },
+  "reports": {
+    "view": "Görünüm",
+    "comments": "Yorumlar",
+    "reports": "Bildirimler",
+    "filter": "Göster",
+    "open": "Açık",
+    "done": "Çözüldü",
+    "all": "Tümü",
+    "when": "Ne zaman",
+    "reporter": "Bildiren",
+    "reason": "Neden",
+    "note": "Not",
+    "point": "Nokta",
+    "status": "Durum",
+    "markDone": "Çözüldü olarak işaretle",
+    "reopen": "Yeniden aç",
+    "doneBy": "{user} çözdü · {date}",
+    "empty": "Burada bildirim yok",
+    "openPoint": "Haritada aç",
+    "goneUser": "Silinmiş kullanıcı",
+    "details": "Bildirenin kartında görünenler"
   }
 }

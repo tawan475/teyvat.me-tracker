@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "플레이어들의 Capture가 확인함",
-  "puzzleDone": "수수께끼 완료"
+  "puzzleDone": "수수께끼 완료",
+  "report": {
+    "button": "제보",
+    "title": "이 지점 제보",
+    "reason": "무엇이 틀렸나요?",
+    "reasons": {
+      "wrong_place": "위치가 틀림",
+      "not_in_game": "게임에 없음",
+      "wrong_type": "종류가 틀림",
+      "wrong_status": "상태가 틀림",
+      "other": "기타"
+    },
+    "note": "메모(선택)",
+    "notePlaceholder": "게임에서 무엇을 보았나요?",
+    "cancel": "취소",
+    "send": "보내기",
+    "sent": "제보를 보냈습니다",
+    "signIn": "로그인하고 제보",
+    "failed": "제보를 보내지 못했습니다",
+    "blocked": "지점을 제보할 수 없습니다",
+    "tooLong": "메모는 최대 {n}자입니다"
+  }
 }

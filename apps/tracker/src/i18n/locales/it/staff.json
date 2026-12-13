@@ -995,5 +995,27 @@
     "barDetail": "I suoi commenti non vengono più mostrati e non può scrivere, votare né segnalare finché il blocco non viene rimosso.",
     "empty": "Nessun commento qui",
     "openPoint": "Apri sulla mappa"
+  },
+  "reports": {
+    "view": "Vista",
+    "comments": "Commenti",
+    "reports": "Segnalazioni",
+    "filter": "Mostra",
+    "open": "Aperte",
+    "done": "Risolte",
+    "all": "Tutte",
+    "when": "Quando",
+    "reporter": "Segnalato da",
+    "reason": "Motivo",
+    "note": "Nota",
+    "point": "Punto",
+    "status": "Stato",
+    "markDone": "Segna come risolta",
+    "reopen": "Riapri",
+    "doneBy": "Risolta da {user} · {date}",
+    "empty": "Nessuna segnalazione qui",
+    "openPoint": "Apri sulla mappa",
+    "goneUser": "Utente eliminato",
+    "details": "Cosa mostrava la scheda di chi ha segnalato"
   }
 }

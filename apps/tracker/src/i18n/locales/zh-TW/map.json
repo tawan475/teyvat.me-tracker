@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "玩家的 Capture 看到過",
-  "puzzleDone": "謎題已完成"
+  "puzzleDone": "謎題已完成",
+  "report": {
+    "button": "回報",
+    "title": "回報此地點有誤",
+    "reason": "哪裡不對？",
+    "reasons": {
+      "wrong_place": "位置不對",
+      "not_in_game": "遊戲裡沒有",
+      "wrong_type": "類型不對",
+      "wrong_status": "狀態不對",
+      "other": "其他"
+    },
+    "note": "備註（選填）",
+    "notePlaceholder": "你在遊戲裡看到了什麼？",
+    "cancel": "取消",
+    "send": "送出",
+    "sent": "已送出回報",
+    "signIn": "登入後回報",
+    "failed": "回報送出失敗",
+    "blocked": "你不能回報地點",
+    "tooLong": "備註最多 {n} 個字"
+  }
 }

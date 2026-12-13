@@ -995,5 +995,27 @@
     "barDetail": "このユーザーのコメントは表示されなくなり、解除されるまで投稿・評価・通報ができません。",
     "empty": "コメントはありません",
     "openPoint": "マップで開く"
+  },
+  "reports": {
+    "view": "表示",
+    "comments": "コメント",
+    "reports": "報告",
+    "filter": "表示",
+    "open": "未対応",
+    "done": "対応済み",
+    "all": "すべて",
+    "when": "日時",
+    "reporter": "報告者",
+    "reason": "理由",
+    "note": "メモ",
+    "point": "地点",
+    "status": "状態",
+    "markDone": "対応済みにする",
+    "reopen": "未対応に戻す",
+    "doneBy": "{user} が対応 · {date}",
+    "empty": "報告はありません",
+    "openPoint": "マップで開く",
+    "goneUser": "削除されたユーザー",
+    "details": "報告者のカードに表示されていた内容"
   }
 }

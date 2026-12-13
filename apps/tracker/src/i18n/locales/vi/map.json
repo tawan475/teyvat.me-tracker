@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Capture của người chơi đã thấy",
-  "puzzleDone": "Đã giải đố"
+  "puzzleDone": "Đã giải đố",
+  "report": {
+    "button": "Báo lỗi",
+    "title": "Báo lỗi điểm này",
+    "reason": "Sai ở đâu?",
+    "reasons": {
+      "wrong_place": "Sai vị trí",
+      "not_in_game": "Không có trong game",
+      "wrong_type": "Sai loại",
+      "wrong_status": "Sai trạng thái",
+      "other": "Khác"
+    },
+    "note": "Ghi chú (không bắt buộc)",
+    "notePlaceholder": "Bạn đã thấy gì trong game?",
+    "cancel": "Hủy",
+    "send": "Gửi",
+    "sent": "Đã gửi báo lỗi",
+    "signIn": "Đăng nhập để báo lỗi",
+    "failed": "Không gửi được báo lỗi",
+    "blocked": "Bạn không thể báo lỗi điểm",
+    "tooLong": "Ghi chú tối đa {n} ký tự"
+  }
 }

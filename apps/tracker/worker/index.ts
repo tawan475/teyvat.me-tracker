@@ -31,6 +31,7 @@ import { wishProxy } from './routes/wish-proxy'
 import { wishAccounts, wishSync } from './routes/wishes'
 import { mapComments } from './routes/map-comments'
 import { mapPool } from './routes/map-pool'
+import { mapReports } from './routes/map-reports'
 import { syncGameEvents } from './services/game-events'
 import { recordJob } from './services/job-runs'
 import { maintenanceJob } from './services/maintenance'
@@ -102,6 +103,8 @@ app.route('/game-events', gameEvents)
 app.route('/map', mapComments)
 // The chests' shared figures: totals from at least three players, read by anyone.
 app.route('/map', mapPool)
+// Reports on map points: sent by signed-in players, read by staff (/staff/map/reports).
+app.route('/map', mapReports)
 
 app.notFound((c) => c.json(errorBody(new ApiError(404, 'not_found', 'Not found')), 404))
 

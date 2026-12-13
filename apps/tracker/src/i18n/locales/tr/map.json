@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Oyuncuların Capture’ı gördü",
-  "puzzleDone": "Bulmaca tamamlandı"
+  "puzzleDone": "Bulmaca tamamlandı",
+  "report": {
+    "button": "Bildir",
+    "title": "Bu noktayı bildir",
+    "reason": "Ne yanlış?",
+    "reasons": {
+      "wrong_place": "Yanlış yer",
+      "not_in_game": "Oyunda yok",
+      "wrong_type": "Yanlış tür",
+      "wrong_status": "Yanlış durum",
+      "other": "Diğer"
+    },
+    "note": "Not (isteğe bağlı)",
+    "notePlaceholder": "Oyunda ne gördün?",
+    "cancel": "İptal",
+    "send": "Gönder",
+    "sent": "Bildirim gönderildi",
+    "signIn": "Bildirmek için giriş yap",
+    "failed": "Bildirim gönderilemedi",
+    "blocked": "Nokta bildiremezsin",
+    "tooLong": "Not en fazla {n} karakter olabilir"
+  }
 }

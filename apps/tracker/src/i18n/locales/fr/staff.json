@@ -995,5 +995,27 @@
     "barDetail": "Ses commentaires ne s'affichent plus et il ne peut plus écrire, voter ni signaler tant que le blocage n'est pas levé.",
     "empty": "Aucun commentaire ici",
     "openPoint": "Ouvrir sur la carte"
+  },
+  "reports": {
+    "view": "Vue",
+    "comments": "Commentaires",
+    "reports": "Signalements",
+    "filter": "Afficher",
+    "open": "Ouverts",
+    "done": "Traités",
+    "all": "Tous",
+    "when": "Quand",
+    "reporter": "Signalé par",
+    "reason": "Motif",
+    "note": "Note",
+    "point": "Point",
+    "status": "État",
+    "markDone": "Marquer comme traité",
+    "reopen": "Rouvrir",
+    "doneBy": "Traité par {user} · {date}",
+    "empty": "Aucun signalement ici",
+    "openPoint": "Ouvrir sur la carte",
+    "goneUser": "Utilisateur supprimé",
+    "details": "Ce que montrait la fiche de la personne"
   }
 }

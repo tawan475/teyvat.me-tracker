@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Dilihat oleh Capture para pemain",
-  "puzzleDone": "Teka-teki selesai"
+  "puzzleDone": "Teka-teki selesai",
+  "report": {
+    "button": "Laporkan",
+    "title": "Laporkan titik ini",
+    "reason": "Apa yang salah?",
+    "reasons": {
+      "wrong_place": "Tempat salah",
+      "not_in_game": "Tidak ada di game",
+      "wrong_type": "Jenis salah",
+      "wrong_status": "Status salah",
+      "other": "Lainnya"
+    },
+    "note": "Catatan (opsional)",
+    "notePlaceholder": "Apa yang kamu lihat di game?",
+    "cancel": "Batal",
+    "send": "Kirim",
+    "sent": "Laporan terkirim",
+    "signIn": "Masuk untuk melapor",
+    "failed": "Gagal mengirim laporan",
+    "blocked": "Kamu tidak bisa melaporkan titik",
+    "tooLong": "Catatan paling banyak {n} karakter"
+  }
 }

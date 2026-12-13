@@ -995,5 +995,27 @@
     "barDetail": "Komentarnya tidak lagi ditampilkan dan ia tidak bisa menulis, menilai, atau melaporkan sampai blokir dicabut.",
     "empty": "Tidak ada komentar di sini",
     "openPoint": "Buka di peta"
+  },
+  "reports": {
+    "view": "Tampilan",
+    "comments": "Komentar",
+    "reports": "Laporan",
+    "filter": "Tampilkan",
+    "open": "Terbuka",
+    "done": "Selesai",
+    "all": "Semua",
+    "when": "Kapan",
+    "reporter": "Pelapor",
+    "reason": "Alasan",
+    "note": "Catatan",
+    "point": "Titik",
+    "status": "Status",
+    "markDone": "Tandai selesai",
+    "reopen": "Buka lagi",
+    "doneBy": "Diselesaikan oleh {user} · {date}",
+    "empty": "Tidak ada laporan di sini",
+    "openPoint": "Buka di peta",
+    "goneUser": "Pengguna dihapus",
+    "details": "Yang ditampilkan kartu pelapor"
   }
 }

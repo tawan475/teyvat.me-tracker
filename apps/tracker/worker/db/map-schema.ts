@@ -8,7 +8,7 @@
  * Migrations: `migrations-map/` (drizzle.map.config.ts).
  */
 
-import { customType, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { customType, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 const bytes = customType<{ data: Uint8Array; driverData: ArrayBuffer | Uint8Array | number[] }>({
   dataType: () => 'blob',
@@ -228,4 +228,45 @@ export const mapPoolAmounts = sqliteTable(
     total: integer('total').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.scene, t.gadget, t.look, t.item, t.bucket] })],
+)
+
+/**
+ * Reports on map points (from 1.21.24; `@gdt/shared` map-reports.ts, routes
+ * worker/routes/map-reports.ts): a signed-in player says a pin is wrong and
+ * staff (`map.comments`) come back to it later. `user_id` names a row of
+ * `gdt`'s `users`, `account_id` the Genshin account the map was showing
+ * (null for none); `point_id` is in the comments' id space, `source` says
+ * which (marker, chest, object, point), `kind` the marker kind (`m<id>`) or
+ * the game point's kind. `x`/`z` whole game units, `floor` the floor shown.
+ * `context` a small JSON of what the card showed (at most 2 KB). A second
+ * report of the same point by the same user within 24 hours replaces their
+ * open one. Deleted with the user (by user id) and with the account (by
+ * account id), the nightly sweep taking what a failed delete left.
+ */
+export const mapReports = sqliteTable(
+  'map_reports',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: integer('created_at').notNull(),
+    userId: integer('user_id').notNull(),
+    accountId: integer('account_id'),
+    scene: integer('scene').notNull(),
+    pointId: integer('point_id').notNull(),
+    source: text('source').notNull(),
+    kind: text('kind').notNull(),
+    x: integer('x').notNull(),
+    z: integer('z').notNull(),
+    floor: integer('floor'),
+    reason: text('reason').notNull(),
+    note: text('note').notNull().default(''),
+    context: text('context').notNull().default('{}'),
+    status: text('status').notNull().default('open'),
+    doneBy: integer('done_by'),
+    doneAt: integer('done_at'),
+  },
+  (t) => [
+    index('map_reports_status_idx').on(t.status, t.createdAt),
+    index('map_reports_user_point_idx').on(t.userId, t.scene, t.pointId),
+    index('map_reports_account_idx').on(t.accountId),
+  ],
 )

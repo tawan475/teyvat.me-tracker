@@ -995,5 +995,27 @@
     "barDetail": "Die Kommentare werden nicht mehr gezeigt, und Schreiben, Abstimmen und Melden sind gesperrt, bis die Sperre aufgehoben wird.",
     "empty": "Keine Kommentare hier",
     "openPoint": "Auf der Karte öffnen"
+  },
+  "reports": {
+    "view": "Ansicht",
+    "comments": "Kommentare",
+    "reports": "Meldungen",
+    "filter": "Anzeigen",
+    "open": "Offen",
+    "done": "Erledigt",
+    "all": "Alle",
+    "when": "Wann",
+    "reporter": "Gemeldet von",
+    "reason": "Grund",
+    "note": "Notiz",
+    "point": "Punkt",
+    "status": "Stand",
+    "markDone": "Als erledigt markieren",
+    "reopen": "Wieder öffnen",
+    "doneBy": "Erledigt von {user} · {date}",
+    "empty": "Keine Meldungen hier",
+    "openPoint": "Auf der Karte öffnen",
+    "goneUser": "Gelöschter Nutzer",
+    "details": "Was die Karte der meldenden Person zeigte"
   }
 }

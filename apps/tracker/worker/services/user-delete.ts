@@ -5,13 +5,13 @@
  * links, roles), as `test/schema.test.ts` checks. The audit rows go in the
  * same batch. `gdt-live` and `gdt-map` have no foreign keys into `gdt`:
  * their rows are deleted afterwards (gdt-map's by the accounts' ids, read in
- * the same batch). Open live sockets are closed afterwards (the hub stays empty).
+ * the same batch, and its map reports by the users' ids). Open live sockets are closed afterwards (the hub stays empty).
  */
 
 import { ALL_PERMISSIONS } from '@gdt/shared'
 import { revokeLive } from './live'
 import { deleteUsersLiveData, liveDb } from './live-sync'
-import { deleteMapData, mapDb } from './map-db'
+import { deleteMapData, deleteMapReportsOfUsers, mapDb } from './map-db'
 
 /**
  * Deletes the users and writes `audit` in the same batch; answers the ids
@@ -50,6 +50,10 @@ export async function deleteUsers(
       console.warn('map_delete_failed', String(error)),
     )
   }
+  // Their reports on map points go by user id (one made with no account shown too).
+  await deleteMapReportsOfUsers(mapDb(env), deleted).catch((error: unknown) =>
+    console.warn('map_delete_failed', String(error)),
+  )
   // No version is newer than this: every socket of theirs closes.
   await Promise.all(
     users

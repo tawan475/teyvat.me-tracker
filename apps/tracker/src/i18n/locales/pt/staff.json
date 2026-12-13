@@ -995,5 +995,27 @@
     "barDetail": "Os comentários dele deixam de aparecer e ele não pode escrever, votar nem denunciar até o bloqueio ser removido.",
     "empty": "Nenhum comentário aqui",
     "openPoint": "Abrir no mapa"
+  },
+  "reports": {
+    "view": "Visualização",
+    "comments": "Comentários",
+    "reports": "Relatos",
+    "filter": "Mostrar",
+    "open": "Abertos",
+    "done": "Resolvidos",
+    "all": "Todos",
+    "when": "Quando",
+    "reporter": "Relatado por",
+    "reason": "Motivo",
+    "note": "Nota",
+    "point": "Ponto",
+    "status": "Estado",
+    "markDone": "Marcar como resolvido",
+    "reopen": "Reabrir",
+    "doneBy": "Resolvido por {user} · {date}",
+    "empty": "Nenhum relato aqui",
+    "openPoint": "Abrir no mapa",
+    "goneUser": "Usuário excluído",
+    "details": "O que o cartão de quem relatou mostrava"
   }
 }

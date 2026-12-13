@@ -200,6 +200,10 @@ import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
+import MapReportDialog, { type MapReportSubject } from './MapReportDialog.vue'
+import { APP_VERSION } from '@/lib/app-version'
+import { markerReportStatus } from '@/data/map-report'
+import { useSession } from '@/stores/session'
 import MapDetail, { type ChestCapture, type ChestDrop, type ChestPool } from './MapDetail.vue'
 import { orderPoolItems, poolChestOf, poolItemsShown } from '@/data/map-pool'
 import { farmingRouteUrl } from '@/data/map-routes'
@@ -2018,6 +2022,120 @@ async function copyLink(event: MouseEvent) {
   )
 }
 
+// ---- Report (T30) -------------------------------------------------------------------------
+
+const session = useSession()
+const reportOpen = ref(false)
+/**
+ * What a report of the selected point names: the comments' id (`commentPoint`),
+ * where it sits, the floor shown, the account the map shows (a real one: not
+ * a guest's or the demo's), and what its card says (found or not and from
+ * where, the chest's or object's key, the marker revision, the app version).
+ * Null with nothing to name (the card then has no Report button).
+ */
+const reportSubject = computed<MapReportSubject | null>(() => {
+  const id = commentPoint.value
+  if (id === null) return null
+  const account = props.account
+  const accountId = account && account.id > 0 && !isDemoAccount(account.id) ? account.id : null
+  const base = {
+    accountId,
+    pointId: id,
+    floor: floor.value,
+  }
+  const context = {
+    name: (detail.value?.name ?? '').slice(0, 120) || undefined,
+    rev: markerBase.value?.index.rev,
+    app: APP_VERSION.slice(0, 40),
+  }
+  const p = selectedPoint.value
+  if (p) {
+    const on = data.value ? mapOfPoint(data.value.maps, p) : undefined
+    const state = states.value.get(p.id) ?? 'unknown'
+    return {
+      ...base,
+      scene: p.scene,
+      source: 'point',
+      kind: p.kind,
+      x: p.x,
+      z: p.z,
+      context: {
+        ...context,
+        map: on?.id,
+        shown: state,
+        from: state === 'unknown' ? 'none' : 'exploration',
+      },
+    }
+  }
+  const on = map.value
+  if (!on) return null
+  const own = selectedOwn.value
+  if (own) {
+    return {
+      ...base,
+      scene: on.scene,
+      source: 'chest',
+      kind: `m${OWN_KIND_BASE + chestLook(own)}`,
+      x: own.x,
+      z: own.z,
+      context: {
+        ...context,
+        map: on.id,
+        shown: own.status === 'opened' ? 'found' : 'not_found',
+        from: 'capture_chest',
+        key: `${own.group}:${own.config}`,
+      },
+    }
+  }
+  const m = selectedMarker.value
+  if (!m) return null
+  const stored = storedChestOf(m.n)
+  const pin = isObjectPin(m.n) ? selectedPinInfo.value : null
+  const first = pin?.keys[0]
+  const { shown, from } = markerReportStatus({
+    found: shownMarks.value.has(m.n),
+    storedChest: !!stored,
+    objectPin: isObjectPin(m.n),
+    unknown: pinsUnknown.value.has(m.n),
+    unmarkedByObject: objectUnmarks.value.has(m.n),
+    handMark: marks.found.value.has(m.n),
+  })
+  return {
+    ...base,
+    scene: on.scene,
+    source: pin ? 'object' : 'marker',
+    kind: `m${m.kind}`,
+    x: m.x,
+    z: m.z,
+    context: {
+      ...context,
+      map: on.id,
+      shown,
+      from,
+      key: stored
+        ? `${stored.group}:${stored.config}`
+        : first
+          ? `${first[0]}:${first[1]}`
+          : undefined,
+    },
+  }
+})
+/** The card's Report: the dialog when signed in, else a toast that says to sign in. */
+function openReport() {
+  if (session.status !== 'signed-in') {
+    feedback.toast({
+      tone: 'info',
+      title: t('map.report.signIn'),
+      action: {
+        label: t('common.signIn'),
+        run: () => void router.push({ name: 'login', query: { next: route.fullPath } }),
+      },
+    })
+    return
+  }
+  if (reportSubject.value) reportOpen.value = true
+}
+
 // ---- the bar ------------------------------------------------------------------------------
 
 const progressName = computed(() => (props.account ? accounts.displayName(props.account) : ''))
@@ -2409,8 +2527,10 @@ watch(
               :pool="poolShown"
               sheet
               @close="selected = null"
+              :no-report="reportSubject === null"
               @copy="copyLink"
               @mark="markSelected"
+              @report="openReport"
             />
             <MapComments v-if="commentPoint !== null" :point="commentPoint" />
           </div>
@@ -2426,13 +2546,17 @@ watch(
             v-bind="detail"
             :pool="poolShown"
             @close="selected = null"
+            :no-report="reportSubject === null"
             @copy="copyLink"
             @mark="markSelected"
+            @report="openReport"
           />
           <MapComments v-if="commentPoint !== null" :point="commentPoint" />
         </aside>
       </div>
     </div>
+
+    <MapReportDialog :open="reportOpen" :subject="reportSubject" @close="reportOpen = false" />
 
     <!-- Phones (H-phone): the rail sideways over the picked group's tiles. -->
     <UiModal :open="menuOpen" :title="$t('map.menu')" sheet @close="menuOpen = false">

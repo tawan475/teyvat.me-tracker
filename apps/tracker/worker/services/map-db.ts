@@ -1,7 +1,8 @@
 /**
  * The `gdt-map` database (binding MAP_DB, schema db/map-schema.ts;
  * docs/plans/database-growth.md): the map's found marks, Capture's chests and
- * world objects
+ * world objects, the players' reports on points (by user id and the account
+ * the map showed)
  * and the import id table. It has no foreign keys into `gdt`, so:
  * - every path that deletes accounts deletes their rows here by hand, after
  *   the main delete (an account delete, a user delete, staff deletes);
@@ -79,8 +80,9 @@ export async function mapListeners(
 
 /**
  * Everything `gdt-map` keeps for these accounts (accounts or their users
- * deleted): the marks, and the chest and world object rows with their part
- * taken out of the shared figures (services/map-pool.ts `deleteChestRows`,
+ * deleted): the marks, the reports made while the map showed one of them,
+ * and the chest and world object rows with their part taken out of the
+ * shared figures (services/map-pool.ts `deleteChestRows`,
  * services/map-object-pool.ts `deleteObjectRows`).
  */
 export async function deleteMapData(map: D1Database | null, accountIds: number[]): Promise<void> {
@@ -97,8 +99,27 @@ export async function deleteMapData(map: D1Database | null, accountIds: number[]
         'DELETE FROM map_objects WHERE account_id IN (SELECT value FROM json_each(?1)) AND pooled = 0',
       )
       .bind(ids),
+    map
+      .prepare('DELETE FROM map_reports WHERE account_id IN (SELECT value FROM json_each(?1))')
+      .bind(ids),
   ])
   await deleteObjectRows(map, accountIds)
+}
+
+/**
+ * The reports these users made (users deleted): by user id, whatever
+ * account the map showed (one with none too). Their accounts' other rows go
+ * by deleteMapData.
+ */
+export async function deleteMapReportsOfUsers(
+  map: D1Database | null,
+  userIds: number[],
+): Promise<void> {
+  if (!map || userIds.length === 0) return
+  await map
+    .prepare('DELETE FROM map_reports WHERE user_id IN (SELECT value FROM json_each(?1))')
+    .bind(JSON.stringify(userIds))
+    .run()
 }
 
 /** Account ids one maintenance run checks at most. */
@@ -113,7 +134,7 @@ export const MAP_SWEEP_ACCOUNTS = 5_000
  * time (deleteMapData; each pooled chest row in a batch of its own). Three
  * round trips (the random point's read, the ids, gdt's answer) plus the
  * deletes, never a join across the two databases. Answers the accounts
- * whose rows went.
+ * whose rows went. (Reports of users who are gone: sweepReportOrphans.)
  */
 export async function sweepMapOrphans(
   main: D1Database,
@@ -128,14 +149,16 @@ export async function sweepMapOrphans(
       .prepare(
         `SELECT max(a) AS top FROM (SELECT max(account_id) AS a FROM map_marks
            UNION ALL SELECT max(account_id) FROM map_chests
-           UNION ALL SELECT max(account_id) FROM map_objects)`,
+           UNION ALL SELECT max(account_id) FROM map_objects
+           UNION ALL SELECT max(account_id) FROM map_reports)`,
       )
       .first<{ top: number | null }>()
     from = Math.floor(Math.random() * ((top?.top ?? 0) + 1))
   }
   // UNION: each account once, whichever table holds it.
   const ids = `SELECT account_id FROM map_marks UNION SELECT account_id FROM map_chests
-    UNION SELECT account_id FROM map_objects`
+    UNION SELECT account_id FROM map_objects
+    UNION SELECT account_id FROM map_reports WHERE account_id IS NOT NULL`
   const [after, before] = await map.batch<{ account_id: number }>([
     map
       .prepare(`SELECT account_id FROM (${ids}) WHERE account_id >= ?1 ORDER BY 1 LIMIT ?2`)
@@ -168,4 +191,50 @@ export async function sweepMapOrphans(
     }
   }
   return swept
+}
+
+/**
+ * Deletes the reports of users `gdt` no longer has (a user delete whose
+ * second step failed), like sweepMapOrphans does by account: up to `limit`
+ * reporters from `from` on (by default a random point), wrapping round, one
+ * question to `gdt`, one delete. Answers the users whose reports went.
+ */
+export async function sweepReportOrphans(
+  main: D1Database,
+  map: D1Database | null,
+  options: { limit?: number; from?: number } = {},
+): Promise<number> {
+  if (!map) return 0
+  const limit = options.limit ?? MAP_SWEEP_ACCOUNTS
+  let from = options.from
+  if (from === undefined) {
+    const top = await map
+      .prepare('SELECT max(user_id) AS top FROM map_reports')
+      .first<{ top: number | null }>()
+    if (top?.top == null) return 0
+    from = Math.floor(Math.random() * (top.top + 1))
+  }
+  const ids = 'SELECT DISTINCT user_id FROM map_reports'
+  const [after, before] = await map.batch<{ user_id: number }>([
+    map
+      .prepare(`SELECT user_id FROM (${ids}) WHERE user_id >= ?1 ORDER BY 1 LIMIT ?2`)
+      .bind(from, limit),
+    map
+      .prepare(`SELECT user_id FROM (${ids}) WHERE user_id < ?1 ORDER BY 1 LIMIT ?2`)
+      .bind(from, limit),
+  ])
+  const seen = [...after!.results, ...before!.results]
+    .slice(0, limit)
+    .map((row) => Number(row.user_id))
+  if (seen.length === 0) return 0
+  const { results } = await main
+    .prepare(
+      `SELECT j.value AS id FROM json_each(?1) AS j
+       WHERE NOT EXISTS (SELECT 1 FROM users AS u WHERE u.id = j.value)`,
+    )
+    .bind(JSON.stringify(seen))
+    .all<{ id: number }>()
+  const gone = results.map((row) => Number(row.id))
+  await deleteMapReportsOfUsers(map, gone)
+  return gone.length
 }

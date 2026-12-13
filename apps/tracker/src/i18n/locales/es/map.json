@@ -261,5 +261,26 @@
     }
   },
   "sightedByCapture": "Visto por el Capture de los jugadores",
-  "puzzleDone": "Acertijo resuelto"
+  "puzzleDone": "Acertijo resuelto",
+  "report": {
+    "button": "Reportar",
+    "title": "Reportar este punto",
+    "reason": "¿Qué está mal?",
+    "reasons": {
+      "wrong_place": "Lugar incorrecto",
+      "not_in_game": "No está en el juego",
+      "wrong_type": "Tipo incorrecto",
+      "wrong_status": "Estado incorrecto",
+      "other": "Otro"
+    },
+    "note": "Nota (opcional)",
+    "notePlaceholder": "¿Qué viste en el juego?",
+    "cancel": "Cancelar",
+    "send": "Enviar",
+    "sent": "Reporte enviado",
+    "signIn": "Inicia sesión para reportar",
+    "failed": "No se pudo enviar el reporte",
+    "blocked": "No puedes reportar puntos",
+    "tooLong": "Una nota tiene como máximo {n} caracteres"
+  }
 }

@@ -110,6 +110,13 @@ const TYPES: Record<string, string> = {
 function serve(dir: string, shell: string): Promise<Server> {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname)
+    // No service worker while prerendering: once it controls a later page it fetches
+    // that page's game images itself, past the request filter, and the page never goes idle.
+    if (path === '/sw.js') {
+      response.writeHead(404)
+      response.end()
+      return
+    }
     if (path.startsWith('/api/')) {
       response.writeHead(401, { 'content-type': 'application/json' })
       response.end('{"error":"unauthorized"}')

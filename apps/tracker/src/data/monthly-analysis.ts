@@ -10,14 +10,18 @@
  *   past day.
  * - A capture that missed the currency packet keeps the previous mora and
  *   primogems (see buildHistory) instead of reading 0.
+ * - 2★ and 1★ pieces count too (the user's call: the game's Destroy list
+ *   offers them, and they were most of the Mora): the summary has no count of
+ *   them, so they come from the artifact rarity history when it is given.
  */
 
 import type { SnapshotResponse, SnapshotSummary } from '@gdt/shared'
+import type { ArtifactRarityHistory, RarityCounts } from './artifact-rarity-history'
 import { indexAtOrBefore, valueAt, type MaterialsHistory } from './materials-history'
 import { buildHistory, dayKey } from './overview'
 
-/** Mora a level-0 artifact is worth as enhancement material (its base EXP). */
-export const ARTIFACT_WORTH = { 4: 2520, 3: 1260 } as const
+/** Mora a level-0 artifact gives when destroyed (the same number as its base EXP). */
+export const ARTIFACT_WORTH = { 4: 2520, 3: 1260, 2: 840, 1: 420 } as const
 /** Artifact EXP per extraction material. */
 export const EXTRACT_EXP = { SanctifyingEssence: 10_000, SanctifyingUnction: 2_500 } as const
 
@@ -38,6 +42,11 @@ export interface MonthlyAnalysisRow {
     total4: number
     diff3: number
     diff4: number
+    /** 2★ and 1★ pieces; 0 when no rarity history was given. */
+    total2: number
+    total1: number
+    diff2: number
+    diff1: number
   }
   extract: {
     totalExp: number
@@ -65,23 +74,38 @@ interface Stats {
   primogem: number
   art3: number
   art4: number
+  art2: number
+  art1: number
   artifactMoraWorth: number
   ext3: number
   ext4: number
   extractExp: number
 }
 
-function statsOf(summary: SnapshotSummary, materials: MaterialsHistory, index: number): Stats {
+function statsOf(
+  summary: SnapshotSummary,
+  materials: MaterialsHistory,
+  index: number,
+  low: RarityCounts | undefined,
+): Stats {
   const ext4 = valueAt(materials.series.get('SanctifyingEssence'), index)
   const ext3 = valueAt(materials.series.get('SanctifyingUnction'), index)
   const art4 = summary.artifact4
   const art3 = summary.artifact3
+  const art2 = low?.[1] ?? 0
+  const art1 = low?.[0] ?? 0
   return {
     mora: summary.mora,
     primogem: summary.primogem,
     art3,
     art4,
-    artifactMoraWorth: art4 * ARTIFACT_WORTH[4] + art3 * ARTIFACT_WORTH[3],
+    art2,
+    art1,
+    artifactMoraWorth:
+      art4 * ARTIFACT_WORTH[4] +
+      art3 * ARTIFACT_WORTH[3] +
+      art2 * ARTIFACT_WORTH[2] +
+      art1 * ARTIFACT_WORTH[1],
     ext3,
     ext4,
     extractExp: ext4 * EXTRACT_EXP.SanctifyingEssence + ext3 * EXTRACT_EXP.SanctifyingUnction,
@@ -126,16 +150,19 @@ function captureIndices(
 }
 
 /**
- * Day-by-day mora / primogem / 4★–3★ artifact / extraction movement for one
+ * Day-by-day mora / primogem / spare artifact / extraction movement for one
  * local calendar month. `month` is 1–12. Each row is diffed against the row
  * before it; the first against the last capture before the month (or against
- * zero when there is none). Days without a capture get no row.
+ * zero when there is none). Days without a capture get no row. `rarity` adds
+ * the 2★ and 1★ pieces: a capture whose rows it has no count for (a section
+ * not shared, a missing base) keeps the count of the capture before it.
  */
 export function monthlyAnalysis(
   snapshots: readonly SnapshotResponse[],
   materials: MaterialsHistory,
   year: number,
   month: number,
+  rarity?: ArtifactRarityHistory | null,
 ): MonthlyAnalysis {
   const { captures } = buildHistory(snapshots)
   const indices = captureIndices(snapshots, materials, captures)
@@ -151,7 +178,16 @@ export function monthlyAnalysis(
     else if (capture.at < end) lastOfDay.set(dayKey(capture.at), i)
   })
 
-  const stats = (i: number) => statsOf(captures[i]!.summary, materials, indices[i]!)
+  // Each capture's 2★ / 1★ counts, carried over the captures without one.
+  const low: (RarityCounts | undefined)[] = []
+  let carried: RarityCounts | undefined
+  for (const capture of captures) {
+    const own = capture.snapshot === undefined ? undefined : rarity?.counts.get(capture.snapshot)
+    if (own) carried = own
+    low.push(carried)
+  }
+
+  const stats = (i: number) => statsOf(captures[i]!.summary, materials, indices[i]!, low[i])
   let prev: Stats | null = baseline >= 0 ? stats(baseline) : null
 
   const rows: MonthlyAnalysisRow[] = []
@@ -168,6 +204,10 @@ export function monthlyAnalysis(
         total4: curr.art4,
         diff3: curr.art3 - (prev?.art3 ?? 0),
         diff4: curr.art4 - (prev?.art4 ?? 0),
+        total2: curr.art2,
+        total1: curr.art1,
+        diff2: curr.art2 - (prev?.art2 ?? 0),
+        diff1: curr.art1 - (prev?.art1 ?? 0),
       },
       extract: {
         totalExp: curr.extractExp,

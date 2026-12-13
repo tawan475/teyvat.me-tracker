@@ -11,6 +11,7 @@ import UiError from '@/components/ui/UiError.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiPanel from '@/components/ui/UiPanel.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
+import { loadArtifactRarityHistory } from '@/data/artifact-rarity'
 import { loadMaterialsHistory } from '@/data/materials'
 import { materialIcon } from '@/lib/assets'
 import { capturedMonths, monthlyAnalysis, type CalendarMonth } from '@/data/monthly-analysis'
@@ -43,6 +44,23 @@ const {
 const materials = computed(() => {
   const value = materialsData.value
   return value && value.accountId === account.value.id ? value : undefined
+})
+
+// The 2★ and 1★ pieces are counted from each snapshot's artifact rows (the
+// summary has only 4★ and 3★). The table waits for them; if they cannot be
+// read it shows 4★ and 3★ alone rather than nothing.
+const { data: rarityData, error: rarityError } = useResource(
+  () => account.value,
+  async (a) => ({
+    accountId: a.id,
+    history: a.latest ? await loadArtifactRarityHistory(a) : null,
+  }),
+)
+/** Undefined while loading; `history` null when there is none or it failed. */
+const rarity = computed(() => {
+  const value = rarityData.value
+  if (value && value.accountId === account.value.id) return value
+  return rarityError.value ? { accountId: account.value.id, history: null } : undefined
 })
 
 const months = computed(() => (props.snapshots ? capturedMonths(props.snapshots) : []))
@@ -110,10 +128,13 @@ const newestFirst = computed(() => [...(monthlyAnalysisData.value?.rows ?? [])].
 const monthlyAnalysisData = computed(() => {
   const month = selected.value
   const loaded = materials.value
-  if (!month || !props.snapshots || !loaded) return null
+  const low = rarity.value
+  if (!month || !props.snapshots || !loaded || !low) return null
   if (!loaded.history) return { month: month.month, year: month.year, rows: [] }
-  return monthlyAnalysis(props.snapshots, loaded.history, month.year, month.month)
+  return monthlyAnalysis(props.snapshots, loaded.history, month.year, month.month, low.history)
 })
+/** Whether the 2★ / 1★ counts are shown (they were read). */
+const showLow = computed(() => !!rarity.value?.history)
 
 /** On a month without captures: the nearest earlier captured month and the newest one. */
 const jumps = computed(() => {
@@ -292,7 +313,10 @@ const jumps = computed(() => {
                 </span>
               </div>
 
-              <div class="text-xs text-text-secondary flex items-center gap-1.5 transition-colors">
+              <div
+                class="text-xs text-text-secondary flex gap-1.5 transition-colors"
+                :class="showLow ? 'flex-col items-start gap-0.5' : 'items-center'"
+              >
                 <span class="flex items-center">
                   <span class="text-rarity-4 font-medium inline-flex items-center transition-colors"
                     >{{ row.artifact.total4 }}x 4★</span
@@ -300,7 +324,17 @@ const jumps = computed(() => {
                   <span
                     class="text-rarity-3 font-medium inline-flex items-center ml-1 transition-colors"
                     >{{ row.artifact.total3 }}x 3★</span
-                  >
+                  ><template v-if="showLow"
+                    >,
+                    <span
+                      class="text-rarity-2 font-medium inline-flex items-center ml-1 transition-colors"
+                      >{{ row.artifact.total2 }}x 2★</span
+                    >,
+                    <span
+                      class="text-rarity-1 font-medium inline-flex items-center ml-1 transition-colors"
+                      >{{ row.artifact.total1 }}x 1★</span
+                    >
+                  </template>
                 </span>
                 <span class="flex items-center">
                   (
@@ -314,8 +348,22 @@ const jumps = computed(() => {
                     class="inline-flex items-center ml-1 transition-colors"
                     :class="row.artifact.diff3 >= 0 ? 'text-success-text' : 'text-danger-text'"
                   >
-                    {{ row.artifact.diff3 >= 0 ? '+' : '' }}{{ row.artifact.diff3 }}x 3★
-                  </span>
+                    {{ row.artifact.diff3 >= 0 ? '+' : '' }}{{ row.artifact.diff3 }}x 3★ </span
+                  ><template v-if="showLow"
+                    >,
+                    <span
+                      class="inline-flex items-center ml-1 transition-colors"
+                      :class="row.artifact.diff2 >= 0 ? 'text-success-text' : 'text-danger-text'"
+                    >
+                      {{ row.artifact.diff2 >= 0 ? '+' : '' }}{{ row.artifact.diff2 }}x 2★ </span
+                    >,
+                    <span
+                      class="inline-flex items-center ml-1 transition-colors"
+                      :class="row.artifact.diff1 >= 0 ? 'text-success-text' : 'text-danger-text'"
+                    >
+                      {{ row.artifact.diff1 >= 0 ? '+' : '' }}{{ row.artifact.diff1 }}x 1★
+                    </span>
+                  </template>
                   )
                 </span>
               </div>

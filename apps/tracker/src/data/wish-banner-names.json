@@ -211,6 +211,22 @@
     "zh-CN": "饫宴角戏",
     "zh-TW": "飫宴角戲"
   },
+  "Darkest Night Turns to Dawn": {
+    "de": "Morgen nach der dunkelsten Nacht",
+    "es": "Amanecer sobre la oscura noche",
+    "fr": "La nuit la plus sombre faisant place à l'aube",
+    "id": "Fajar Menyibak Malam Abadi",
+    "it": "L'ora più buia che precede l'alba",
+    "ja": "極夜の明ける時",
+    "ko": "극야의 첫 여명",
+    "pt": "Alvorecer na Noite Eterna",
+    "ru": "На смену ночи придёт рассвет",
+    "th": "แรกอรุณแห่งราตรีนิรันดร์",
+    "tr": "En Karanlık Gecenin Şafağı",
+    "vi": "Bình Minh Sau Đêm Dài",
+    "zh-CN": "极夜初晓时",
+    "zh-TW": "極夜初曉時"
+  },
   "Dawn's Drifting Reverie": {
     "de": "Träumerei zur Morgenstund",
     "es": "Letargo del amanecer",
@@ -479,6 +495,22 @@
     "vi": "Nhân Danh Rosula",
     "zh-CN": "刺玫的铭誓",
     "zh-TW": "刺玫的銘誓"
+  },
+  "In the Pale Star's Service": {
+    "de": "Riten, geschrieben im Sternenlicht",
+    "es": "Al servicio de la Estrella Albina",
+    "fr": "Au service de l'étoile pâle",
+    "id": "Upacara di Bawah Gemintang",
+    "it": "Al servizio della Candida Stella",
+    "ja": "星に仕える者",
+    "ko": "별을 섬기는 자",
+    "pt": "Rituais Escritos nas Estrelas",
+    "ru": "Обряд во имя Бледной звезды",
+    "th": "บวงพิธีใต้ดาราราย",
+    "tr": "Soluk Yıldız'ın Hizmetinde",
+    "vi": "Lễ Nghi Dâng Sao",
+    "zh-CN": "奉星执仪",
+    "zh-TW": "奉星執儀"
   },
   "Invitation to Mundane Life": {
     "de": "Bombastische Einladung",

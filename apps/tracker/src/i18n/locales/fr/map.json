@@ -282,5 +282,14 @@
     "failed": "Impossible d'envoyer le signalement",
     "blocked": "Vous ne pouvez pas signaler de points",
     "tooLong": "Une note fait au plus {n} caractères"
+  },
+  "guide": {
+    "title": "Guide",
+    "by": "Par {name} sur HoYoLAB",
+    "from": "De HoYoLAB",
+    "credits": "Corrigé par {names}",
+    "updated": "Mis à jour le {date}",
+    "notSaved": "Chargé depuis HoYoLAB à chaque fois, jamais enregistré par Teyvat.me",
+    "picture": "Ouvrir l'image"
   }
 }

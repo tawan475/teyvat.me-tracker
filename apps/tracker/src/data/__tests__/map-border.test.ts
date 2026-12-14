@@ -193,6 +193,9 @@ const reversed = (r: number[]) => {
   return out
 }
 
+/** The edge without the outward move, for the shape's other rules. */
+const NO_GROW = { ...EDGE_SHAPE, grow: 0 } as unknown as typeof EDGE_SHAPE
+
 describe('the smooth edge', () => {
   it('resamples a ring evenly, every point on the segment it names', () => {
     const { points, segment } = resampleRing([0, 0, 100, 0, 100, 100, 0, 100], 10)
@@ -229,10 +232,10 @@ describe('the smooth edge', () => {
     expect(mapOnLeft([COAST, hole])).toEqual([true, false])
   })
 
-  it('stays inside the edge and close to it, and has no sharp turn', () => {
+  it('stays inside the edge and close to it, and has no sharp turn (no grow)', () => {
     for (const ring of [COAST, reversed(COAST)]) {
       const left = mapOnLeft([ring])[0]!
-      const { ring: soft, slip } = softenRing(ring, left, 0)
+      const { ring: soft, slip } = softenRing(ring, left, 0, NO_GROW)
       expect(slip).toBeGreaterThan(0)
       expect(slip).toBeLessThan(EDGE_SHAPE.sigma)
       const m = soft.length / 2
@@ -262,6 +265,34 @@ describe('the smooth edge', () => {
       for (let k = 0; k < m; k++)
         nearest = Math.min(nearest, Math.hypot(soft[k * 2]! - 2000, soft[k * 2 + 1]!))
       expect(nearest).toBeLessThan(slip + 2 * EDGE_SHAPE.wobble + 2 * EDGE_SHAPE.sigma)
+    }
+  })
+
+  it('moves out by about `grow`, less in a tight bay, and never crosses itself', () => {
+    for (const ring of [COAST, reversed(COAST)]) {
+      const left = mapOnLeft([ring])[0]!
+      const soft = softenRing(ring, left, 0).ring
+      const m = soft.length / 2
+      let outside = 0
+      let farthest = 0
+      for (let k = 0; k < m; k++) {
+        const x = soft[k * 2]!
+        const y = soft[k * 2 + 1]!
+        if (insideRings([ring], x, y)) continue
+        outside++
+        farthest = Math.max(farthest, distanceTo(ring, x, y))
+      }
+      // Most of the edge is now past the file's line, by up to `grow`.
+      expect(outside / m).toBeGreaterThan(0.6)
+      expect(farthest).toBeLessThanOrEqual(EDGE_SHAPE.grow + 1)
+      expect(farthest).toBeGreaterThan(EDGE_SHAPE.grow * 0.6)
+      expect(selfCrossings(soft)).toBe(0)
+    }
+    // A bay 20 units wide: both sides moving out 30 would cross; the clamp keeps them apart.
+    const bay = [0, 0, 1000, 0, 1000, 1000, 520, 1000, 520, 400, 500, 400, 500, 1000, 0, 1000]
+    for (const ring of [bay, reversed(bay)]) {
+      const left = mapOnLeft([ring])[0]!
+      expect(selfCrossings(softenRing(ring, left, 0).ring)).toBe(0)
     }
   })
 
@@ -351,7 +382,7 @@ describe('the brushed edge', () => {
   ] as const) {
     it(`crinkles into the map only, widens both ways within bounds, and never crosses itself (${name})`, () => {
       const left = mapOnLeft([ring])[0]!
-      const soft = softenRing(ring, left, 0).ring
+      const soft = softenRing(ring, left, 0, NO_GROW).ring
       const s = edgeStrands(soft, left, 0)
       const m = soft.length / 2
       expect(s.middle.length).toBe(soft.length)

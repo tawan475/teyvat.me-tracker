@@ -30,6 +30,7 @@ import { staff } from './routes/staff'
 import { wishProxy } from './routes/wish-proxy'
 import { wishAccounts, wishSync } from './routes/wishes'
 import { mapComments } from './routes/map-comments'
+import { mapGuide } from './routes/map-guide'
 import { mapPool } from './routes/map-pool'
 import { mapReports } from './routes/map-reports'
 import { syncGameEvents } from './services/game-events'
@@ -105,6 +106,8 @@ app.route('/map', mapComments)
 app.route('/map', mapPool)
 // Reports on map points: sent by signed-in players, read by staff (/staff/map/reports).
 app.route('/map', mapReports)
+// A point's HoYoLAB guide: forwarded per card, never stored or cached.
+app.route('/map', mapGuide)
 
 app.notFound((c) => c.json(errorBody(new ApiError(404, 'not_found', 'Not found')), 404))
 

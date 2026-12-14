@@ -54,6 +54,7 @@ import {
   floorsShownAt,
   GAME_ZOOM,
   hoyolabLink,
+  shownFloors,
   kindShownAt,
   pointName,
   pointStates,
@@ -201,6 +202,7 @@ import { useAccounts } from '@/stores/accounts'
 import { useFeedback } from '@/stores/feedback'
 import MapCanvas from './MapCanvas.vue'
 import MapComments from './MapComments.vue'
+import MapGuide from './MapGuide.vue'
 import MapReportDialog, { type MapReportSubject } from './MapReportDialog.vue'
 import { APP_VERSION } from '@/lib/app-version'
 import { markerReportStatus } from '@/data/map-report'
@@ -517,7 +519,18 @@ function onFloorGroup(id: number | null) {
   groupId.value = id
   if (floor.value === null || selectedPoint.value?.floor === floor.value) return
   const g = id === null ? null : data.value?.groups.find((x) => x.id === id)
-  if (!g?.floors.includes(floor.value)) floor.value = null
+  if (g?.floors.includes(floor.value)) return
+  // A cave linked with the picked floor's group is drawn with it: panning there keeps the floor.
+  if (g && shown.value.some((f) => g.floors.includes(f))) return
+  floor.value = null
+}
+/** The floors drawn: the picked one, then its group's other floors and its linked groups', dimmer (1.21.26). */
+const shown = computed(() =>
+  data.value ? shownFloors(floor.value, data.value.groups, data.value.floors) : [],
+)
+/** A click on another floor drawn dimmer: that floor becomes the picked one. */
+function pickFloor(id: number) {
+  if (shown.value.includes(id)) floor.value = id
 }
 const choices = computed(() =>
   // No picker past the game's level 6 (D37).
@@ -1474,6 +1487,13 @@ const commentPoint = computed(() => {
   if (selectedOwn.value || isObjectPin(n)) return selectedKeyId.value
   return selected.value
 })
+/** The card's HoYoLAB guide: a seed marker's number (Capture pins and own chests have none). */
+const guidePoint = computed(() => {
+  const m = selectedMarker.value
+  const scene = map.value?.scene
+  if (!m || scene === undefined || selectedOwn.value || isObjectPin(m.n)) return null
+  return { scene, n: m.n, hoyolab: detail.value?.hoyolab ?? null }
+})
 /** The own chest's area: the nearest seed point's (its pin's, fillAreas). */
 const ownArea = computed(() => {
   const n = selected.value === null ? null : markerNumber(selected.value)
@@ -2392,6 +2412,7 @@ watch(
             :floors="data.floors"
             :floor-shapes="shapesRes.data.value"
             :floor="floor"
+            :shown-floors="shown"
             :selected="selected"
             :kinds="settings.kinds"
             :lines="lines"
@@ -2411,6 +2432,7 @@ watch(
             @edge-pick="onEdgePick"
             @select="onSelect"
             @floor-group="onFloorGroup"
+            @floor-pick="pickFloor"
             @area-pick="pickArea"
             @area-filter="filterArea"
           />
@@ -2603,6 +2625,7 @@ watch(
               @mark="markSelected"
               @report="openReport"
             />
+            <MapGuide v-if="guidePoint" v-bind="guidePoint" />
             <MapComments v-if="commentPoint !== null" :point="commentPoint" />
           </div>
         </template>
@@ -2622,6 +2645,7 @@ watch(
             @mark="markSelected"
             @report="openReport"
           />
+          <MapGuide v-if="guidePoint" v-bind="guidePoint" />
           <MapComments v-if="commentPoint !== null" :point="commentPoint" />
         </aside>
       </div>

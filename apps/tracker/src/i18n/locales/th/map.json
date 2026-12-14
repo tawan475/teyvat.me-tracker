@@ -282,5 +282,14 @@
     "failed": "ส่งรายงานไม่ได้",
     "blocked": "คุณรายงานจุดไม่ได้",
     "tooLong": "บันทึกยาวได้สูงสุด {n} ตัวอักษร"
+  },
+  "guide": {
+    "title": "คู่มือ",
+    "by": "โดย {name} บน HoYoLAB",
+    "from": "จาก HoYoLAB",
+    "credits": "แก้ไขโดย {names}",
+    "updated": "อัปเดต {date}",
+    "notSaved": "โหลดจาก HoYoLAB ทุกครั้ง Teyvat.me ไม่เก็บไว้",
+    "picture": "เปิดรูปภาพ"
   }
 }

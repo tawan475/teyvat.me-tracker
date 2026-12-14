@@ -282,5 +282,14 @@
     "failed": "報告を送信できませんでした",
     "blocked": "地点を報告できません",
     "tooLong": "メモは {n} 文字までです"
+  },
+  "guide": {
+    "title": "攻略",
+    "by": "{name}（HoYoLAB）",
+    "from": "HoYoLABより",
+    "credits": "修正：{names}",
+    "updated": "更新：{date}",
+    "notSaved": "毎回HoYoLABから読み込み、Teyvat.meには保存しません",
+    "picture": "画像を開く"
   }
 }

@@ -109,6 +109,7 @@ import {
   floorPictureUrl,
   floorsShownAt,
   FLOOR_DIM,
+  OTHER_FLOOR_ALPHA,
   GAME_ZOOM,
   coverShift,
   kForLevel,
@@ -193,6 +194,11 @@ const props = defineProps<{
   floorShapes?: readonly FloorShape[]
   /** The floor picked (MapLayerFloor id), or null for the surface. */
   floor: number | null
+  /**
+   * Every floor drawn, the picked one first (map-model.ts `shownFloors`: its
+   * group's other floors and its linked groups', drawn dimmer). Absent: the picked one alone.
+   */
+  shownFloors?: readonly number[]
   selected: number | null
   kinds: readonly PointKind[]
   /** Dotted lines in game units (the entrance lines to a selected point on a floor). */
@@ -231,6 +237,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [pointId: number | null]
   'floor-group': [groupId: number | null]
+  /** A click on another floor drawn dimmer beside the picked one (not on a point): pick that floor. */
+  'floor-pick': [floorId: number]
   view: [change: MapViewChange]
   'area-pick': [label: AreaLabel]
   'area-filter': [label: AreaLabel]
@@ -448,6 +456,8 @@ for (const kind of POINT_KINDS) fades[kind] = { want: true, since: 0, at: 0, alp
 
 const floorById = computed(() => new Map(props.floors.map((f) => [f.id, f])))
 const shapeByFloor = computed(() => new Map((props.floorShapes ?? []).map((s) => [s.floor, s])))
+/** The floors drawn, the picked one first (`shownFloors`). */
+const shown = computed(() => (props.floor == null ? [] : (props.shownFloors ?? [props.floor])))
 
 // ---- the frame loop -------------------------------------------------------------------------
 
@@ -560,8 +570,7 @@ function draw() {
 
   const sx = (px: number) => (px - cx) * k + W / 2
   const sy = (py: number) => (py - cy) * k + H / 2
-  const picked = props.floor != null ? floorById.value.get(props.floor) : undefined
-  if (props.floor != null) drawFloor(g, picked, k, sx, sy)
+  if (props.floor != null) drawFloors(g, k, sx, sy)
   drawBorder(g, k)
   if (props.lines?.length) drawLines(g, props.lines, sx, sy)
   const selectedPoint = drawPoints(g, sx, sy)
@@ -1404,9 +1413,9 @@ function pictureLoad(pic: { layer: number }): PictureLoad {
   return entry?.ok ? 'ok' : entry?.bad ? 'bad' : 'loading'
 }
 
-function drawFloor(
+/** The surface dimmed, then every shown floor: the others dimmer, farthest level first, the picked one on top. */
+function drawFloors(
   g: CanvasRenderingContext2D,
-  floor: LayerFloor | undefined,
   k: number,
   sx: (px: number) => number,
   sy: (py: number) => number,
@@ -1417,6 +1426,22 @@ function drawFloor(
   g.fillStyle = FLOOR_DIM.color
   g.fillRect(0, 0, W, H)
   g.restore()
+  const list = shown.value
+  for (let i = list.length - 1; i >= 0; i--) {
+    g.globalAlpha = i ? OTHER_FLOOR_ALPHA : 1
+    drawFloor(g, list[i]!, k, sx, sy)
+  }
+  g.globalAlpha = 1
+}
+
+function drawFloor(
+  g: CanvasRenderingContext2D,
+  id: number,
+  k: number,
+  sx: (px: number) => number,
+  sy: (py: number) => number,
+) {
+  const floor = floorById.value.get(id)
   // Every picture of the floor in layer order; its outline only when it has
   // no picture at all or every one failed (a few floors have none).
   const plan = floorDrawPlan(floor, pictureLoad)
@@ -1427,7 +1452,7 @@ function drawFloor(
     g.drawImage(loaded.img, sx(b.px), sy(b.py), b.width * k, b.height * k)
   }
   if (!plan.outline) return
-  const shape = props.floor != null ? shapeByFloor.value.get(props.floor) : undefined
+  const shape = shapeByFloor.value.get(id)
   if (!shape) return
   g.save()
   g.beginPath()
@@ -3075,7 +3100,13 @@ function onPointerUp(e: PointerEvent) {
     const label = to === null ? labelAt(p.x, p.y) : null
     if (to !== null) emit('edge-pick', to)
     else if (label) emit('area-pick', label)
-    else emit('select', hitAt(p.x, p.y, touch))
+    else {
+      const id = hitAt(p.x, p.y, touch)
+      emit('select', id)
+      // Empty ground on another floor drawn dimmer (not under the picked one): that floor is picked.
+      const linked = id === null ? linkedFloorAt(p.x, p.y) : null
+      if (linked !== null) emit('floor-pick', linked)
+    }
   }
   // Let go while moving: glide on at the drag's speed over its last ~60 ms (CSS px per second).
   const now = performance.now()
@@ -3090,6 +3121,45 @@ function onPointerUp(e: PointerEvent) {
     }
   }
   dirty()
+}
+
+/**
+ * The floor drawn dimmer under screen point (x, y), nearest level first; null
+ * when the point is on the picked floor or on none. A floor's outline decides
+ * where it has one, else its pictures' boxes.
+ */
+function linkedFloorAt(x: number, y: number): number | null {
+  const list = shown.value
+  if (list.length < 2) return null
+  const k = kNow()
+  const px = (x - W / 2) / k + cx
+  const py = (y - H / 2) / k + cy
+  const at = pxToWorld(props.map, px, py)
+  const under = (id: number): boolean | null => {
+    const shape = shapeByFloor.value.get(id)
+    if (shape) return shape.polys.some((poly) => inPolygon(poly.pts, at.x, at.z))
+    const pictures = floorById.value.get(id)?.pictures
+    if (!pictures?.length) return null
+    return pictures.some((pic) => {
+      const b = floorPictureBox(props.map, pic)
+      return px >= b.px && px <= b.px + b.width && py >= b.py && py <= b.py + b.height
+    })
+  }
+  // Over the picked floor itself (where its outline is known): stay.
+  if (under(list[0]!) === true && shapeByFloor.value.has(list[0]!)) return null
+  for (let i = 1; i < list.length; i++) if (under(list[i]!)) return list[i]!
+  return null
+}
+
+/** Whether (x, z) lies inside a closed polygon of [x, z] points (even-odd). */
+function inPolygon(pts: readonly (readonly [number, number])[], x: number, z: number): boolean {
+  let inside = false
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i]!
+    const [xj, zj] = pts[j]!
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
 }
 
 function onPointerLeave() {

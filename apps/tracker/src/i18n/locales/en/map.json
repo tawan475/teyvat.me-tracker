@@ -282,5 +282,14 @@
     "failed": "Could not send the report",
     "blocked": "You can't report points",
     "tooLong": "A note is at most {n} characters"
+  },
+  "guide": {
+    "title": "Guide",
+    "by": "By {name} on HoYoLAB",
+    "from": "From HoYoLAB",
+    "credits": "Corrected by {names}",
+    "updated": "Updated {date}",
+    "notSaved": "Loaded from HoYoLAB each time, never saved by Teyvat.me",
+    "picture": "Open the picture"
   }
 }

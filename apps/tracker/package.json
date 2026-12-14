@@ -1,6 +1,6 @@
 {
   "name": "@gdt/tracker",
-  "version": "1.21.25",
+  "version": "1.21.26",
   "private": true,
   "type": "module",
   "scripts": {
@@ -31,7 +31,7 @@
     "api:docs": "tsx scripts/api-docs.ts"
   },
   "dependencies": {
-    "@gdt/game-data": "github:tawan475/genshin-game-data#v7.2.13",
+    "@gdt/game-data": "github:tawan475/genshin-game-data#v7.2.14",
     "@gdt/shared": "workspace:*",
     "@noble/hashes": "^2.4.0",
     "@tailwindcss/vite": "^4.3.1",

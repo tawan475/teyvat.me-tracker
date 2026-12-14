@@ -43,6 +43,13 @@
       "when": 1797147847902,
       "tag": "0005_map_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797249486106,
+      "tag": "0006_map_guide_lookup",
+      "breakpoints": true
     }
   ]
 }

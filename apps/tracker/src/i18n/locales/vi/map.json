@@ -282,5 +282,14 @@
     "failed": "Không gửi được báo lỗi",
     "blocked": "Bạn không thể báo lỗi điểm",
     "tooLong": "Ghi chú tối đa {n} ký tự"
+  },
+  "guide": {
+    "title": "Hướng dẫn",
+    "by": "Bởi {name} trên HoYoLAB",
+    "from": "Từ HoYoLAB",
+    "credits": "Sửa bởi {names}",
+    "updated": "Cập nhật {date}",
+    "notSaved": "Tải từ HoYoLAB mỗi lần, Teyvat.me không lưu lại",
+    "picture": "Mở hình ảnh"
   }
 }

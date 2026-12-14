@@ -282,5 +282,14 @@
     "failed": "Gagal mengirim laporan",
     "blocked": "Kamu tidak bisa melaporkan titik",
     "tooLong": "Catatan paling banyak {n} karakter"
+  },
+  "guide": {
+    "title": "Panduan",
+    "by": "Oleh {name} di HoYoLAB",
+    "from": "Dari HoYoLAB",
+    "credits": "Dikoreksi oleh {names}",
+    "updated": "Diperbarui {date}",
+    "notSaved": "Dimuat dari HoYoLAB setiap kali, tidak pernah disimpan oleh Teyvat.me",
+    "picture": "Buka gambar"
   }
 }

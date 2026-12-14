@@ -58,7 +58,11 @@ export const mapImportIds = sqliteTable(
     n: integer('n').notNull(),
     scene: integer('scene').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.source, t.map, t.point] })],
+  (t) => [
+    primaryKey({ columns: [t.source, t.map, t.point] }),
+    // The other way, for a point card's HoYoLAB guide (routes/map-guide.ts): our number to theirs.
+    index('map_import_ids_n_idx').on(t.source, t.scene, t.n),
+  ],
 )
 
 /**

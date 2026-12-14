@@ -44,6 +44,7 @@ import {
   visibleTiles,
   worldToPx,
   type MapView,
+  shownFloors,
 } from '../map-model'
 import {
   MAX_MAP_AREAS,
@@ -467,6 +468,28 @@ describe('floor group in view', () => {
     // Between the two, outside both: the nearer one.
     expect(floorGroupInView(teyvat, [under, small], centreAt(-30, 200))?.id).toBe(1)
     expect(floorGroupInView(teyvat, [under, small], centreAt(-80, 200))?.id).toBe(2)
+  })
+})
+
+describe('floors drawn with the picked one (shownFloors)', () => {
+  // Made-up groups: 100 links 200 (one way only), 300 stands alone.
+  const groups = [
+    { id: 100, floors: [10001, 10002, 10003], links: [200] },
+    { id: 200, floors: [20001, 20002] },
+    { id: 300, floors: [30001, 30002] },
+  ]
+  const floors = groups.flatMap((g) =>
+    g.floors.map((id, i) => ({ id, group: g.id, level: -(i + 1) })),
+  )
+  it("draws the group's other floors and the linked group's, nearest level first", () => {
+    expect(shownFloors(10001, groups, floors)).toEqual([10001, 20001, 10002, 20002, 10003])
+    expect(shownFloors(10002, groups, floors)).toEqual([10002, 20002, 10001, 10003, 20001])
+  })
+  it('reads a link listed one way only, and keeps unlinked groups out', () => {
+    expect(shownFloors(20001, groups, floors)).toEqual([20001, 10001, 20002, 10002, 10003])
+    expect(shownFloors(30002, groups, floors)).toEqual([30002, 30001])
+    expect(shownFloors(null, groups, floors)).toEqual([])
+    expect(shownFloors(999, groups, floors)).toEqual([999])
   })
 })
 

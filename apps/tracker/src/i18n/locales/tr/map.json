@@ -282,5 +282,14 @@
     "failed": "Bildirim gönderilemedi",
     "blocked": "Nokta bildiremezsin",
     "tooLong": "Not en fazla {n} karakter olabilir"
+  },
+  "guide": {
+    "title": "Rehber",
+    "by": "{name} tarafından, HoYoLAB'de",
+    "from": "HoYoLAB'den",
+    "credits": "Düzeltenler: {names}",
+    "updated": "Güncelleme: {date}",
+    "notSaved": "Her seferinde HoYoLAB'den yüklenir, Teyvat.me hiçbir zaman kaydetmez",
+    "picture": "Resmi aç"
   }
 }

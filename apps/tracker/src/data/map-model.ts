@@ -1094,8 +1094,53 @@ export function zoomAround(
   return { cx: wx - (ax - width / 2) / k1, cy: wy - (ay - height / 2) / k1 }
 }
 
-/** The map's surface tint while a floor is picked (MultilayerMapUIConfig: 0.565 grey, multiplied at 0.667). */
-export const FLOOR_DIM = { color: 'rgb(144, 144, 144)', alpha: 0.667 } as const
+/**
+ * The map's surface tint while a floor is picked, multiplied over it. Was
+ * MultilayerMapUIConfig's 0.565 grey at 0.667 (the surface kept ~71% of its
+ * light); the game's own screenshots (Fontaine, 7.2, 2026-12-14) show it far
+ * darker and a little blue: the surface keeps ~28-36% (green land reads
+ * about rgb(18, 32, 30)), so a dark slate at 0.85 (1.21.26, the user's ask).
+ */
+export const FLOOR_DIM = { color: 'rgb(40, 48, 64)', alpha: 0.85 } as const
+
+/**
+ * The floors drawn with a picked one (1.21.26, the user's ask: "for inter
+ * connected layers display all of them"): the picked floor first, then every
+ * other floor of its group and every floor of the groups linked with it (game
+ * data `links`, read either way round: the game lists some links one way
+ * only), nearest level first. The game draws those others dimmer under the
+ * picked one (Within Elynas B2 under B1: ~60% of its brightness on a 7.2
+ * screenshot); a click on one picks it. Empty for the surface.
+ */
+export function shownFloors(
+  picked: number | null,
+  groups: readonly Pick<LayerGroup, 'id' | 'floors' | 'links'>[],
+  floors: readonly Pick<LayerFloor, 'id' | 'group' | 'level'>[],
+): number[] {
+  if (picked === null) return []
+  const floorById = new Map(floors.map((f) => [f.id, f]))
+  const here = floorById.get(picked)
+  if (!here) return [picked]
+  const linked = new Set<number>([here.group])
+  for (const g of groups) {
+    if (g.id === here.group) for (const l of g.links ?? []) linked.add(l)
+    else if (g.links?.includes(here.group)) linked.add(g.id)
+  }
+  const others: { id: number; away: number; own: number }[] = []
+  for (const g of groups) {
+    if (!linked.has(g.id)) continue
+    for (const id of g.floors) {
+      const f = floorById.get(id)
+      if (!f || id === picked) continue
+      others.push({ id, away: Math.abs(f.level - here.level), own: g.id === here.group ? 0 : 1 })
+    }
+  }
+  others.sort((a, b) => a.away - b.away || a.own - b.own || a.id - b.id)
+  return [picked, ...others.map((o) => o.id)]
+}
+
+/** How bright the other floors drawn with a picked one are (`shownFloors`): their pictures' alpha over the dimmed surface. */
+export const OTHER_FLOOR_ALPHA = 0.6
 
 /** A floor picture on gi-cdn. */
 export function floorPictureUrl(layer: number, host = MAP_HOST, rev = FLOOR_REV): string {

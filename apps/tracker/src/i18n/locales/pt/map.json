@@ -282,5 +282,14 @@
     "failed": "Não foi possível enviar o relato",
     "blocked": "Você não pode reportar pontos",
     "tooLong": "Uma nota tem no máximo {n} caracteres"
+  },
+  "guide": {
+    "title": "Guia",
+    "by": "Por {name} no HoYoLAB",
+    "from": "Do HoYoLAB",
+    "credits": "Corrigido por {names}",
+    "updated": "Atualizado em {date}",
+    "notSaved": "Carregado do HoYoLAB a cada vez, nunca guardado pelo Teyvat.me",
+    "picture": "Abrir a imagem"
   }
 }

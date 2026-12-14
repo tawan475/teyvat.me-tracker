@@ -282,5 +282,14 @@
     "failed": "报错发送失败",
     "blocked": "你不能报告地点",
     "tooLong": "备注最多 {n} 个字"
+  },
+  "guide": {
+    "title": "攻略",
+    "by": "由 {name} 发布于 HoYoLAB",
+    "from": "来自 HoYoLAB",
+    "credits": "校正：{names}",
+    "updated": "更新于 {date}",
+    "notSaved": "每次从 HoYoLAB 读取，Teyvat.me 不会保存",
+    "picture": "打开图片"
   }
 }

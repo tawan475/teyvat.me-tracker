@@ -165,6 +165,14 @@ export function* borderSteps(map: MapInfo, file: BorderFile): Generator<void, Bo
  */
 export const EDGE_SHAPE = {
   spacing: 4,
+  /**
+   * Then out of the map by `grow` (1.21.26, the user's pick "small move"): on a
+   * Fontaine screenshot registered to ours the game's line ran ~20 screen px
+   * (~30 game units) outside the fog's 0.5 contour. Where the edge bends round
+   * the outside (a bay) tighter than `grow / FOLD`, it moves less, so the curve
+   * never folds over itself.
+   */
+  grow: 30,
   sigma: 11,
   wobble: 2.5,
   waves: [
@@ -376,7 +384,26 @@ export function softenRing(
     }
     inset[k] = most
   }
-  // The smallest inset nearby, so a cape's clamp comes in gently and the curve never kinks.
+  // Outwards by `grow`, at a bay at most FOLD of its bend radius.
+  const outward = new Float64Array(m)
+  for (let k = 0; k < m; k++) {
+    let most: number = shape.grow
+    const a = ((k - 1 + m) % m) * 2
+    const b = ((k + 1) % m) * 2
+    const ux = smooth[k * 2]! - smooth[a]!
+    const uy = smooth[k * 2 + 1]! - smooth[a + 1]!
+    const vx = smooth[b]! - smooth[k * 2]!
+    const vy = smooth[b + 1]! - smooth[k * 2 + 1]!
+    const cross = ux * vy - uy * vx
+    if (cross !== 0 && cross > 0 !== mapLeft) {
+      const angle = Math.abs(Math.atan2(cross, ux * vx + uy * vy))
+      const radius = (0.5 * (Math.hypot(ux, uy) + Math.hypot(vx, vy))) / angle
+      most = Math.min(most, FOLD * radius)
+    }
+    outward[k] = most
+  }
+  clampToClearance(smooth, outward, mapLeft, shape.grow, shape.spacing)
+  // The smallest inset (and outward move) nearby, so a clamp comes in gently and the curve never kinks.
   const reach = Math.ceil(shape.sigma / shape.spacing)
   for (let k = 0; k < m; k++) {
     const a = ((k - 1 + m) % m) * 2
@@ -388,9 +415,14 @@ export function softenRing(
     let weight = 0
     for (let i = -reach; i <= reach; i++) {
       let low = Infinity
-      for (let j = -reach; j <= reach; j++) low = Math.min(low, inset[(((k + i + j) % m) + m) % m]!)
+      let far = Infinity
+      for (let j = -reach; j <= reach; j++) {
+        const q = (((k + i + j) % m) + m) % m
+        low = Math.min(low, inset[q]!)
+        far = Math.min(far, outward[q]!)
+      }
       const w = reach + 1 - Math.abs(i)
-      d += low * w
+      d += (low - far) * w
       weight += w
     }
     d /= weight
@@ -402,6 +434,70 @@ export function softenRing(
 
 /** At most this share of a cape's bend radius goes into the inset (`softenRing`). */
 const FOLD = 0.6
+
+/** At most this share of the clear way out goes into the outward move: the far side moves too. */
+const CLEARANCE_SHARE = 0.45
+
+/**
+ * Where another stretch of the same ring faces a point across a narrow gap
+ * (a channel between two coasts), the two sides moving out would meet: each
+ * point's outward move is cut to `CLEARANCE_SHARE` of the distance to the
+ * nearest point of the ring that lies outward of it, ignoring its own
+ * stretch (points nearer than three moves along the ring). A grid of cells
+ * `4 × grow` wide keeps it to the points around each one.
+ */
+function clampToClearance(
+  smooth: Float64Array,
+  outward: Float64Array,
+  mapLeft: boolean,
+  grow: number,
+  spacing: number,
+) {
+  const m = smooth.length / 2
+  if (!(grow > 0) || m < 8) return
+  const reach = (2 * grow) / CLEARANCE_SHARE
+  const cell = reach
+  const cells = new Map<number, number[]>()
+  const key = (cx: number, cy: number) => cx * 1_000_003 + cy
+  for (let k = 0; k < m; k++) {
+    const id = key(Math.floor(smooth[k * 2]! / cell), Math.floor(smooth[k * 2 + 1]! / cell))
+    let list = cells.get(id)
+    if (!list) cells.set(id, (list = []))
+    list.push(k)
+  }
+  const own = Math.ceil((3 * grow) / spacing)
+  const turn = mapLeft ? 1 : -1
+  for (let k = 0; k < m; k++) {
+    const x = smooth[k * 2]!
+    const y = smooth[k * 2 + 1]!
+    const a = ((k - 1 + m) % m) * 2
+    const b = ((k + 1) % m) * 2
+    const tx = smooth[b]! - smooth[a]!
+    const ty = smooth[b + 1]! - smooth[a + 1]!
+    const tl = Math.hypot(tx, ty) || 1
+    // Outward: away from the map's side.
+    const nx = (ty / tl) * turn
+    const ny = (-tx / tl) * turn
+    const cx = Math.floor(x / cell)
+    const cy = Math.floor(y / cell)
+    let clear = Infinity
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const list = cells.get(key(cx + i, cy + j))
+        if (!list) continue
+        for (const q of list) {
+          const along = Math.abs(q - k)
+          if (Math.min(along, m - along) <= own) continue
+          const dx = smooth[q * 2]! - x
+          const dy = smooth[q * 2 + 1]! - y
+          if (dx * nx + dy * ny <= 0) continue
+          const d = Math.hypot(dx, dy)
+          if (d < clear) clear = d
+        }
+      }
+    if (clear < Infinity) outward[k] = Math.min(outward[k]!, CLEARANCE_SHARE * clear)
+  }
+}
 
 /** Every edge ring of a file made smooth (`softenRing`), in game units. */
 export function softEdge(rings: readonly ArrayLike<number>[]): Float64Array[] {
@@ -674,10 +770,11 @@ export const BORDER_LOOK = {
    */
   glow: {
     color: [44, 200, 214],
-    base: 15,
-    units: 90,
-    min: 18,
-    max: 300,
+    // 1.21.26 (the user's pick): wider and steadier, read like the game's bright band.
+    base: 20,
+    units: 115,
+    min: 24,
+    max: 340,
     gap: 8,
     wide: 0.36,
     soft: 0.45,
@@ -686,7 +783,7 @@ export const BORDER_LOOK = {
     cells: 16,
     feature: 150,
     reach: 3,
-    low: 0.15,
+    low: 0.3,
     turn: 0.5,
   },
   /** The inner line: `units` game units wide (`min`-`max` CSS px), soft strokes [share of that width, alpha]. */

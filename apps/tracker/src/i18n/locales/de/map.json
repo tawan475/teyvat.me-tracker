@@ -282,5 +282,14 @@
     "failed": "Meldung konnte nicht gesendet werden",
     "blocked": "Du kannst keine Punkte melden",
     "tooLong": "Eine Notiz hat höchstens {n} Zeichen"
+  },
+  "guide": {
+    "title": "Guide",
+    "by": "Von {name} auf HoYoLAB",
+    "from": "Von HoYoLAB",
+    "credits": "Korrigiert von {names}",
+    "updated": "Aktualisiert am {date}",
+    "notSaved": "Wird jedes Mal von HoYoLAB geladen, von Teyvat.me nie gespeichert",
+    "picture": "Bild öffnen"
   }
 }

@@ -1357,6 +1357,25 @@ points. The selected pin is drawn 1.3x and unfaded (found or on another floor); 
 mouse grows to 1.3x over 110 ms (at once under reduced motion; it is let go only past its grown
 size).
 
+**Floors (1.21.26).** A picked floor is drawn with every other floor of its layer group and of the
+groups linked with it (game data's `links`, from MapLayerGroup; `shownFloors` in
+`src/data/map-model.ts`): the others at `OTHER_FLOOR_ALPHA` (60%, measured on a game screenshot of
+Within Elynas), the picked one on top, over the surface dimmed to about 30% (`FLOOR_DIM`). A click
+on empty ground of a dimmer floor picks it; panning into a linked group keeps the floor. Points on
+the other floors keep the grey "other floor" badge. The border's edge is drawn ~30 game units
+outside the fog's 0.5 contour (`EDGE_SHAPE.grow`, measured on a registered Fontaine screenshot; a
+bay or channel narrower than that moves less, so the line never crosses itself).
+
+**HoYoLAB guide (1.21.26).** A seed marker's card shows the guide players wrote on HoYoLAB's map
+(text, picture, author and correctors): `GET /api/map/guide/:scene/:n?lang=`
+(`worker/routes/map-guide.ts`) turns our number into HoYoLAB's point through `map_import_ids`
+(index `map_import_ids_n_idx`, migrations-map/0006), forwards ONE request to HoYoLAB's static
+point API and answers `no-store`; nothing is stored, cached or logged (the user's legal call),
+HoYoLAB's point id never reaches the browser, and the picture is loaded by the browser from
+HoYoverse's own hosts only (`GUIDE_PICTURE_HOSTS`, `@gdt/shared/map-guide`). HoYoLAB's API answers
+browsers only on its own site, so the browser cannot ask it directly. A point HoYoLAB lacks, a
+failure or an empty guide shows nothing.
+
 </details>
 
 <details>

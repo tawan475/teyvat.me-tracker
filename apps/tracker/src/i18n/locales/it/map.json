@@ -282,5 +282,14 @@
     "failed": "Impossibile inviare la segnalazione",
     "blocked": "Non puoi segnalare punti",
     "tooLong": "Una nota ha al massimo {n} caratteri"
+  },
+  "guide": {
+    "title": "Guida",
+    "by": "Di {name} su HoYoLAB",
+    "from": "Da HoYoLAB",
+    "credits": "Corretto da {names}",
+    "updated": "Aggiornato il {date}",
+    "notSaved": "Caricato da HoYoLAB ogni volta, mai salvato da Teyvat.me",
+    "picture": "Apri l'immagine"
   }
 }

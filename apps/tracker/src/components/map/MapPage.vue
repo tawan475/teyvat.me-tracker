@@ -486,7 +486,11 @@ function onSelect(id: number | null) {
   if (point?.floor && point.floor !== floor.value) floor.value = point.floor
   const n = id === null ? null : markerNumber(id)
   const marker = n === null ? null : findLoadedMarker(mapMarkers.value, n)
-  const on = marker && data.value ? markerFloorToShow(marker.floor, data.value.floors) : null
+  // A marker known only by its layer group opens on that group's default floor.
+  const on =
+    marker && data.value
+      ? markerFloorToShow(marker.floor, data.value.floors, data.value.groups)
+      : null
   if (on !== null && on !== floor.value) floor.value = on
   // An own chest is in no marker file: its own floor.
   const own = isOwnChest(n) ? capturePinFloor(n) : undefined
@@ -1189,7 +1193,7 @@ function capturePinFloor(n: number | null): number | null | undefined {
   } else {
     return undefined
   }
-  return markerFloorToShow(on, data.value.floors)
+  return markerFloorToShow(on, data.value.floors, data.value.groups)
 }
 // A pin opened before its floor was known (a link): its floor, once the data is in.
 watch(
@@ -1638,7 +1642,9 @@ function openMarker(found: FoundMarker, centre: boolean) {
     canvas.value?.centreOn(found.x, found.z, Math.min(zoomLevel.value, 3), m.id, sheetCover())
   }
   selected.value = markerId(found.n)
-  floor.value = data.value ? markerFloorToShow(found.floor, data.value.floors) : null
+  floor.value = data.value
+    ? markerFloorToShow(found.floor, data.value.floors, data.value.groups)
+    : null
 }
 
 // A link's marker: once the index is in, the map's groups are searched, chests first. An id

@@ -354,12 +354,23 @@ export function pointBadge(floor: number, picked: number | null): UndergroundBad
   return floor === picked ? 'here' : 'other'
 }
 
-/** The floor the map shows when a marker is opened: its own floor's id, else none (the surface). */
+/**
+ * The floor the map shows when a marker is opened: its own floor's id; for a
+ * marker known only to be in a layer group (its floor is the group's id), the
+ * group's default floor, so a chest under a cave opens with that cave's floor
+ * picked; else none (the surface, and -1: underground in no known group).
+ */
 export function markerFloorToShow(
   floor: number,
   floors: readonly Pick<LayerFloor, 'id'>[],
+  groups: readonly Pick<LayerGroup, 'id' | 'defaultFloor' | 'floors'>[] = [],
 ): number | null {
-  return floor > 0 && floors.some((f) => f.id === floor) ? floor : null
+  if (floor <= 0) return null
+  if (floors.some((f) => f.id === floor)) return floor
+  const group = groups.find((g) => g.id === floor)
+  if (!group) return null
+  const to = group.floors.includes(group.defaultFloor) ? group.defaultFloor : group.floors[0]
+  return to !== undefined && floors.some((f) => f.id === to) ? to : null
 }
 
 // ---- areas for points that have none ------------------------------------------------------

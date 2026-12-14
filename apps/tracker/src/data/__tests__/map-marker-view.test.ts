@@ -365,6 +365,18 @@ describe('the card', () => {
     expect(markerFloorToShow(10101, floors)).toBeNull()
   })
 
+  it("opens a marker known only by its layer group on that group's default floor", () => {
+    const fl = [{ id: 1010101 }, { id: 1010102 }]
+    const gr = [{ id: 10101, defaultFloor: 1010102, floors: [1010101, 1010102] }]
+    expect(markerFloorToShow(10101, fl, gr)).toBe(1010102)
+    expect(markerFloorToShow(1010101, fl, gr)).toBe(1010101)
+    expect(markerFloorToShow(0, fl, gr)).toBeNull()
+    expect(markerFloorToShow(-1, fl, gr)).toBeNull()
+    expect(markerFloorToShow(555, fl, gr)).toBeNull()
+    // A default that is another group's floor: the group's own first floor.
+    expect(markerFloorToShow(10101, fl, [{ ...gr[0]!, defaultFloor: 999 }])).toBe(1010101)
+  })
+
   it('builds the place line from the area and the floor name', () => {
     const places = new Map([[1, { area: 'Starfell Valley', region: 'Mondstadt' }]])
     expect(placeLine('', 1, 'Teyvat', places)).toEqual(['Starfell Valley', 'Mondstadt'])

@@ -79,6 +79,8 @@ export const EVENTS_SYNC_KEY = 'events.sync'
 const LEAD_MS = 14 * 86_400_000
 /** The contents are read in full at least this often, even when the lists look the same. */
 const FULL_EVERY_MS = 24 * 3_600_000
+/** Raise it when the notices are read differently: the next sync then reads them all again. */
+const READING = 2
 /** Rows stay this long after they end. */
 const KEEP_MS = 7 * 86_400_000
 const TIMEOUT_MS = 15_000
@@ -272,6 +274,7 @@ export async function syncGameEvents(
   ])
   const signature = await digest(
     JSON.stringify([
+      READING,
       lists.map((list) =>
         list instanceof Error
           ? null

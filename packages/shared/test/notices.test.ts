@@ -10,6 +10,7 @@ import {
   noticeText,
   noticeWindow,
   overflowingPost,
+  versionStartFromShown,
   versionUpdateTime,
   type DomainEventWindow,
   type WindowContext,
@@ -68,14 +69,37 @@ describe('notice windows', () => {
       start: '2026-09-23T06:00',
       end: '2026-11-03T04:00',
     })
-    // A version whose update time no notice gives: when the board first showed it, else unknown.
+    // A version whose update time no notice gives: the Wednesday its notices went up for, else unknown.
     expect(read('After the Version 7.0 update – 2026/11/03 14:59')).toBeNull()
     expect(
       read('After the Version 7.0 update – 2026/11/03 14:59', {
         ...asia,
         shownFrom: '2026-08-10T05:00',
       }),
-    ).toEqual({ start: '2026-08-10T05:00', end: '2026-11-03T15:00' })
+    ).toEqual({ start: '2026-08-12T06:00', end: '2026-11-03T15:00' })
+  })
+
+  it('starts a version shown early at its update, on every server', () => {
+    // 7.3's board: notices up on Monday 2026-12-14 12:00 (UTC+8), the update on Wednesday 06:00.
+    expect(versionStartFromShown('2026-12-14T12:00', 'ASIA')).toBe('2026-12-16T06:00')
+    expect(versionStartFromShown('2026-12-14T05:00', 'EUROPE')).toBe('2026-12-15T23:00')
+    expect(versionStartFromShown('2026-12-13T23:00', 'AMERICA')).toBe('2026-12-15T17:00')
+    // Shown at the update, or well into a version: when it was shown.
+    expect(versionStartFromShown('2026-12-16T06:00', 'ASIA')).toBe('2026-12-16T06:00')
+    expect(versionStartFromShown('2026-12-16T11:00', 'ASIA')).toBe('2026-12-16T11:00')
+    expect(versionStartFromShown('2026-12-25T12:00', 'ASIA')).toBe('2026-12-25T12:00')
+  })
+
+  it('opens no domain between the old banners and the update', () => {
+    const next = read('After the Version 7.3 update — 2027/01/05 17:59', {
+      server: 'ASIA',
+      versions: [],
+      shownFrom: '2026-12-14T12:00',
+    })!
+    const running = { start: '2026-11-24T18:00', end: '2026-12-15T15:00' }
+    expect(bannerAbundance([running, next])).toEqual([
+      expect.objectContaining({ start: '2026-12-16T06:00', end: '2026-12-23T04:00' }),
+    ])
   })
 
   it('reads the version-long and open-ended ones', () => {

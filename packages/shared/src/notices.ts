@@ -117,6 +117,27 @@ export function versionStartOn(version: VersionTimes, server: NoticeServer): str
   return addMinutes(version.updateUtc8, (NOTICE_SERVER_OFFSETS[server] - 8) * 60)
 }
 
+/** A version's notices go up on the Monday before it. */
+const NOTICE_LEAD_MINUTES = 3 * 24 * 60
+
+/**
+ * When an event "after the Version X update" starts, from the time the board
+ * first showed its notice (both server local), for a version no notice dates.
+ * The board puts a new version's notices up two days early (Monday 12:00
+ * UTC+8) and versions land on a Wednesday at 06:00 UTC+8: a notice shown
+ * within three days before one starts then, any other when it was shown.
+ * Taking the shown time for the start opened 7.3's wishes, and every domain
+ * with them, before the update (2026-12-15).
+ */
+export function versionStartFromShown(shownFrom: string, server: NoticeServer): string {
+  const shift = (NOTICE_SERVER_OFFSETS[server] - 8) * 60
+  const shown = addMinutes(shownFrom, -shift)
+  const weekday = new Date(`${shown.slice(0, 10)}T00:00Z`).getUTCDay()
+  let update = addMinutes(`${shown.slice(0, 10)}T06:00`, ((3 - weekday + 7) % 7) * 24 * 60)
+  if (update < shown) update = addMinutes(update, 7 * 24 * 60)
+  return addMinutes(shown, NOTICE_LEAD_MINUTES) >= update ? addMinutes(update, shift) : shownFrom
+}
+
 /**
  * "Version 7.1 Update Time: 2026/09/23 06:00" (the top-up reset notice, and
  * maintenance notices): the version and its update time, UTC+8.
@@ -138,9 +159,9 @@ export interface WindowContext {
   /** The end of the current version, server local, when known ("until the end of Version …"). */
   versionEnd?: string | null
   /**
-   * When the board first showed the notice, server local: the start of an
-   * event "after the Version X update" when no notice gives X's update time
-   * any more (an older version's event, running for months).
+   * When the board first showed the notice, server local: dates an event
+   * "after the Version X update" when no notice gives X's update time
+   * (`versionStartFromShown`).
    */
   shownFrom?: string | null
 }
@@ -158,7 +179,8 @@ export interface WindowContext {
 export function noticeWindow(text: string, context: WindowContext): NoticeWindow | null {
   const startOf = (version: string) => {
     const v = context.versions.find((x) => x.version === version)
-    return v ? versionStartOn(v, context.server) : (context.shownFrom ?? null)
+    if (v) return versionStartOn(v, context.server)
+    return context.shownFrom ? versionStartFromShown(context.shownFrom, context.server) : null
   }
   const versionEnd = context.versionEnd ?? null
   type Hit = { at: number; window: NoticeWindow | null }

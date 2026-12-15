@@ -196,8 +196,10 @@ export const SEELIE_ITEMS: Readonly<Record<SeelieItemType, Readonly<Record<strin
     unscorched_blossom_branch: 113090,
     severed_tail_of_the_sky_roamer: 113091,
     cracked_armor: 113092,
-    // 7.2, spelled from the name until Seelie's bundle shows its own slug.
+    // 7.2; Seelie's bundle confirmed it on 2026-12-15.
     shattered_stability_anchor: 113093,
+    // 7.3, spelled from the name until Seelie's bundle shows its own slug.
+    damaged_flint: 113097,
   },
   boss: {
     dvalins_plume: 113003,
@@ -243,6 +245,10 @@ export const SEELIE_ITEMS: Readonly<Record<SeelieItemType, Readonly<Record<strin
     counterfeit_resin: 113087,
     withered_branch: 113088,
     profaned_sprout: 113089,
+    // 7.3 (the Matrix), spelled from the names until Seelie's bundle shows its own slugs.
+    effulgent_armor: 113094,
+    effulgent_crown: 113095,
+    effulgent_essence: 113096,
   },
   local: {
     wolfhook: 100021,

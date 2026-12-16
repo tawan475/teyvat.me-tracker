@@ -886,7 +886,12 @@ stored before it; a user key's unknown UID answers
 `POST /api/wishes/import` `{uid, timezone, region, lang, records}` (≤ 2,000
 records as the API lists them, any order, overlap fine; another UID's records
 are skipped) → `{accountId, added, known, skipped?, replaced?, newest}`. A
-user key makes the account for a new UID. The website:
+user key makes the account for a new UID. `POST /api/wishes/live` (announced
+as `upload.liveWishes`) takes wishes as the game answered them, with its
+Capturing Radiance flag: they wait in `wish_live` (migration 0045, one row per
+account), are shown and counted like any pull, never move the cursor, and are
+replaced by the official records, which keep the flag; contract and fixture in
+[docs/plans/live-wishes.md](docs/plans/live-wishes.md). The website:
 `GET /api/accounts/:id/wishes` (chunks in base64, decoded in the browser;
 ETag), `POST /api/accounts/:id/wishes/import` (≤ 20,000 records converted in
 the browser) and `DELETE /api/accounts/:id/wishes`. Imports that store
@@ -946,8 +951,10 @@ of 5★ pities with soft pity marked, each banner run with its pulls and
 5★s, and every pull (search, rarity chips with 3★ off by default, either
 order, 50 a page). 50/50s follow paimon.moe's rules: a featured 5★ (or 4★)
 won unless the previous one was lost (guaranteed); anything else lost; won
-rate = won / (won + lost). Epitomized Path targets and Capturing Radiance
-are not tracked (the history doesn't show either); chronicled, standard and
+rate = won / (won + lost). Epitomized Path targets
+are not tracked (the history doesn't show them); Capturing Radiance is the
+game's own word for wishes told live, else marked only where the 50/50 chain
+makes it certain; chronicled, standard and
 beginners' show pity only. A pull on a banner newer than the data gets no
 result.
 

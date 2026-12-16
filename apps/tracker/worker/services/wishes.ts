@@ -15,13 +15,23 @@
  * irminsul's usual sync (a few new pulls after the newest) is 1 + 3. Every
  * write in 3 is guarded by the version read in 1, so of two imports at once
  * one writes and the other starts over.
+ *
+ * Wishes told live (docs/plans/live-wishes.md) wait in `wish_live`, one row
+ * per account, read in 1 and rewritten in 3 under the same version, until
+ * official records confirm them; the cursor never counts them.
  */
 
 import {
+  LIVE_WISHES_MAX,
   WishRecordError,
+  addLiveWishes,
   chunkPulls,
+  confirmLiveWishes,
   decodeWishChunk,
+  decodeWishLive,
+  emptyWishLive,
   encodeWishChunk,
+  encodeWishLive,
   formatWishTime,
   mergePulls,
   newestRealId,
@@ -30,11 +40,14 @@ import {
   serverFromUid,
   serverTimezone,
   toBase64,
+  uigfGachaType,
   UIGF_GACHA_TYPES,
   type GenshinServer,
+  type LiveWish,
   type UigfGachaType,
   type WishHistoryResponse,
   type WishImportResponse,
+  type WishLive,
   type WishNewest,
   type WishPull,
   type WishRecord,
@@ -63,6 +76,11 @@ export interface WishImportInput {
   /** Hours from UTC of the records' times; the account's clock when left out. */
   timezone?: number
   records: readonly WishRecord[]
+  /**
+   * The records are the game's own history without gaps (Capture's sync, not
+   * a file): a live wish inside their range that none matches is dropped.
+   */
+  complete?: boolean
 }
 
 export interface WishImportResult {
@@ -78,6 +96,21 @@ const NEWEST_SQL =
 const LAST_CHUNKS_SQL = `SELECT c.banner, c.seq, c.data FROM wish_chunks AS c
   WHERE c.account_id = ?1
     AND c.seq = (SELECT max(m.seq) FROM wish_chunks AS m WHERE m.account_id = ?1 AND m.banner = c.banner)`
+
+const LIVE_SQL = 'SELECT data FROM wish_live WHERE account_id = ?1'
+
+const liveOf = (row: Record<string, unknown> | undefined): WishLive =>
+  row ? decodeWishLive(toBytes(row.data)) : emptyWishLive()
+
+/** Writes the live wishes, under the version read. */
+function storeLiveStatement(d1: D1Database, accountId: number, data: Uint8Array, version: number) {
+  return d1
+    .prepare(
+      `INSERT INTO wish_live (account_id, data) SELECT ?1, ?2 WHERE ${VERSION_GUARD} = ?3
+       ON CONFLICT (account_id) DO UPDATE SET data = excluded.data`,
+    )
+    .bind(accountId, data, version)
+}
 
 const VERSION_GUARD = '(SELECT version FROM wish_histories WHERE account_id = ?1)'
 
@@ -213,14 +246,19 @@ async function importOnce(
   const day = utcDay(now)
 
   // 1.
-  const [historyResult, lastResult, usageResult, newestResult] = await meter.batch(d1, 'lookup', [
-    d1
-      .prepare('SELECT timezone, version, updated_at FROM wish_histories WHERE account_id = ?1')
-      .bind(accountId),
-    d1.prepare(LAST_CHUNKS_SQL).bind(accountId),
-    usageStatement(d1, accountId, day),
-    d1.prepare(NEWEST_SQL).bind(accountId),
-  ])
+  const [historyResult, lastResult, usageResult, newestResult, liveResult] = await meter.batch(
+    d1,
+    'lookup',
+    [
+      d1
+        .prepare('SELECT timezone, version, updated_at FROM wish_histories WHERE account_id = ?1')
+        .bind(accountId),
+      d1.prepare(LAST_CHUNKS_SQL).bind(accountId),
+      usageStatement(d1, accountId, day),
+      d1.prepare(NEWEST_SQL).bind(accountId),
+      d1.prepare(LIVE_SQL).bind(accountId),
+    ],
+  )
   const history = historyResult!.results[0] as { timezone: number; version: number } | undefined
   const version = history?.version ?? 0
   const uid = input.uid ?? account.uid ?? ''
@@ -289,6 +327,8 @@ async function importOnce(
     chunks: { seq: number; pulls: WishPull[]; data: Uint8Array }[]
   }
   const writes: Write[] = []
+  const mergedPulls = new Map<UigfGachaType, WishPull[]>()
+  const covered = new Map<UigfGachaType, [number, number]>()
   let freed = 0
   let written = 0
   for (const [banner, incoming] of normalized.banners) {
@@ -308,6 +348,11 @@ async function importOnce(
     known += merged.known
     replaced += merged.replaced
     if (merged.added === 0 && merged.replaced === 0) continue
+    mergedPulls.set(banner, merged.pulls)
+    if (input.complete && incoming.length > 0) {
+      const times = incoming.map((p) => p.time)
+      covered.set(banner, [Math.min(...times), Math.max(...times)])
+    }
 
     const chunks = chunkPulls(merged.pulls).map((pulls, i) => ({
       seq: start + i,
@@ -381,6 +426,11 @@ async function importOnce(
       )
     }
   }
+  const live = liveOf(liveResult!.results[0])
+  const confirmed = confirmLiveWishes(live, mergedPulls, timezone, covered)
+  if (confirmed !== live) {
+    statements.push(storeLiveStatement(d1, accountId, encodeWishLive(confirmed), version))
+  }
   const bumpIndex = statements.length
   statements.push(
     d1
@@ -398,12 +448,98 @@ async function importOnce(
   return respond(newestOf(results.at(-1)!.results), listenerOf(results.at(-2)))
 }
 
+/**
+ * Wishes told live: kept until the official history has them. One already in
+ * it (a late send) only leaves what its reply said of a 5★. One read and,
+ * when something is new, one write; the history's version moves, so its ETag
+ * does and an import running beside it starts over.
+ */
+export async function storeLiveWishes(
+  d1: D1Database,
+  account: WishTarget,
+  incoming: readonly LiveWish[],
+  meter = new D1Meter(),
+): Promise<{ stored: number; listener?: Listener[]; changed: boolean }> {
+  for (let attempt = 1; ; attempt++) {
+    const now = Date.now()
+    const day = utcDay(now)
+    const [historyResult, lastResult, usageResult, liveResult] = await meter.batch(d1, 'lookup', [
+      d1
+        .prepare('SELECT timezone, version FROM wish_histories WHERE account_id = ?1')
+        .bind(account.id),
+      d1.prepare(LAST_CHUNKS_SQL).bind(account.id),
+      usageStatement(d1, account.id, day),
+      d1.prepare(LIVE_SQL).bind(account.id),
+    ])
+    const history = historyResult!.results[0] as { timezone: number; version: number } | undefined
+    const version = history?.version ?? 0
+    const timezone =
+      history?.timezone ?? serverTimezone(account.server ?? serverFromUid(account.uid ?? ''))
+    const before = liveOf(liveResult!.results[0])
+
+    const wanted = new Set(incoming.map((w) => uigfGachaType(w[1])))
+    const pulls = new Map<UigfGachaType, WishPull[]>()
+    for (const row of lastResult!.results) {
+      const banner = Number(row.banner)
+      if (isBanner(banner) && wanted.has(banner)) {
+        pulls.set(banner, decodeWishChunk(banner, toBytes(row.data)))
+      }
+    }
+    const { wishes, added } = addLiveWishes(before.wishes, incoming)
+    const after = confirmLiveWishes({ wishes, marks: before.marks }, pulls, timezone)
+    const stored = Math.max(0, added - (wishes.length - after.wishes.length))
+    const same =
+      after.wishes.length === before.wishes.length && after.marks.length === before.marks.length
+    if (same && stored === 0) return { stored: 0, changed: false }
+    if (after.wishes.length > LIVE_WISHES_MAX) {
+      throw new ApiError(
+        409,
+        'live_wishes_full',
+        'Too many wishes wait for the official history: open Wish > History in game',
+      )
+    }
+    assertCanStore(readUsage(usageResult!.results[0]), now)
+    const data = encodeWishLive(after)
+    const heldBytes = liveResult!.results[0] ? toBytes(liveResult!.results[0].data).length : 0
+    const results = await meter.batch(d1, 'store', [
+      d1
+        .prepare(
+          `INSERT INTO wish_histories (account_id, timezone, version, updated_at)
+           VALUES (?1, ?2, 0, ?3) ON CONFLICT DO NOTHING`,
+        )
+        .bind(account.id, timezone, now),
+      storeLiveStatement(d1, account.id, data, version),
+      d1
+        .prepare(
+          `UPDATE wish_histories SET version = version + 1, updated_at = ?3
+           WHERE account_id = ?1 AND version = ?2 RETURNING version`,
+        )
+        .bind(account.id, version, now),
+      countWishBytesStatement(
+        d1,
+        account.id,
+        day,
+        Math.max(0, data.length - heldBytes),
+        version + 1,
+      ),
+      listenerStatement(d1, account.id),
+    ])
+    if (results[2]!.results.length > 0) {
+      const listener = listenerOf(results.at(-1))
+      return { stored, changed: true, ...(listener ? { listener } : {}) }
+    }
+    if (attempt >= 4) {
+      throw new ApiError(409, 'wish_conflict', 'Another wish import is running; try again')
+    }
+  }
+}
+
 /** Every chunk of the account, for the page (decoded in the browser). */
 export async function readWishHistory(
   d1: D1Database,
   accountId: number,
 ): Promise<WishHistoryResponse> {
-  const [history, chunks] = await d1.batch<Record<string, unknown>>([
+  const [history, chunks, live] = await d1.batch<Record<string, unknown>>([
     d1
       .prepare('SELECT timezone, version, updated_at FROM wish_histories WHERE account_id = ?1')
       .bind(accountId),
@@ -412,6 +548,7 @@ export async function readWishHistory(
         'SELECT banner, seq, data FROM wish_chunks WHERE account_id = ?1 ORDER BY banner, seq',
       )
       .bind(accountId),
+    d1.prepare(LIVE_SQL).bind(accountId),
   ])
   const row = history!.results[0] as
     | { timezone: number; version: number; updated_at: number }
@@ -428,5 +565,6 @@ export async function readWishHistory(
     chunks: list,
     bytes,
     updatedAt: row?.updated_at ?? null,
+    ...(live!.results[0] ? { live: liveOf(live!.results[0]) } : {}),
   }
 }

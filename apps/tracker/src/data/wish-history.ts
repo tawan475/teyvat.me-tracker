@@ -16,7 +16,8 @@
  * - Chronicled, Standard, Beginners': pity only.
  * - Capturing Radiance (5.0+, character event): worked out from the
  *   50/50 chain since 5.0's first day (see `RADIANCE_FROM`); the history
- *   itself never says, so only certain ones are marked.
+ *   itself never says, so only certain ones are marked. Where Capture saw
+ *   the game's reply to the wish (`pull.reply`), the game's word decides.
  * - A 5★ character that is not the banner's featured one but is the
  *   featured one of the banner just before or after (within a day) was
  *   pulled there: a history whose clock is off by hours must not turn a
@@ -32,6 +33,7 @@ import {
   formatWishTime,
   fromBase64,
   parseWishTime,
+  withLiveWishes,
   type UigfGachaType,
   type WishHistoryResponse,
   type WishPull,
@@ -50,19 +52,21 @@ export interface WishHistory {
 
 export function decodeWishHistory(response: WishHistoryResponse): WishHistory {
   const banners = new Map<UigfGachaType, WishPull[]>()
-  let total = 0
   for (const chunk of response.chunks) {
     const data = fromBase64(chunk.data)
     if (!data) continue
     const pulls = decodeWishChunk(chunk.banner, data)
-    total += pulls.length
     const list = banners.get(chunk.banner)
     if (list) list.push(...pulls)
     else banners.set(chunk.banner, pulls)
   }
+  const timezone = response.timezone ?? 8
+  const all = response.live ? withLiveWishes(banners, response.live, timezone) : banners
+  let total = 0
+  for (const pulls of all.values()) total += pulls.length
   return {
-    timezone: response.timezone ?? 8,
-    banners,
+    timezone,
+    banners: all,
     total,
     bytes: response.bytes,
     updatedAt: response.updatedAt ?? null,
@@ -421,6 +425,8 @@ export function bannerStats(
   const rate4 = newRate()
   // Capturing Radiance's counter: null before 5.0, -1 once the chain is unknown.
   let radiance: number | null = null
+  // Replies whose Radiance has been given to a pull.
+  const told = new Set<object>()
   const rows: PullRow[] = []
   const months = new Map<string, MonthCount>()
   const runs = new Map<EventBanner, BannerRun>()
@@ -456,12 +462,27 @@ export function bannerStats(
           if (before === null || after === null) radiance = -1
           else if (!before) {
             radiance ??= 1
-            if (outcome === 'lost') radiance = Math.min(radiance + 1, RADIANCE_MAX)
+            if (outcome === 'won' && pull.reply?.radiance === false) {
+              radiance = Math.max(radiance - 1, 0)
+            } else if (outcome === 'lost') radiance = Math.min(radiance + 1, RADIANCE_MAX)
             else if (radiance === RADIANCE_MAX) {
               outcome = 'radiance'
               radiance = 1
             } else radiance = Math.max(radiance - 1, 0)
           }
+        }
+        // The game's own word, whatever the chain knew. A ten-pull may hold two
+        // 5★s and does not say which: the first 50/50 won in it.
+        if (
+          rank === 5 &&
+          banner === 301 &&
+          pull.reply?.radiance &&
+          !told.has(pull.reply) &&
+          (outcome === 'won' || outcome === 'radiance')
+        ) {
+          told.add(pull.reply)
+          outcome = 'radiance'
+          radiance = 1
         }
         if (rank === 5) {
           guaranteed5 = after

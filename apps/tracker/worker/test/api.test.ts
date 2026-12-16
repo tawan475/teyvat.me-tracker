@@ -379,7 +379,7 @@ describe('accounts and imports', () => {
       scope: 'account',
       // What the snapshot routes take: Capture gzips its uploads on this word,
       // and sends live chests on the second (this site has its map database).
-      upload: { gzip: true, liveChests: true, liveObjects: true },
+      upload: { gzip: true, liveWishes: true, liveChests: true, liveObjects: true },
     })
     const bad = await SELF.fetch(`${ORIGIN}/api/genshin-accounts-public/verify-key`, {
       headers: { 'x-import-key': 'gdt_ik_wrong' },
@@ -685,6 +685,7 @@ describe('accounts and imports', () => {
     expect(plain.status).toBe(201)
     expect(((await plain.json()) as ImportResponse).upload).toEqual({
       gzip: true,
+      liveWishes: true,
       liveChests: true,
       liveObjects: true,
     })
@@ -907,7 +908,7 @@ describe('user import key', () => {
       server: null,
       dashboardUrl: `${ORIGIN}/app`,
       scope: 'user',
-      upload: { gzip: true, liveChests: true, liveObjects: true },
+      upload: { gzip: true, liveWishes: true, liveChests: true, liveObjects: true },
     })
 
     // A new key replaces the old one at once.

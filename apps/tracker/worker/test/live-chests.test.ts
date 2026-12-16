@@ -347,10 +347,11 @@ describe('POST /api/irminsul/chests: who sends', () => {
       }).then((r) => r.json() as Promise<VerifyKeyResponse>)
     expect((await verify(direct)).upload).toEqual({
       gzip: true,
+      liveWishes: true,
       liveChests: true,
       liveObjects: true,
     })
-    expect((await verify(noMap)).upload).toEqual({ gzip: true })
+    expect((await verify(noMap)).upload).toEqual({ gzip: true, liveWishes: true })
     const bearer = await signInCapture(client)
     const whoami = (transport: typeof direct) =>
       transport(`${ORIGIN}/api/irminsul/whoami`, {
@@ -359,12 +360,18 @@ describe('POST /api/irminsul/chests: who sends', () => {
       }).then((r) => r.json() as Promise<IrminsulWhoami>)
     expect((await whoami(direct)).upload).toEqual({
       gzip: true,
+      liveWishes: true,
       liveChests: true,
       liveObjects: true,
     })
-    expect((await whoami(noMap)).upload).toEqual({ gzip: true })
+    expect((await whoami(noMap)).upload).toEqual({ gzip: true, liveWishes: true })
     const imported = await upload(importKey, { seen: [seen(3, 1)] }, T)
-    expect(imported.upload).toEqual({ gzip: true, liveChests: true, liveObjects: true })
+    expect(imported.upload).toEqual({
+      gzip: true,
+      liveWishes: true,
+      liveChests: true,
+      liveObjects: true,
+    })
   })
 
   it('is limited to 20 a minute per credential, never eating the live batches budget', async () => {

@@ -5,6 +5,7 @@
 
 import type { DeviceAlerts, PresenceResponseForAccount } from './alerts'
 import { z } from 'zod'
+import type { WishLive } from './wish/live'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
 import { MAP_MARK_LIMITS } from './map-marks'
@@ -1478,15 +1479,18 @@ export interface VerifyKeyResponse {
  *   answered only where the site has its map database.
  * - `liveObjects`: the same route takes `gi_objects` beside (or instead of)
  *   `gi_chests` (gi-objects contract v1); answered where `liveChests` is.
+ * - `liveWishes`: `POST /api/wishes/live` takes wishes as they are made
+ *   (docs/plans/live-wishes.md).
  */
 export interface UploadSupport {
   gzip: true
   finalBatch?: true
   liveChests?: true
   liveObjects?: true
+  liveWishes?: true
 }
 
-export const UPLOAD_SUPPORT: UploadSupport = { gzip: true }
+export const UPLOAD_SUPPORT: UploadSupport = { gzip: true, liveWishes: true }
 
 export type ImportKeyScope = 'account' | 'user'
 
@@ -1709,6 +1713,51 @@ export const wishSiteImportRequest = z.object({
   records: z.array(wishRecordSchema).max(WISH_SITE_IMPORT_MAX_RECORDS),
 })
 
+/** Wishes per `POST /api/wishes/live`. */
+export const LIVE_WISHES_PER_REQUEST = 200
+
+/**
+ * `POST /api/wishes/live` (docs/plans/live-wishes.md). Each wish is read by
+ * `liveWishSchema` on its own: a bad one is counted, the others are kept.
+ */
+export const liveWishesRequest = z.object({
+  uid: z
+    .union([z.string(), z.number()])
+    .transform((v) => String(v))
+    .pipe(z.string().regex(/^\d{9,10}$/, 'A UID is 9 or 10 digits')),
+  wishes: z.array(z.unknown()).max(LIVE_WISHES_PER_REQUEST),
+})
+
+/**
+ * A wish as the game answered it: `time` is Unix seconds (UTC), `items` the
+ * pulled items' ids in order, `radiance` the reply's Capturing Radiance flag
+ * when it is known (Character Event only).
+ */
+export const liveWishSchema = z.object({
+  time: z.number().int().min(1_600_000_000).max(9_999_999_999),
+  gacha_type: z.literal([100, 200, 301, 302, 400, 500]),
+  items: z
+    .array(
+      z.union([
+        z.number().int().min(10_000_001).max(10_000_999),
+        z.number().int().min(11_000).max(15_999),
+      ]),
+    )
+    .min(1)
+    .max(10),
+  radiance: z.boolean().optional(),
+})
+
+export interface LiveWishesResponse {
+  accountId: number
+  /** Wishes that were new. */
+  stored: number
+  /** Wishes already held, live or in the official history. */
+  known: number
+  /** Wishes that could not be read: sending them again changes nothing. */
+  rejected: number
+}
+
 /** Highest game id held per UIGF banner type ("301" includes 400), as decimal text. */
 export type WishNewest = Record<'100' | '200' | '301' | '302' | '500', string | null>
 
@@ -1751,4 +1800,6 @@ export interface WishHistoryResponse {
   bytes: number
   /** When new pulls were last stored (Unix ms; null: no history yet). */
   updatedAt?: number | null
+  /** Wishes told live and what the game said of 5★s (wish/live.ts); absent when none. */
+  live?: WishLive
 }

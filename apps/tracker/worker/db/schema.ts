@@ -431,6 +431,19 @@ export const wishChunks = sqliteTable(
 )
 
 /**
+ * Wishes the game's replies told live and the official history does not have
+ * yet, and what those replies said of 5★ pulls (Capturing Radiance), one row
+ * per account: `@gdt/shared` encodeWishLive bytes. Written under
+ * `wish_histories.version`, like the chunks.
+ */
+export const wishLive = sqliteTable('wish_live', {
+  accountId: integer('account_id')
+    .primaryKey()
+    .references(() => genshinAccounts.id, { onDelete: 'cascade' }),
+  data: bytes('data').notNull(),
+})
+
+/**
  * Achievements marked done by hand. Captured completions come from snapshots
  * (`gi_achievements`); these cover what irminsul hasn't seen. Kept out of the
  * account's settings JSON, which rides along on every account request.

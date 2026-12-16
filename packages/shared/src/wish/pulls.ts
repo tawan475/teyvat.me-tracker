@@ -45,6 +45,13 @@ export interface WishPull {
   time: number
   gachaType: GachaType
   item: WishItem
+  /** Told live, not in the official history yet (wish/live.ts): never stored or exported. */
+  live?: true
+  /**
+   * What the game's reply to this wish said, shared by the pulls of one
+   * reply (it does not say which of them); absent when it was not seen.
+   */
+  reply?: { radiance: boolean }
 }
 
 export const REAL_ID_MIN = 10n ** 18n

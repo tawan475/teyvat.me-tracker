@@ -12,6 +12,8 @@
  *   key makes the account on import, as uploads do).
  * - `POST /import`: up to 2,000 records as the game's API lists them;
  *   merged by id, so overlap and order don't matter.
+ * - `POST /live`: wishes as the game answered them (docs/plans/
+ *   live-wishes.md), shown until the history's own records replace them.
  *
  * The website (`/api/accounts/:id/wishes`, signed in):
  * - `GET`: the stored chunks (base64; the browser decodes them), with an
@@ -25,8 +27,12 @@
  */
 
 import {
+  liveWishSchema,
+  liveWishesRequest,
   wishImportRequest,
   wishSiteImportRequest,
+  type LiveWish,
+  type LiveWishesResponse,
   type WishCursorResponse,
   type WishHistoryResponse,
   type WishImportResponse,
@@ -47,13 +53,14 @@ import {
   notifyUser,
   senderTab,
 } from '../services/live'
-import { importWishes, readWishHistory, wishCursor } from '../services/wishes'
+import { importWishes, readWishHistory, storeLiveWishes, wishCursor } from '../services/wishes'
 import { uploadBlock } from './accounts'
 
 const EMPTY_NEWEST = { '100': null, '200': null, '301': null, '302': null, '500': null }
 
 /** Bodies above this are refused before they are read (2,000 records are well under 1 MB). */
 const SYNC_BODY_LIMIT = 2 * 1024 * 1024
+const LIVE_BODY_LIMIT = 64 * 1024
 const SITE_BODY_LIMIT = 12 * 1024 * 1024
 
 function limitBody(c: Context, limit: number): void {
@@ -107,12 +114,48 @@ export const wishSync = new Hono<AppEnv>()
     const { response, changed, listener } = await importWishes(
       c.env.DB,
       account,
-      { uid: body.uid, timezone: body.timezone, records: body.records },
+      { uid: body.uid, timezone: body.timezone, records: body.records, complete: true },
       meter,
     )
     meter.report(c)
     if (changed) notifyAccount(c, listener, { type: 'wishes', accountId: account.id }, userId)
     return c.json<WishImportResponse>({ accountId: account.id, ...response })
+  })
+
+  .post('/live', async (c) => {
+    limitBody(c, LIVE_BODY_LIMIT)
+    // A budget of its own: wishes told live never make a live batch or a sync 429.
+    const owner = await uploaderOf(c, c.env.LIVE_LIMITER, 'wishes-live', true)
+    const body = await parseJson(c, liveWishesRequest)
+    const meter = new D1Meter()
+    const userId = uploaderUserId(owner)
+    const { account, uidChanged } = await uploaderAccountTaking(c.env.DB, meter, owner, body.uid)
+    // Unlike a sync this never makes an account: the login's snapshot does.
+    if (!account) throw new ApiError(404, 'no_account', 'No account for this UID yet')
+    if (uidChanged) notifyUser(c, userId, { type: 'accounts' })
+    const latest = Math.floor(Date.now() / 1000) + 3600
+    const wishes: LiveWish[] = []
+    for (const value of body.wishes) {
+      const wish = liveWishSchema.safeParse(value)
+      if (!wish.success || wish.data.time > latest) continue
+      const { time, gacha_type: type, items, radiance } = wish.data
+      const told = radiance !== undefined && (type === 301 || type === 400)
+      wishes.push([time, type, items, told ? (radiance ? 1 : 0) : null])
+    }
+    const result =
+      wishes.length > 0
+        ? await storeLiveWishes(c.env.DB, account, wishes, meter)
+        : { stored: 0, changed: false }
+    meter.report(c)
+    if (result.changed) {
+      notifyAccount(c, result.listener, { type: 'wishes', accountId: account.id }, userId)
+    }
+    return c.json<LiveWishesResponse>({
+      accountId: account.id,
+      stored: result.stored,
+      known: wishes.length - result.stored,
+      rejected: body.wishes.length - wishes.length,
+    })
   })
 
 /** ETag of an account's history: its version and when it moved (a delete starts over at 0). */
@@ -167,8 +210,9 @@ export const wishAccounts = new Hono<AppEnv>()
   .delete('/:id/wishes', async (c) => {
     const id = idParam(c, 'id')
     await loadAccount(getDb(c.env.DB), c.get('userId'), id, 'own')
-    const [chunks, , listening] = await c.env.DB.batch([
+    const [chunks, , , listening] = await c.env.DB.batch([
       c.env.DB.prepare('DELETE FROM wish_chunks WHERE account_id = ?1').bind(id),
+      c.env.DB.prepare('DELETE FROM wish_live WHERE account_id = ?1').bind(id),
       c.env.DB.prepare('DELETE FROM wish_histories WHERE account_id = ?1').bind(id),
       listenerStatement(c.env.DB, id),
     ])

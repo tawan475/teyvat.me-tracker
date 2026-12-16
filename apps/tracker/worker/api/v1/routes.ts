@@ -39,6 +39,7 @@ import {
   type WishHistoryResponse,
   type WishImportResponse,
   type WishPull,
+  withLiveWishes,
 } from '@gdt/shared'
 import { z } from 'zod'
 import bannerFile from '../../../src/data/wish-banners.json'
@@ -169,7 +170,16 @@ async function wishHistory(c: V1Context, accountId: number) {
     list.push(...decodeWishChunk(chunk.banner, bytes))
     banners.set(chunk.banner, list)
   }
-  return { notModified: false as const, etag: answer.etag, timezone: answer.data.timezone, banners }
+  // What the game said of 5★s counts; wishes without an official record stay out.
+  const all = answer.data.live
+    ? withLiveWishes(banners, answer.data.live, answer.data.timezone ?? 8, false)
+    : banners
+  return {
+    notModified: false as const,
+    etag: answer.etag,
+    timezone: answer.data.timezone,
+    banners: all,
+  }
 }
 
 const BANNER_ORDER: UigfGachaType[] = [301, 302, 500, 200, 100]

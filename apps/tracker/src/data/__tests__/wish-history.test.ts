@@ -126,6 +126,57 @@ describe('wish pity', () => {
     expect(stats.runs[0]!.fives.length).toBe(5)
   })
 
+  it("takes the game's word on Capturing Radiance over the chain", () => {
+    const fifty = (name: string) => [...filler(5), name]
+    const at = parseWishTime('2026-12-01 12:00:00')!
+    const stats = (names: string[], replies: Record<number, boolean>) => {
+      const pulls = history(301, names, at)
+      let five = 0
+      for (const [i, pull] of pulls.entries()) {
+        if (pull.item.rank !== 5) continue
+        const radiance = replies[five++]
+        if (radiance !== undefined) pulls[i] = { ...pull, reply: { radiance } }
+      }
+      const s = bannerStats(301, pulls, {
+        timezone: 8,
+        banners: banners('character', ['Furina']),
+      })
+      return { outcomes: s.fives.map((r) => r.outcome).reverse(), counter: s.radiance }
+    }
+    // Lost (1 → 2), guaranteed, then a win at 2: only the reply tells.
+    const two = [...fifty('Diluc'), ...fifty('Furina'), ...fifty('Furina')]
+    expect(stats(two, {})).toEqual({ outcomes: ['lost', 'guaranteed', 'won'], counter: 1 })
+    expect(stats(two, { 2: true })).toEqual({
+      outcomes: ['lost', 'guaranteed', 'radiance'],
+      counter: 1,
+    })
+    // At 3, a reply without the flag is a plain win.
+    const three = [
+      ...fifty('Diluc'),
+      ...fifty('Furina'),
+      ...fifty('Diluc'),
+      ...fifty('Furina'),
+      ...fifty('Furina'),
+    ]
+    expect(stats(three, {}).outcomes.at(-1)).toBe('radiance')
+    expect(stats(three, { 4: false })).toMatchObject({ counter: 2 })
+    expect(stats(three, { 4: false }).outcomes.at(-1)).toBe('won')
+    // A guaranteed 5★ never becomes one.
+    expect(stats(two, { 1: true }).outcomes[1]).toBe('guaranteed')
+  })
+
+  it('gives a reply with two 5★s one Radiance, the first 50/50 won', () => {
+    const at = parseWishTime('2026-12-01 12:00:00')!
+    const pulls = history(301, ['Furina', 'Furina'], at)
+    const reply = { radiance: true }
+    const both = pulls.map((p) => ({ ...p, reply }))
+    const stats = bannerStats(301, both, {
+      timezone: 8,
+      banners: banners('character', ['Furina']),
+    })
+    expect(stats.fives.map((r) => r.outcome).reverse()).toEqual(['radiance', 'won'])
+  })
+
   it('marks the 50/50 after two losses since 5.0 as Capturing Radiance', () => {
     const fifty = (name: string) => [...filler(5), name]
     const pulls = history(301, [

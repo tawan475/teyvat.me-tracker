@@ -191,7 +191,10 @@ async function importFile() {
   }
 }
 
-const pulls = computed(() => (props.history ? [...props.history.banners.values()].flat() : []))
+/** The official records: a pull told live has no record to export yet. */
+const pulls = computed(() =>
+  props.history ? [...props.history.banners.values()].flat().filter((p) => !p.live) : [],
+)
 
 /** The history as a UIGF file, for its size in the Data row. */
 function uigfText(): string {

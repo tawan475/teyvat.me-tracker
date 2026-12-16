@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { EventBanner, PullRow } from '@/data/wish-history'
 import { t } from '@/i18n'
 import { formatNumber } from '@/lib/format'
-import { bannerTitle } from '@/data/wish-banner-names'
-import { bannerArt, bannerArtFallback, bannerCardNumbers } from './banner-card'
+import { bannerCardNumbers } from './banner-card'
+import BannerArts from './BannerArts.vue'
 import { OUTCOME_STYLE, outcomeLabel } from './wish-labels'
 
 /**
  * An opened banner's numbers (paimon.moe's banner popup, the user's ask):
- * the banner's official art (both banners of a double run), the wishes made
+ * the banner's official art (BannerArts), the wishes made
  * on it and what they were worth, the rarity table (5★, 4★ by characters
  * and weapons: count, share of the run, average pity) and the 5★ 50/50s.
  * (Sharing it as a card is the row's button, WishBannerHistory.)
@@ -21,34 +21,6 @@ const props = defineProps<{
 }>()
 
 const numbers = computed(() => bannerCardNumbers(props.pulls, props.rolls))
-const arts = computed(() => {
-  const b = props.banner
-  const second = b.kind === 'character' && b.name400
-  // '' = art gi-cdn doesn't have yet: left out, like art that fails.
-  return [
-    {
-      src: bannerArt(b),
-      alt: b.kind === 'weapon' ? t('wishes.banners.weapon.title') : bannerTitle(b.name),
-    },
-    ...(second ? [{ src: bannerArt(b, true), alt: bannerTitle(b.name400) }] : []),
-  ].filter((art) => art.src)
-})
-/** Art that failed to load (a banner the CDN doesn't have yet) is left out. */
-const failed = ref<ReadonlySet<string>>(new Set())
-/**
- * The language's art that failed shows the English one instead (`@error`);
- * English failing leaves the art out.
- */
-function fail(event: Event, src: string) {
-  const img = event.target as HTMLImageElement
-  const english = bannerArtFallback(img.src)
-  if (english) {
-    // The English art loads in this <img>: it shows the loading look again (lib/image-loading).
-    delete img.dataset.loaded
-    img.src = english
-  } else failed.value = new Set([...failed.value, src])
-}
-
 const pct = (share: number) => `${(share * 100).toFixed(1)}%`
 const avg = (n: number, count: number) => (count ? n.toFixed(1) : '—')
 const rows = computed(() => {
@@ -70,26 +42,7 @@ const OUTCOMES = ['won', 'lost', 'guaranteed', 'radiance'] as const
 
 <template>
   <div class="flex flex-wrap gap-4">
-    <div class="flex min-w-0 flex-[1_1_22rem] flex-wrap gap-3">
-      <template v-for="art in arts" :key="art.src">
-        <!-- The art opens in its own tab (the user's ask, 2026-11-04). -->
-        <a
-          v-if="!failed.has(art.src)"
-          :href="art.src"
-          target="_blank"
-          rel="noopener"
-          :title="art.alt"
-          class="aspect-[16/9] min-w-0 flex-[1_1_16rem] overflow-hidden rounded-xl shadow-sm"
-        >
-          <img
-            :src="art.src"
-            :alt="art.alt"
-            class="size-full object-cover object-left"
-            @error="fail($event, art.src)"
-          />
-        </a>
-      </template>
-    </div>
+    <BannerArts :banner="banner" class="flex-[1_1_22rem]" />
     <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-3">
       <div class="flex flex-wrap items-end gap-x-6 gap-y-2">
         <span class="flex flex-col">

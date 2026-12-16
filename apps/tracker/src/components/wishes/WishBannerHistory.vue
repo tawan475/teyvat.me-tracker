@@ -36,6 +36,7 @@ import { formatNumber } from '@/lib/format'
 import { normalizeSearch } from '@/lib/search'
 import { pageNow, useAccountLink, useTravel } from '@/views/account/context'
 import { readStorage, writeStorage } from '@/lib/storage'
+import BannerArts from './BannerArts.vue'
 import BannerRunStats from './BannerRunStats.vue'
 import BannerShareModal from './BannerShareModal.vue'
 import { loadBannerFile } from './use-wish-stats'
@@ -408,37 +409,43 @@ const outcomes = (row: BannerHistoryRow) => {
           />
           <WishTable :rows="pullsOf(row)" :banner="banner" embedded class="m-3" />
         </template>
-        <!-- A banner without wishes (an upcoming one too): every featured item, each opening its page. -->
-        <div v-else-if="expanded.has(rowKey(row))" class="flex flex-col gap-4 px-4 py-4">
-          <section
-            v-for="part in [
-              { label: $t('wishes.history.featuredFive'), keys: row.banner.featured5 },
-              { label: $t('wishes.history.fours'), keys: row.banner.featured4 },
-            ]"
-            v-show="part.keys.length > 0"
-            :key="part.label"
-          >
-            <h3 class="mb-2 text-xs font-medium text-text-muted">{{ part.label }}</h3>
-            <ul
-              class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-2"
-              :aria-label="part.label"
+        <!--
+          A banner without wishes (an upcoming one too): its art, as an opened run shows it
+          (the user's ask, 2026-12-16), and every featured item, each opening its page.
+        -->
+        <div v-else-if="expanded.has(rowKey(row))" class="flex flex-wrap gap-4 px-4 py-4">
+          <BannerArts :banner="row.banner" class="flex-[1_1_22rem]" />
+          <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
+            <section
+              v-for="part in [
+                { label: $t('wishes.history.featuredFive'), keys: row.banner.featured5 },
+                { label: $t('wishes.history.fours'), keys: row.banner.featured4 },
+              ]"
+              v-show="part.keys.length > 0"
+              :key="part.label"
             >
-              <li v-for="key in part.keys" :key="key" class="min-w-0">
-                <RouterLink
-                  :to="itemPage(key)"
-                  class="flex min-w-0 items-center gap-2 rounded-lg border border-border-default bg-surface-sunken px-2 py-1.5 text-sm transition-colors hover:bg-surface-overlay"
-                >
-                  <GameIcon
-                    :src="iconOf(key)"
-                    :name="nameOf(key)"
-                    :rarity="rarityOf(key)"
-                    size="sm"
-                  />
-                  <span class="truncate">{{ nameOf(key) }}</span>
-                </RouterLink>
-              </li>
-            </ul>
-          </section>
+              <h3 class="mb-2 text-xs font-medium text-text-muted">{{ part.label }}</h3>
+              <ul
+                class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-2"
+                :aria-label="part.label"
+              >
+                <li v-for="key in part.keys" :key="key" class="min-w-0">
+                  <RouterLink
+                    :to="itemPage(key)"
+                    class="flex min-w-0 items-center gap-2 rounded-lg border border-border-default bg-surface-sunken px-2 py-1.5 text-sm transition-colors hover:bg-surface-overlay"
+                  >
+                    <GameIcon
+                      :src="iconOf(key)"
+                      :name="nameOf(key)"
+                      :rarity="rarityOf(key)"
+                      size="sm"
+                    />
+                    <span class="truncate">{{ nameOf(key) }}</span>
+                  </RouterLink>
+                </li>
+              </ul>
+            </section>
+          </div>
         </div>
       </article>
     </section>

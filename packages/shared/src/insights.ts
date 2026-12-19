@@ -8,7 +8,7 @@
  * minutes (README "Staff insights"). No zod: types and small pure helpers.
  */
 
-import type { GenshinServer } from './api'
+import type { GenshinServer } from './constants'
 import type { DayCount } from './staff'
 
 export const INSIGHT_TABS = ['all', 'people', 'retention', 'features', 'uploads'] as const

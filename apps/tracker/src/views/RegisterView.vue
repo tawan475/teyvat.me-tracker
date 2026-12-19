@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { isAppPath } from '@gdt/shared/oauth'
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
-  appPath,
   emailSchema,
   usernameSchema,
   type SignupMode,
@@ -24,9 +24,7 @@ const session = useSession()
 const router = useRouter()
 const route = useRoute()
 /** Back to irminsul's /link (or another app page) after signing up, when sign-in sent us here. */
-const next = computed(() =>
-  appPath.safeParse(route.query.next).success ? (route.query.next as string) : undefined,
-)
+const next = computed(() => (isAppPath(route.query.next) ? route.query.next : undefined))
 
 const username = ref('')
 const email = ref('')

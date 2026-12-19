@@ -30,7 +30,7 @@ import {
   type FarmPlan,
   type TodayPlan,
 } from '@gdt/game-data/planner-estimate'
-import { loadPlanner } from '@gdt/game-data'
+import { loadPlanner } from '@gdt/game-data/planner'
 import { loadDropRates } from '@gdt/game-data/drops'
 import type {
   AccountResponse,

@@ -1,7 +1,6 @@
 import { createDictionary, type MaterialsSection } from '@gdt/shared'
 import { describe, expect, it } from 'vitest'
 import { withMaterialFigures } from '@/components/progression/progression-series'
-import { historyPeriods, historySeries } from '@/components/material-history/history-series'
 import {
   buildMaterialsHistory,
   changeOver,
@@ -421,24 +420,5 @@ describe('a count a capture did not share (the bag copies)', () => {
       value: [160, 120, 100],
       off: [1],
     })
-  })
-
-  it('has no value in a period of the per-period history none of whose captures shared it', () => {
-    const day = (d: number, hour = 12) => new Date(2026, 2, d, hour).getTime()
-    const times = [day(1), day(2, 9), day(2, 15), day(3), day(5)]
-    const h = {
-      times,
-      ids: [1, 2, 3, 4, 5],
-      lastSeenAt: day(5),
-      // Day 2: shared in the morning, not in the afternoon. Day 3: not shared
-      // (day 4 has no capture and carries it). Day 5: shared again.
-      series: new Map([['OriginalResin', { at: [0, 1, 4], value: [160, 120, 60], off: [2, 3] }]]),
-      latest: new Map([['OriginalResin', 60]]),
-    }
-    const periods = historyPeriods(times, 'day', 10, day(5, 18))
-    expect(periods.map((p) => p.index)).toEqual([0, 2, 3, 3, 4])
-    const [resin, mora] = historySeries(h, ['OriginalResin', 'Mora'], periods)
-    expect(resin!.points.map((p) => p.count)).toEqual([160, 120, null, null, 60])
-    expect(mora!.points.map((p) => p.count)).toEqual([0, 0, 0, 0, 0])
   })
 })

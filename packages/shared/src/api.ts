@@ -8,6 +8,15 @@ import { z } from 'zod'
 import type { WishLive } from './wish/live'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password'
 import { ALL_PARTS_NOTE, OFF_SECTIONS, REMOVABLE_PARTS, type RemovablePart } from './off'
+import {
+  ARTIFACT_SLOT_KEYS,
+  ELEMENT_KEYS,
+  GENSHIN_SERVERS,
+  REMOVE_PART_WORD,
+  WEAPON_TYPE_KEYS,
+  WISH_SITE_IMPORT_MAX_RECORDS,
+  type GenshinServer,
+} from './constants'
 import { MAP_MARK_LIMITS } from './map-marks'
 import {
   MAP_REPORT_LIMITS,
@@ -27,7 +36,7 @@ import {
   TAB_BAR_MAX,
   TAB_BAR_MIN,
 } from './settings'
-import type { OAuthProvider } from './oauth'
+import { isAppPath, type OAuthProvider } from './oauth'
 import type {
   AccountSettings,
   DeltaChange,
@@ -122,11 +131,7 @@ export { OAUTH_PROVIDERS, OAUTH_PROVIDER_LABELS, type OAuthProvider } from './oa
  * Where a sign-in may land afterwards: a path inside the app, or irminsul's
  * consent page (/link), printable ASCII only.
  */
-export const appPath = z
-  .string()
-  // /link carries irminsul's query, its PC name percent-encoded (up to ~600).
-  .max(2048)
-  .regex(/^\/(?:app|link)(?:[/?#][!-~]*)?$/)
+export const appPath = z.string().refine(isAppPath, 'Not a page of the app')
 
 /**
  * `POST /api/auth/oauth/:provider/start`: sign in (linking from Settings is
@@ -146,27 +151,6 @@ export const oauthRegisterRequest = z.object({
   /** As `registerRequest.guest`. */
   guest: z.boolean().optional(),
 })
-
-export const GENSHIN_SERVERS = ['AMERICA', 'EUROPE', 'ASIA', 'SAR'] as const
-export type GenshinServer = (typeof GENSHIN_SERVERS)[number]
-
-const REGION_DIGIT: Record<string, GenshinServer> = {
-  '6': 'AMERICA',
-  '7': 'EUROPE',
-  '8': 'ASIA',
-  '9': 'SAR',
-}
-
-/**
- * The server a UID belongs to. Nine-digit UIDs lead with the region digit;
- * ten-digit ones (a region that ran out of nine) are 1 and then it, so
- * 18xxxxxxxx is Asia. China's (1, 2, 5) and anything else: null.
- */
-export function serverFromUid(uid: string): GenshinServer | null {
-  if (!/^\d{9,10}$/.test(uid)) return null
-  const digit = uid.length === 10 ? (uid[0] === '1' ? uid[1]! : '') : uid[0]!
-  return REGION_DIGIT[digit] ?? null
-}
 
 export const accountInput = z.object({
   name: z.string().trim().max(64).nullable().optional(),
@@ -232,9 +216,6 @@ export interface PartCountResponse {
   /** Chests in the account's chest store (`chests` only: it is in no snapshot). */
   records?: number
 }
-
-/** The word typed to confirm a removal (English in every language). */
-export const REMOVE_PART_WORD = 'REMOVE'
 
 export const removePartRequest = z
   .object({
@@ -608,9 +589,6 @@ const goalNote = z.string().max(1000)
  */
 const goalPriority = z.number().int().min(0).max(100_000)
 
-/** Artifact slots in GOOD's order (`slotKey`). */
-export const ARTIFACT_SLOT_KEYS = ['flower', 'plume', 'sands', 'goblet', 'circlet'] as const
-
 /** A GOOD stat key ("atk_", "enerRech_", "pyro_dmg_"). */
 const statKeySchema = z.string().regex(/^[A-Za-z_]{1,32}$/, 'Not a stat key')
 const mainStats = z.array(statKeySchema).max(16)
@@ -662,9 +640,6 @@ export const characterTarget = z.object({
    */
   unset: z.literal(true).optional(),
 })
-
-export const ELEMENT_KEYS = ['Anemo', 'Geo', 'Electro', 'Dendro', 'Hydro', 'Pyro', 'Cryo'] as const
-export const WEAPON_TYPE_KEYS = ['sword', 'claymore', 'polearm', 'catalyst', 'bow'] as const
 
 /**
  * A custom character's or weapon's picture: an https address the browser
@@ -1208,8 +1183,6 @@ export type AccountRole = 'viewer' | 'editor'
 export type AccountAccess = 'owner' | AccountRole
 
 export const ACCOUNT_ROLES = ['viewer', 'editor'] as const
-/** Members an account may have (pending invites included). */
-export const ACCOUNT_MEMBER_LIMIT = 8
 
 /** `POST /api/accounts/:id/members`: invite by exact username. */
 export const accountInvite = z.object({
@@ -1393,13 +1366,6 @@ export interface LiveJournalResponse {
 export interface LivePointsResponse {
   points: { at: number; figures: SnapshotSummary }[]
 }
-
-/**
- * The close code of a live socket whose session was ended (that device was
- * signed out, or every device): the page checks its session with a refresh
- * and reconnects only if that works.
- */
-export const LIVE_SESSION_ENDED_CLOSE = 4003
 
 /** Where an account's open live journal stands (the live `hello`). */
 export interface LiveJournalMark {
@@ -1667,8 +1633,6 @@ export interface PlannerTasksResponse {
 
 /** Records per `POST /api/wishes/import` (irminsul chunks above it). */
 export const WISH_IMPORT_MAX_RECORDS = 2_000
-/** Records per website import request (`POST /api/accounts/:id/wishes/import`). */
-export const WISH_SITE_IMPORT_MAX_RECORDS = 20_000
 
 const wishText = (max: number) =>
   z

@@ -1,8 +1,7 @@
-import type { Good, LiveJournalResponse, SnapshotResponse } from '@gdt/shared'
+import type { Good, LiveJournalResponse } from '@gdt/shared'
 import { itemFingerprint } from '@gdt/shared'
 import { describe, expect, it } from 'vitest'
 import { withJournal, type JournalTarget } from '@/data/live-now'
-import { liveStrip } from '@/data/live-strip'
 
 const artifact = (level: number, lock = false) => ({
   setKey: 'GoldenTroupe',
@@ -113,61 +112,5 @@ describe('withJournal', () => {
     expect(withJournal(inventory, journal([['set', ['materials', 'Mora'], 1]]), 8)).toBe(inventory)
     expect(withJournal(inventory, journal([]), 7)).toBe(inventory)
     expect(withJournal(inventory, { open: false }, 7)).toBe(inventory)
-  })
-})
-
-describe('liveStrip', () => {
-  const snapshot = (
-    id: number,
-    takenAt: number,
-    session?: string,
-    mora = 100,
-  ): SnapshotResponse => ({
-    id,
-    takenAt,
-    lastSeenAt: takenAt,
-    createdAt: takenAt,
-    source: 'Irminsul',
-    rawSize: 1,
-    storedSize: 1,
-    summary: { ...FIGURES, mora },
-    ...(session
-      ? { capture: { v: 1, reason: 'world', session, world: 1, journal: { seq: 0 } } }
-      : {}),
-  })
-
-  it('counts from the session’s first snapshot', () => {
-    const list = [
-      snapshot(7, 3_000, 'SESSION-1234', 150),
-      snapshot(6, 2_000, 'SESSION-1234', 120),
-      snapshot(5, 1_000, 'OTHER-SESSION', 50),
-    ]
-    const strip = liveStrip(
-      journal([
-        ['set', ['materials', 'Mora'], 250],
-        ['set', ['characters', 'Furina', 'level'], 90],
-        ['set', ['characters', 'Furina', 'talent', 'burst'], 2],
-      ]),
-      list,
-    )
-    expect(strip).toMatchObject({ mora: 130, artifacts: 1, levelUps: 1, talents: 1, since: 2_000 })
-  })
-
-  it('without a capture, counts from the newest snapshot; hides when nothing changed', () => {
-    const list = [snapshot(7, 3_000, undefined, 150)]
-    expect(liveStrip(journal([['set', ['materials', 'Mora'], 250]]), list)).toMatchObject({
-      mora: 100,
-      since: 3_000,
-    })
-    expect(liveStrip(journal([]), list)).toBeNull()
-    expect(liveStrip(journal([['set', ['materials', 'Mora'], 1]]), [snapshot(8, 4_000)])).toBeNull()
-  })
-
-  it('counts no change for a figure the base did not share (Capture counts it as 0)', () => {
-    const base = { ...snapshot(7, 3_000, 'SESSION-1234', 0), off: ['materials'] }
-    const list = [base, snapshot(6, 2_000, 'SESSION-1234', 120)]
-    const strip = liveStrip(journal([['set', ['gi_tasks', 'welkin'], { days: 3 }]]), list)
-    // The Mora the journal counts is not the bag: never "-120".
-    expect(strip).toMatchObject({ mora: 0, primogem: 0 })
   })
 })

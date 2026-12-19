@@ -10,13 +10,13 @@
 
 import { z } from 'zod'
 import { usernameSchema } from './api'
+import type { GenshinServer } from './constants'
 import { domainEventList, type DomainEventWindow } from './domain-events'
 import type { EventsSyncStatus } from './notices'
 import { PERMISSION_NODES, SIGNUP_MODES, STAFF_BULK_MAX, type SignupMode } from './permissions'
 import type { ApiLimitsOverride, ApiTier } from './public-api'
 import type {
   AccountResponse,
-  GenshinServer,
   IdentityResponse,
   OAuthProvider,
   SessionResponse,

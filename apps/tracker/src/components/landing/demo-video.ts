@@ -24,7 +24,7 @@ export interface DemoVideo {
 export const DEMO_VIDEOS: Readonly<Record<DemoPlatform, DemoVideo>> = {
   pc: {
     src: '/landing/demo-pc.mp4',
-    poster: '/landing/demo-pc-poster.jpg',
+    poster: '/landing/demo-pc-poster.webp',
     duration: 41.77,
     chapters: [
       { key: 'start', at: 0 },
@@ -36,7 +36,7 @@ export const DEMO_VIDEOS: Readonly<Record<DemoPlatform, DemoVideo>> = {
   },
   android: {
     src: '/landing/demo-android.mp4',
-    poster: '/landing/demo-android-poster.jpg',
+    poster: '/landing/demo-android-poster.webp',
     duration: 25.63,
     chapters: [
       { key: 'startCapture', at: 0 },

@@ -211,8 +211,6 @@ export default defineConfig(({ command }) => ({
       'zod',
       'fflate',
       'chart.js',
-      'chartjs-plugin-zoom',
-      'vue-chartjs',
       '@vueuse/core',
       'vue-i18n',
     ],
@@ -222,6 +220,18 @@ export default defineConfig(({ command }) => ({
     exclude: ['@gdt/game-data'],
   },
   environments: {
+    // The Worker (its name in wrangler.jsonc, underscored). Vite leaves server builds
+    // as written, and wrangler uploads this file as it is: 2.1 MB with every comment.
+    // Names stay, so a production stack trace still says where it was.
+    genshin_data_tracker: {
+      build: {
+        rolldownOptions: {
+          output: {
+            minify: { compress: true, mangle: false, codegen: { removeWhitespace: true } },
+          },
+        },
+      },
+    },
     client: {
       build: {
         rolldownOptions: {

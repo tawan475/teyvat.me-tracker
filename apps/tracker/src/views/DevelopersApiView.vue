@@ -7,7 +7,7 @@ import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingNav from '@/components/landing/LandingNav.vue'
 import AppearanceControls from '@/components/settings/AppearanceControls.vue'
 import UiModal from '@/components/ui/UiModal.vue'
-import { copyText } from '@/data/import-setup'
+import { copyText } from '@/lib/clipboard'
 import '@/components/landing/landing.css'
 
 /**

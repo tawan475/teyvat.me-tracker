@@ -1,5 +1,6 @@
 export * from './capture'
 export * from './delta'
+export * from './delta-schema'
 export * from './storage'
 export * from './push'
 export * from './attach'

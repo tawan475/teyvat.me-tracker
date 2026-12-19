@@ -7,7 +7,8 @@
  * No zod here: types and small pure helpers.
  */
 
-import type { GenshinServer, StorageSplit } from './api'
+import type { StorageSplit } from './api'
+import type { GenshinServer } from './constants'
 import type { DayCount } from './staff'
 
 /** A Capture is "running" while its sign-in was renewed this recently (it renews every 15 minutes). */

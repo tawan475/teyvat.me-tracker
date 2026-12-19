@@ -40,7 +40,7 @@ import UiModal from '@/components/ui/UiModal.vue'
 import UiPanel from '@/components/ui/UiPanel.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 import { loadCapturedCollections } from '@/data/collections'
-import { copyText } from '@/data/import-setup'
+import { copyText } from '@/lib/clipboard'
 import {
   loadAreaPlaces,
   loadExploreAreas,

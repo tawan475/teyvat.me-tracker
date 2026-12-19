@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { appPath } from '@gdt/shared'
+import { isAppPath } from '@gdt/shared/oauth'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { KeyRound } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
@@ -50,9 +50,7 @@ const passkeys = ref(false)
 const passkeyBusy = ref(false)
 
 /** Where to go after signing in: a page of the app, or irminsul's /link (the server checks it the same way). */
-const next = computed(() =>
-  appPath.safeParse(route.query.next).success ? (route.query.next as string) : undefined,
-)
+const next = computed(() => (isAppPath(route.query.next) ? route.query.next : undefined))
 
 /** `?link=discord`: from "I have an account" on /oauth; signing in also links that account. */
 const linking = computed(() => (isProvider(route.query.link) ? route.query.link : null))

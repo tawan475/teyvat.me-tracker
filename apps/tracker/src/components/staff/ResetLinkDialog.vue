@@ -10,7 +10,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 import { api } from '@/api'
-import { copyText } from '@/data/import-setup'
+import { copyText } from '@/lib/clipboard'
 import { formatDateTime } from '@/lib/format'
 import UserLink from './UserLink.vue'
 

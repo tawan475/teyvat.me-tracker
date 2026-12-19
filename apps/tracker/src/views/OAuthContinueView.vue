@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { appPath, usernameSchema, type OAuthPendingResponse } from '@gdt/shared'
+import { isAppPath } from '@gdt/shared/oauth'
+import { usernameSchema, type OAuthPendingResponse } from '@gdt/shared'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { TimerOff } from 'lucide-vue-next'
@@ -27,7 +28,7 @@ const pending = ref<OAuthPendingResponse | null>(null)
 /** Where the sign-in was going (irminsul's /link, a deep link), checked again here. */
 const next = computed(() => {
   const path = pending.value?.next
-  return appPath.safeParse(path).success ? (path as string) : undefined
+  return isAppPath(path) ? path : undefined
 })
 const gone = ref(false)
 const username = ref('')

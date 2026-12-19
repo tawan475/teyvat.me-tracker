@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { Check, Copy } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
-import { copyText } from '@/data/import-setup'
+import { copyText } from '@/lib/clipboard'
 import { t } from '@/i18n'
 import { useFeedback } from '@/stores/feedback'
 

@@ -46,8 +46,10 @@ export default defineConfig(async () => {
       setupFiles: ['./worker/test/setup.ts'],
       // Many worker tests sign users up and in, and each password hash is
       // ~200 ms of Argon2id: on a busy machine a test of several logins and
-      // imports passed alone but crossed the 5 s default in a full run.
-      testTimeout: 20_000,
+      // imports passed alone but crossed the 5 s default in a full run. GitHub's
+      // runners stall at times: on 2026-12-19 a file that takes 5 s took 71 there
+      // and stopped a deploy, while the same commit passed beside it.
+      testTimeout: process.env.CI ? 60_000 : 20_000,
     },
   }
 })

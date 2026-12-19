@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { Funnel, Search, X } from 'lucide-vue-next'
+import { Funnel, Import, Search, X } from 'lucide-vue-next'
 import FilterChip from '@/components/ui/FilterChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
@@ -25,7 +25,8 @@ import { locale } from '@/i18n/locale'
 /**
  * The rail's flyout (design G2), also the phone sheet's body (H-phone):
  * one kind group's tiles in two columns (the game's mark, name, count),
- * "All", Hide found, Track left and the group's found count; or, for Search, the search
+ * "All", Hide found, Track left and the group's found count, and under them the
+ * import of a player's own HoYoLAB marks (`importable`); or, for Search, the search
  * field and its results. `closable` adds the × (the desktop flyout).
  * Counts are the page's, taken over the points it passes (the region
  * filter narrows them there). While a filter is on, `only` names it on an
@@ -100,6 +101,8 @@ const props = defineProps<{
   failed?: boolean
   /** The open marker group's bulk mark; null hides its button (read only, or no group). */
   bulk?: BulkMark | null
+  /** The map's marks can be changed here, so HoYoLAB's can be imported. */
+  importable?: boolean
 }>()
 const query = defineModel<string>('query', { default: '' })
 const emit = defineEmits<{
@@ -617,13 +620,6 @@ watch(() => !props.group && !props.markerGroup, focusField)
             {{ $t('map.bulk.cancel') }}
           </UiButton>
         </div>
-        <button
-          type="button"
-          class="justify-self-start text-xs font-medium text-accent-text underline-offset-2 hover:underline"
-          @click="emit('import')"
-        >
-          {{ $t('map.import.link') }}
-        </button>
       </template>
     </div>
 
@@ -668,6 +664,17 @@ watch(() => !props.group && !props.markerGroup, focusField)
         @click="toggleBulk"
       >
         {{ $t('map.bulk.button') }}
+      </UiButton>
+      <!-- In words in every category (the user's pick): nothing has to be switched on first. -->
+      <UiButton
+        v-if="importable && (group || markerGroup)"
+        variant="secondary"
+        class="w-full"
+        aria-haspopup="dialog"
+        @click="emit('import')"
+      >
+        <Import class="size-4 shrink-0" aria-hidden="true" />
+        {{ $t('map.import.title') }}
       </UiButton>
     </div>
   </div>

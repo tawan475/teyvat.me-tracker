@@ -201,7 +201,6 @@
     "restoreFailed": "Could not restore"
   },
   "import": {
-    "link": "or import your marks from HoYoLAB's map",
     "title": "Import from HoYoLAB's map",
     "steps": "Sign in at hoyolab.com first; open each link; save the page (Ctrl+S) or copy all its text. Then drop the files here or paste the text.",
     "drop": "Drop the saved files here",

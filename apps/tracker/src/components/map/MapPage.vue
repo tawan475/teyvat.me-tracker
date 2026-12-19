@@ -2493,6 +2493,7 @@ watch(
                 :kind-more="Math.max(0, kindsFound.length - kindResults.length)"
                 :failed="markersFailed"
                 :bulk="railBulk"
+                :importable="marks.canMark.value"
                 closable
                 @kind="toggleKind"
                 @all="setKinds"
@@ -2681,6 +2682,7 @@ watch(
         :kind-more="Math.max(0, kindsFound.length - kindResults.length)"
         :failed="markersFailed"
         :bulk="sheetBulk"
+        :importable="marks.canMark.value"
         @kind="toggleKind"
         @all="setKinds"
         @none="clearKinds"

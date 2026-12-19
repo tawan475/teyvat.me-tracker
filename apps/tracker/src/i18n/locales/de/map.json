@@ -201,7 +201,6 @@
     "restoreFailed": "Wiederherstellen fehlgeschlagen"
   },
   "import": {
-    "link": "oder deine Markierungen von HoYoLABs Karte importieren",
     "title": "Von HoYoLABs Karte importieren",
     "steps": "Melde dich zuerst auf hoyolab.com an; öffne jeden Link; speichere die Seite (Strg+S) oder kopiere ihren ganzen Text. Lege dann die Dateien hier ab oder füge den Text ein.",
     "drop": "Gespeicherte Dateien hier ablegen",

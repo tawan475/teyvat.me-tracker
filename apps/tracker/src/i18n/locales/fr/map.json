@@ -201,7 +201,6 @@
     "restoreFailed": "Rétablissement impossible"
   },
   "import": {
-    "link": "ou importez vos marques depuis la carte de HoYoLAB",
     "title": "Importer depuis la carte de HoYoLAB",
     "steps": "Connectez-vous d’abord sur hoyolab.com ; ouvrez chaque lien ; enregistrez la page (Ctrl+S) ou copiez tout son texte. Déposez ensuite les fichiers ici ou collez le texte.",
     "drop": "Déposez ici les fichiers enregistrés",

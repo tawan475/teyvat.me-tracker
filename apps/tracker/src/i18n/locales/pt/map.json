@@ -201,7 +201,6 @@
     "restoreFailed": "Não foi possível restaurar"
   },
   "import": {
-    "link": "ou importe suas marcas do mapa do HoYoLAB",
     "title": "Importar do mapa do HoYoLAB",
     "steps": "Primeiro entre em hoyolab.com; abra cada link; salve a página (Ctrl+S) ou copie todo o texto. Depois solte os arquivos aqui ou cole o texto.",
     "drop": "Solte aqui os arquivos salvos",

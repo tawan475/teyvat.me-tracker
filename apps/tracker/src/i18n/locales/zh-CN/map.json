@@ -201,7 +201,6 @@
     "restoreFailed": "恢复失败"
   },
   "import": {
-    "link": "或从 HoYoLAB 地图导入你的标记",
     "title": "从 HoYoLAB 地图导入",
     "steps": "先在 hoyolab.com 登录；打开每个链接；保存页面（Ctrl+S）或复制其全部文字。然后把文件拖到这里或粘贴文字。",
     "drop": "把保存的文件拖到这里",

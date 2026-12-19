@@ -201,7 +201,6 @@
     "restoreFailed": "Ripristino non riuscito"
   },
   "import": {
-    "link": "oppure importa i tuoi segni dalla mappa di HoYoLAB",
     "title": "Importa dalla mappa di HoYoLAB",
     "steps": "Prima accedi su hoyolab.com; apri ogni link; salva la pagina (Ctrl+S) o copia tutto il testo. Poi trascina qui i file o incolla il testo.",
     "drop": "Trascina qui i file salvati",

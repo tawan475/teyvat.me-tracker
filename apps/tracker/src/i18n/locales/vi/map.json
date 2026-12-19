@@ -201,7 +201,6 @@
     "restoreFailed": "Không khôi phục được"
   },
   "import": {
-    "link": "hoặc nhập đánh dấu của bạn từ bản đồ HoYoLAB",
     "title": "Nhập từ bản đồ HoYoLAB",
     "steps": "Đăng nhập hoyolab.com trước; mở từng liên kết; lưu trang (Ctrl+S) hoặc sao chép toàn bộ chữ. Sau đó thả tệp vào đây hoặc dán chữ.",
     "drop": "Thả các tệp đã lưu vào đây",

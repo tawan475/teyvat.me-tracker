@@ -201,7 +201,6 @@
     "restoreFailed": "Geri getirilemedi"
   },
   "import": {
-    "link": "ya da işaretlerini HoYoLAB haritasından içe aktar",
     "title": "HoYoLAB haritasından içe aktar",
     "steps": "Önce hoyolab.com'da oturum aç; her bağlantıyı aç; sayfayı kaydet (Ctrl+S) ya da tüm metnini kopyala. Sonra dosyaları buraya bırak ya da metni yapıştır.",
     "drop": "Kaydedilen dosyaları buraya bırak",

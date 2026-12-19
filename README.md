@@ -1216,7 +1216,7 @@ admin:pool --rebuild --apply` once. Run the same command after any change to
 `POOL_MAX_AMOUNT` (each changes what a row adds, and the stored sums were made
 with the old one), and after a rollback.
 
-**Importing a player's HoYoLAB marks.** The bulk mark's confirm box links a
+**Importing a player's HoYoLAB marks.** A row at the foot of every category opens a
 dialog (`components/map/MapMarksImportDialog.vue`): the player, signed in at
 hoyolab.com, opens one link per HoYoLAB map, saves or copies what it shows and
 drops or pastes it here. The browser reads it (`src/data/map-marks-import.ts`:

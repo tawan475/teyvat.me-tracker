@@ -201,7 +201,6 @@
     "restoreFailed": "還原失敗"
   },
   "import": {
-    "link": "或從 HoYoLAB 地圖匯入你的標記",
     "title": "從 HoYoLAB 地圖匯入",
     "steps": "先在 hoyolab.com 登入；開啟每個連結；儲存頁面（Ctrl+S）或複製其全部文字。然後把檔案拖到這裡或貼上文字。",
     "drop": "把儲存的檔案拖到這裡",

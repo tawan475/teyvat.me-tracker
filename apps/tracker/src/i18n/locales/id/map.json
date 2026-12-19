@@ -201,7 +201,6 @@
     "restoreFailed": "Gagal memulihkan"
   },
   "import": {
-    "link": "atau impor tandamu dari peta HoYoLAB",
     "title": "Impor dari peta HoYoLAB",
     "steps": "Masuk di hoyolab.com dulu; buka setiap tautan; simpan halamannya (Ctrl+S) atau salin semua teksnya. Lalu letakkan berkasnya di sini atau tempel teksnya.",
     "drop": "Letakkan berkas yang disimpan di sini",

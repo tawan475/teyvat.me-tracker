@@ -16,6 +16,8 @@ export interface ProfileArt {
   nameCards: ReadonlyMap<number, string>
   /** Profile picture id → its icon's game name. */
   avatars: ReadonlyMap<number, string>
+  /** Character (10000005) or outfit (200501) id → the icon of the picture it comes with. */
+  looks: ReadonlyMap<number, string>
   /** Profile frame id → its icon's game name. */
   frames: ReadonlyMap<number, string>
 }
@@ -34,6 +36,13 @@ export function loadProfileArt(): Promise<ProfileArt> {
       arLevels: data.arLevels,
       nameCards: pictures,
       avatars: icons(data.profilePictures),
+      looks: new Map(
+        data.profilePictures.flatMap((r) =>
+          typeof r.look === 'number' && r.look && typeof r.icon === 'string' && r.icon
+            ? [[r.look, r.icon] as const]
+            : [],
+        ),
+      ),
       frames: icons(data.profileFrames),
     }
   })
@@ -65,7 +74,12 @@ export function buildProfileCard(
 ): ProfileCard {
   const picture = player?.nameCard ? data?.nameCards.get(player.nameCard) : undefined
   const pfp = player?.profilePicture
-  const avatar = pfp?.id ? data?.avatars.get(pfp.id) : undefined
+  // A picture chosen before they had ids comes as its character, and its outfit for a skin.
+  const avatar =
+    (pfp?.id && data?.avatars.get(pfp.id)) ||
+    (pfp?.costumeId && data?.looks.get(pfp.costumeId)) ||
+    (pfp?.avatarId && data?.looks.get(pfp.avatarId)) ||
+    undefined
   const frame = pfp?.frameId ? data?.frames.get(pfp.frameId) : undefined
   const portrait = twin === 'M' ? 'PlayerBoy' : 'PlayerGirl'
   return {

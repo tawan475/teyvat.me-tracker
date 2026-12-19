@@ -3,6 +3,7 @@ import { ARCHIVE_TABS } from '@gdt/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   archiveEntries,
+  archiveOwned,
   aranaraTotal,
   handbookNames,
   livingBeing,
@@ -41,6 +42,24 @@ describe('collection names', () => {
     expect(archiveEntries(en, 'weapons').find((w) => w.id === 30_211_101)?.name).toBe('Dull Blade')
     expect(archiveEntries(en, 'materials')[0]!.icon).toMatch(/^UI_/)
     expect(questChapter(en, 10_010_002)).toContain('Prologue')
+  })
+
+  it('counts the World Level tutorials as one entry, as the game does', () => {
+    const levels = en.data.tutorials.filter((r) => r.group).map((r) => r.id)
+    expect(levels.length).toBe(7)
+    const entries = archiveEntries(en, 'tutorials')
+    expect(entries.length).toBe(en.data.tutorials.length - 6)
+    expect(entries.filter((e) => levels.includes(e.id)).map((e) => e.id)).toEqual([levels[0]])
+    // Whichever level was reached, the one entry is unlocked, once.
+    expect([...archiveOwned(en, 'tutorials', [levels[3]!, levels[4]!])]).toEqual([levels[0]])
+    const all = archiveOwned(
+      en,
+      'tutorials',
+      en.data.tutorials.map((r) => r.id),
+    )
+    expect(all).toEqual(new Set(entries.map((e) => e.id)))
+    expect(archiveOwned(en, 'books', [1, 2])).toEqual(new Set([1, 2]))
+    expect(archiveOwned(en, 'tutorials')).toEqual(new Set())
   })
 
   it('names in the language on screen, English where it has none, the id last', () => {

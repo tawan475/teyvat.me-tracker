@@ -14,6 +14,7 @@ import { CheckCheck, SearchX } from 'lucide-vue-next'
 import type { CapturedCollections } from '@/data/collections'
 import {
   archiveEntries,
+  archiveOwned,
   idLabel,
   nameOf,
   questChapter,
@@ -52,7 +53,7 @@ watch(filter, (value) => writeStorage(FILTER_KEY, value === 'all' ? null : value
 /** Per tab: every entry, marked had or not, then captured ids the game data lacks. */
 const tabs = computed(() =>
   ARCHIVE_TABS.map((tab) => {
-    const owned = new Set(archive.value?.[tab] ?? [])
+    const owned = archiveOwned(props.catalog, tab, archive.value?.[tab])
     const known = archiveEntries(props.catalog, tab)
     const knownIds = new Set(known.map((entry) => entry.id))
     const entries = [

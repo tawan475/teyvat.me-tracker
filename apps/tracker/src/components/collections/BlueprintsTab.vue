@@ -14,7 +14,7 @@ import UiProgress from '@/components/ui/UiProgress.vue'
 import UiSegmented, { type SegmentedOption } from '@/components/ui/UiSegmented.vue'
 import UiStat from '@/components/ui/UiStat.vue'
 import type { CapturedCollections } from '@/data/collections'
-import { idLabel, nameOf, wikiGuide, type CollectionCatalog } from '@/data/collection-names'
+import { nameOf, wikiGuide, type CollectionCatalog } from '@/data/collection-names'
 import {
   companionCards,
   furnishingSetCards,
@@ -62,7 +62,13 @@ const entries = computed(() => {
     ...known,
     ...[...owned]
       .filter((id) => !knownIds.has(id))
-      .map((id) => ({ id, name: idLabel(id), icon: '', have: true })),
+      // One the data leaves out (nobody had it): its furnishing still names it.
+      .map((id) => ({
+        id,
+        name: nameOf(props.catalog, 'furnishings', id),
+        icon: String(icons.get(id) ?? ''),
+        have: true,
+      })),
   ]
 })
 const have = computed(() => entries.value.filter((e) => e.have).length)

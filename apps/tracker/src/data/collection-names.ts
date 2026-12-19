@@ -93,9 +93,41 @@ export const ARCHIVE_SECTIONS: Readonly<
   artifacts: { section: 'artifacts', icon: 'icon' },
 }
 
-/** Every entry of an Archive tab. */
-export const archiveEntries = (catalog: CollectionCatalog, tab: ArchiveTab): CatalogEntry[] =>
-  entriesOf(catalog, ARCHIVE_SECTIONS[tab].section, ARCHIVE_SECTIONS[tab].icon)
+/** Every entry of an Archive tab, one per group (see groupedTutorials). */
+export function archiveEntries(catalog: CollectionCatalog, tab: ArchiveTab): CatalogEntry[] {
+  const entries = entriesOf(catalog, ARCHIVE_SECTIONS[tab].section, ARCHIVE_SECTIONS[tab].icon)
+  if (tab !== 'tutorials') return entries
+  const first = groupedTutorials(catalog)
+  return entries.filter((entry) => (first.get(entry.id) ?? entry.id) === entry.id)
+}
+
+/**
+ * Tutorials the game's Archive shows as one entry (the World Level tips, one
+ * per level): each one's id -> the id of the first of its group, which stands
+ * for them all.
+ */
+function groupedTutorials(catalog: CollectionCatalog): Map<number, number> {
+  const firstOf = new Map<number, number>()
+  const out = new Map<number, number>()
+  for (const row of catalog.data.tutorials) {
+    const group = num(row.group)
+    if (!group) continue
+    if (!firstOf.has(group)) firstOf.set(group, row.id)
+    out.set(row.id, firstOf.get(group)!)
+  }
+  return out
+}
+
+/** The captured ids of an Archive tab as `archiveEntries` lists them: a group's as its one entry. */
+export function archiveOwned(
+  catalog: CollectionCatalog,
+  tab: ArchiveTab,
+  ids: readonly number[] = [],
+): Set<number> {
+  if (tab !== 'tutorials') return new Set(ids)
+  const first = groupedTutorials(catalog)
+  return new Set(ids.map((id) => first.get(id) ?? id))
+}
 
 /** A main quest's chapter ("Prologue: Act I · The Outlander Who Caught the Wind"), '' for none. */
 export function questChapter(catalog: CollectionCatalog, questCodexId: number): string {

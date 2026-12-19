@@ -1,6 +1,7 @@
 import { ARCHIVE_TABS, WARDROBE_KINDS } from '@gdt/shared'
 import {
   archiveEntries,
+  archiveOwned,
   entriesOf,
   recipeEntries,
   tcgEntries,
@@ -87,7 +88,7 @@ export function collectionFigures(
     archive: withCatalog(archive, (c, v) =>
       ofSets(
         ARCHIVE_TABS.map((tab) => ({
-          owned: new Set(v[tab] ?? []),
+          owned: archiveOwned(c, tab, v[tab]),
           known: archiveEntries(c, tab),
         })),
       ),

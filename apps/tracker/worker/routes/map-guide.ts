@@ -7,7 +7,7 @@
  * answer is logged (the user's legal call). The picture URL goes back to the
  * browser, which loads it from HoYoverse's own host.
  *
- * Our marker number is turned into HoYoLAB's point by the private
+ * Our marker number is turned into HoYoLAB's point by the
  * `map_import_ids` table (gdt-map, index from migrations-map/0006); their
  * point id never reaches the browser. Not an open proxy: one host, one path,
  * the ids from our own table, a language from a fixed list. A rate limit per

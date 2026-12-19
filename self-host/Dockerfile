@@ -54,7 +54,8 @@ COPY --from=build /app/apps/tracker/migrations-live /app/apps/tracker/migrations
 COPY --from=build /app/apps/tracker/migrations-map /app/apps/tracker/migrations-map
 COPY --from=build /app/apps/tracker/scripts/admin-grant.mjs /app/apps/tracker/scripts/admin-grant.mjs
 COPY --from=build /app/self-host/built-origin /app/self-host/built-name /app/self-host/
-COPY self-host/start.sh self-host/grant-owner self-host/site-origin.mjs /app/self-host/
+COPY self-host/start.sh self-host/grant-owner self-host/site-origin.mjs \
+  self-host/map-import-ids.mjs self-host/map-import-ids.json /app/self-host/
 # LF line endings whatever the checkout has (.gitattributes asks for them; an
 # older Windows clone can still hold CRLF, which stops /bin/sh).
 RUN sed -i 's/\r$//' /app/self-host/start.sh /app/self-host/grant-owner \

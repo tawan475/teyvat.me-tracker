@@ -45,9 +45,9 @@ export const mapMarks = sqliteTable(
  * in the migration): the translation behind `POST
  * /api/accounts/:id/map-marks/import`. `source` 'h' = HoYoLAB, `map` /
  * `point` its map and point ids, `n` our marker number, `scene` our scene of
- * that marker's map. Shipped empty: the operator fills it from gi-cdn's
- * private id map (`pnpm run markers-import-ids`); without rows the import
- * answers 503.
+ * that marker's map. The migration leaves it empty; the rows are in
+ * self-host/map-import-ids.json (README "Map marks and chests"). Without rows
+ * the import answers 503.
  */
 export const mapImportIds = sqliteTable(
   'map_import_ids',

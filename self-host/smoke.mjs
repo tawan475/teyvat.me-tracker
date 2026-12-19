@@ -431,6 +431,12 @@ const phases = {
       `/api/accounts/${state.accountId}/snapshots/${state.snapshotId}/good`,
     )
     ok(good.status === 200 && good.json.materials?.Mora === 1_000_000, 'and reads back')
+
+    // HoYoLAB's ids are loaded at the start (map-import-ids.json): its map 2, point 5 is ours.
+    const marks = await browser.fetch('POST', `/api/accounts/${state.accountId}/map-marks/import`, {
+      json: { source: 'h', points: [[2, 5]] },
+    })
+    ok(marks.status === 200 && marks.json.matched === 1, "a HoYoLAB map mark is imported")
   },
 }
 

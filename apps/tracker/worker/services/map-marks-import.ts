@@ -1,8 +1,8 @@
 /**
  * A player's own marks from HoYoLAB's map (README "Map marks and chests"):
  * the browser sends (HoYoLAB map id, point id) pairs, read from the files the
- * player saved; they are looked up in the private `map_import_ids` table
- * (`gdt-map`, migrations-map/0000, filled from gi-cdn's id map) and the numbers found are
+ * player saved; they are looked up in the `map_import_ids` table
+ * (`gdt-map`, migrations-map/0000, filled from self-host/map-import-ids.json) and the numbers found are
  * merged into `map_marks` per scene like the PATCH (services/map-marks.ts:
  * compare-and-swap, the per-scene cap). Every touched scene is read and
  * checked before anything is written, so a refusal (the cap, a newer format)

@@ -472,7 +472,7 @@ export const progress = new Hono<AppEnv>()
 
   /**
    * A player's own marks from HoYoLAB's map (services/map-marks-import.ts):
-   * (map id, point id) pairs translated by the private `map_import_ids`
+   * (map id, point id) pairs translated by the `map_import_ids`
    * table and merged into the marks like the PATCH. 503 `import_unavailable`
    * on a site whose table is empty. Never logs the pairs.
    */

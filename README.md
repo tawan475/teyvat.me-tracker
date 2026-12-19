@@ -1231,13 +1231,15 @@ refuses (422 cap, 409 format) before writing anything, then writes all scenes
 in one compare-and-swap batch; a scene that loses its swap is merged again
 like the PATCH and, if it still fails, listed in `failed` (200). It answers
 `{matched, unknown, alreadyMarked, scenes, failed?}`; it never logs the pairs
-and keeps nothing but the marks. The site
-never contacts HoYoLAB. The table ships **empty**: the operator fills it from
-gi-cdn's private id map (gi-cdn `pnpm run markers-import-ids` writes the SQL
-and prints `wrangler d1 execute … --remote --file=…` commands: run them
-against `gdt-map`; rerun it
-after a marker build adds numbers). A site with the table empty (self-hosting)
-answers 503 `import_unavailable`.
+and keeps nothing but the marks. The import
+never contacts HoYoLAB. The table's rows are public since 1.21.35:
+`self-host/map-import-ids.json`, which a self-hosted site loads at its start
+whenever a release changed it (`self-host/start.sh`; by hand:
+`self-host/map-import-ids.mjs` prints the SQL). On teyvat.me it is filled with
+gi-cdn's `pnpm run markers-import-ids`, which writes both the
+`wrangler d1 execute … --remote --file=…` files for `gdt-map` and, with
+`--public`, that file: do both after a marker build adds numbers. While the
+table is empty the import answers 503 `import_unavailable`.
 
 **Never deploy a Worker older than this one once Capture sends `gi_chests`:**
 older code cannot read snapshot metas that name the 17th switch.

@@ -172,7 +172,8 @@ from `SITE_URL`.
 - **What it calls out to:** the browser loads game images from nanoka
   (`static.nanoka.cc`) and gi-cdn (`gi-cdn.ley-courier.workers.dev`), like
   teyvat.me. The server syncs the game's events every hour (HoYoverse's notice
-  board and HoYoLAB). wrangler's local mode also fetches Cloudflare's request
+  board and HoYoLAB) and asks HoYoLAB for a map point's guide when its card is
+  opened. wrangler's local mode also fetches Cloudflare's request
   data (`workers.cloudflare.com/cf.json`) when it starts. wrangler's telemetry is
   off.
 

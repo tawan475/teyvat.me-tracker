@@ -80,6 +80,24 @@ for db in $(jq -r '.d1_databases[].binding' "$CFG"); do
   wrangler d1 migrations apply "$db" --local --persist-to /data --config "$CFG"
 done
 
+# The markers' HoYoLAB ids (map-import-ids.mjs), when the release brings other
+# ones than the volume holds. Without them only the HoYoLAB import and the
+# point cards' guides are missing, so a failure never keeps the site down.
+ids=/app/self-host/map-import-ids.json
+ids_sum=$(sha256sum "$ids" | cut -d ' ' -f 1)
+if [ "$(cat /data/map-import-ids.sum 2>/dev/null)" != "$ids_sum" ]; then
+  echo "map import ids: loading"
+  if node /app/self-host/map-import-ids.mjs > /tmp/map-import-ids.sql &&
+    wrangler d1 execute MAP_DB --local --persist-to /data --config "$CFG" \
+      --yes --file /tmp/map-import-ids.sql > /tmp/map-import-ids.log 2>&1; then
+    echo "$ids_sum" > /data/map-import-ids.sum
+  else
+    cat /tmp/map-import-ids.log >&2 || true
+    echo "map import ids: not loaded, tried again at the next start" >&2
+  fi
+  rm -f /tmp/map-import-ids.sql /tmp/map-import-ids.log
+fi
+
 # 4. The crons, fired on localhost inside the container through wrangler's
 # local trigger, /cdn-cgi/handler/scheduled (the proxy blocks /cdn-cgi/ and
 # /__scheduled from outside). Crontab reads % as a line break: escape it.

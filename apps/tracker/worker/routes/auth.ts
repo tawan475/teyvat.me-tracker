@@ -47,6 +47,7 @@ import {
   refreshSession,
   requestOrigin,
   requireActiveSession,
+  requireCsrf,
   requireUser,
   revokeAllSessions,
 } from '../lib/session'
@@ -249,7 +250,7 @@ export const auth = new Hono<AppEnv>()
    * validated): the app no longer asks for one, and a page cached from
    * before still signs up, without it, rather than failing.
    */
-  .post('/register', async (c) => {
+  .post('/register', requireCsrf, async (c) => {
     await rateLimit(c.env.AUTH_LIMITER, `register:${clientIp(c)}`)
     await assertSignupsOpen(c, 'password')
     const body = emailFeatures(c.env)
@@ -284,7 +285,7 @@ export const auth = new Hono<AppEnv>()
     return c.json(toMe(user, c.env), 201)
   })
 
-  .post('/login', async (c) => {
+  .post('/login', requireCsrf, async (c) => {
     const user = await passwordSignIn(c, await parseJson(c, loginRequest))
     // A provider account left waiting in this browser is not this user's to link.
     clearPendingCookie(c)
@@ -292,13 +293,14 @@ export const auth = new Hono<AppEnv>()
     return c.json(await meOf(c, user))
   })
 
+  // No CSRF header asked: a forced refresh does nothing, and open tabs of older builds send none.
   .post('/refresh', async (c) => {
     await refreshSession(c)
     return c.body(null, 204)
   })
 
   /** Signs this device out: its session ends, so a copy of its refresh token is refused too. */
-  .post('/logout', async (c) => {
+  .post('/logout', requireCsrf, async (c) => {
     const session = await browserSession(c)
     if (session) await endSession(c.env, session.userId, session.sid)
     clearSessionCookies(c)

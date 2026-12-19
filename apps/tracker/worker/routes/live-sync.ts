@@ -37,7 +37,7 @@ import { Hono, type Context } from 'hono'
 import { getDb } from '../db/client'
 import type { AppEnv } from '../env'
 import { bodyEtag } from '../lib/etag'
-import { ApiError, idParam } from '../lib/http'
+import { ApiError, idParam, readBytes } from '../lib/http'
 import { D1Meter } from '../lib/meter'
 import { requireUser } from '../lib/session'
 import { uploaderAccount, uploaderOf, uploaderUserId } from '../lib/uploader'
@@ -81,26 +81,8 @@ async function readBodyText(
   const body = c.req.raw.body
   if (!body) throw new ApiError(400, 'invalid_json', 'Expected a JSON body')
   const gzip = c.req.header('content-encoding') === 'gzip'
-  const reader = (gzip ? body.pipeThrough(new DecompressionStream('gzip')) : body).getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.length
-    if (size > max) {
-      await reader.cancel()
-      throw tooLarge()
-    }
-    chunks.push(value)
-  }
-  const bytes = new Uint8Array(size)
-  let at = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, at)
-    at += chunk.length
-  }
-  return new TextDecoder().decode(bytes)
+  const stream = gzip ? body.pipeThrough(new DecompressionStream('gzip')) : body
+  return new TextDecoder().decode(await readBytes(stream, max, tooLarge))
 }
 
 /** The request body as text, refused past MAX_DELTA_BYTES (gzip allowed). */

@@ -22,6 +22,7 @@ import {
   COLLAPSE_CHANGES,
   DAILY_BATCHES,
   PUSH_MAX_BYTES,
+  MAX_JOURNAL_BYTES,
   SPILL_BYTES,
   deleteJournalStatements,
   flushJournals,
@@ -207,6 +208,19 @@ describe('live sync on', () => {
     expect(await journalRow(account.id)).toMatchObject({ base_key: next.live!.base, last_seq: 0 })
     expect(await batchRows(account.id)).toHaveLength(0)
     expect(await errorCode(await send(importKey, delta(base, 3, [])))).toBe('resync')
+  })
+
+  it('stops a journal its client never collapses', async () => {
+    const { account, importKey } = await setup()
+    const base = (await snapshot(importKey, liveGood(), 1_000)).contentKey!
+    await sendOk(importKey, delta(base, 1, [['set', ['materials', 'Mora'], 1]]))
+    await env
+      .LIVE_DB!.prepare('UPDATE live_journals SET bytes = ?2 WHERE account_id = ?1')
+      .bind(account.id, MAX_JOURNAL_BYTES)
+      .run()
+    const refused = await send(importKey, delta(base, 2, [['set', ['materials', 'Primogem'], 2]]))
+    expect(refused.status).toBe(409)
+    expect(await errorCode(refused)).toBe('resync')
   })
 
   it("a batch's push applied to the journal before it gives what a read answers", async () => {

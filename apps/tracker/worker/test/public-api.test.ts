@@ -237,6 +237,29 @@ describe('/api/v1', () => {
     ])
   })
 
+  it('keeps a token for chosen accounts inside them', async () => {
+    const { client } = await signUp(unlimited)
+    const { account } = await createAccount(client)
+    await createAccount(client, '712345678', 'Alt')
+    const token = await makeToken(client, { accounts: [account.id], write: ['sharing'] })
+    const ask = (path: string, init: RequestInit = {}) =>
+      bearer(token.secret, path, init, unlimited)
+
+    const usage = (await (await ask('/me/usage')).json()) as {
+      data: { accounts: { id: number }[] }
+    }
+    expect(usage.data.accounts.map((a) => a.id)).toEqual([account.id])
+    for (const [path, method] of [
+      ['/invitations', 'GET'],
+      ['/invitations/999999/accept', 'POST'],
+      ['/invitations/999999/decline', 'POST'],
+    ] as const) {
+      const response = await ask(path, { method })
+      expect(response.status, path).toBe(403)
+      expect(((await response.json()) as { code: string }).code).toBe('account_not_in_token')
+    }
+  })
+
   it('reads map marks, flagging a map it cannot read instead of answering none', async () => {
     const { client } = await signUp(unlimited)
     const { account } = await createAccount(client)

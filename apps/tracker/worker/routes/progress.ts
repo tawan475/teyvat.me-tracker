@@ -52,7 +52,7 @@ import { getDb } from '../db/client'
 import type { AppEnv } from '../env'
 import { accountEtag, bodyEtag, checkEtag } from '../lib/etag'
 import { D1Meter } from '../lib/meter'
-import { ApiError, idParam, parseJson, rateLimit, validate } from '../lib/http'
+import { ApiError, idParam, parseJson, rateLimit } from '../lib/http'
 import { requireUser } from '../lib/session'
 import { assertAccount, loadAccount } from '../services/accounts'
 import { changeMapChest, chestsUpdatedAt, readMapChests } from '../services/map-chests'
@@ -290,8 +290,35 @@ async function marksAtTime(
   }
 }
 
+/**
+ * Rows an account may have of each kind. Keys are the client's, so only a
+ * cap bounds them; the fullest real account (2026-12-19) had 133 goals, 102
+ * weapon goals, 37 tasks and 1,910 marks. One request may pass a cap by its
+ * own rows; after that new ones are not stored, which the answer shows.
+ */
+export const MAX_ROWS = {
+  planner_targets: 2_000,
+  planner_weapon_goals: 2_000,
+  planner_tasks: 1_000,
+  inventory_adjustments: 5_000,
+  achievement_marks: 10_000,
+  anecdote_marks: 5_000,
+  quest_marks: 10_000,
+} as const
+
+/** SQL: account `?1` has room for another row of `table`. */
+const room = (table: keyof typeof MAX_ROWS) =>
+  `(SELECT count(*) FROM ${table} WHERE account_id = ?1) < ${MAX_ROWS[table]}`
+
 export const progress = new Hono<AppEnv>()
   .use(requireUser)
+  // Far above a player's clicks, far below a script's.
+  .use(async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      await rateLimit(c.env.WRITE_LIMITER, `progress:${c.get('userId')}`)
+    }
+    await next()
+  })
 
   .get('/:id/achievement-marks', async (c) => {
     const id = idParam(c, 'id')
@@ -315,11 +342,11 @@ export const progress = new Hono<AppEnv>()
     const statements: D1PreparedStatement[] = []
     if (body.done.length > 0) {
       statements.push(
-        // `WHERE true` resolves SQLite's INSERT … SELECT … ON CONFLICT parse ambiguity.
+        // (A WHERE is needed: it resolves SQLite's INSERT … SELECT … ON CONFLICT parse ambiguity.)
         d1
           .prepare(
             `INSERT INTO achievement_marks (account_id, achievement_id, updated_at)
-             SELECT ?1, value, ?2 FROM json_each(?3) WHERE true
+             SELECT ?1, value, ?2 FROM json_each(?3) WHERE ${room('achievement_marks')}
              ON CONFLICT (account_id, achievement_id) DO UPDATE SET updated_at = excluded.updated_at`,
           )
           .bind(id, now, JSON.stringify(body.done)),
@@ -366,11 +393,11 @@ export const progress = new Hono<AppEnv>()
     const statements: D1PreparedStatement[] = []
     if (body.done.length > 0) {
       statements.push(
-        // `WHERE true` resolves SQLite's INSERT … SELECT … ON CONFLICT parse ambiguity.
+        // (A WHERE is needed: it resolves SQLite's INSERT … SELECT … ON CONFLICT parse ambiguity.)
         d1
           .prepare(
             `INSERT INTO anecdote_marks (account_id, anecdote_id, updated_at)
-             SELECT ?1, value, ?2 FROM json_each(?3) WHERE true
+             SELECT ?1, value, ?2 FROM json_each(?3) WHERE ${room('anecdote_marks')}
              ON CONFLICT (account_id, anecdote_id) DO UPDATE SET updated_at = excluded.updated_at`,
           )
           .bind(id, now, JSON.stringify(body.done)),
@@ -451,20 +478,7 @@ export const progress = new Hono<AppEnv>()
    */
   .post('/:id/map-marks/import', async (c) => {
     const id = idParam(c, 'id')
-    if (Number(c.req.header('content-length') ?? 0) > MAP_IMPORT_BODY_LIMIT) {
-      throw new ApiError(413, 'too_large', 'Too many marks in one request')
-    }
-    const text = await c.req.text()
-    if (text.length > MAP_IMPORT_BODY_LIMIT) {
-      throw new ApiError(413, 'too_large', 'Too many marks in one request')
-    }
-    let json: unknown
-    try {
-      json = JSON.parse(text)
-    } catch {
-      throw new ApiError(400, 'invalid_json', 'Request body must be JSON')
-    }
-    const body = validate(mapMarksImport, json)
+    const body = await parseJson(c, mapMarksImport, MAP_IMPORT_BODY_LIMIT)
     const meter = new D1Meter()
     const d1 = meter.wrap(c.env.DB)
     await assertAccount(getDb(c.env.DB), c.get('userId'), id, 'edit')
@@ -594,11 +608,11 @@ export const progress = new Hono<AppEnv>()
     const statements: D1PreparedStatement[] = []
     if (body.done.length > 0) {
       statements.push(
-        // `WHERE true` resolves SQLite's INSERT … SELECT … ON CONFLICT parse ambiguity.
+        // (A WHERE is needed: it resolves SQLite's INSERT … SELECT … ON CONFLICT parse ambiguity.)
         d1
           .prepare(
             `INSERT INTO quest_marks (account_id, quest_id, updated_at)
-             SELECT ?1, value, ?2 FROM json_each(?3) WHERE true
+             SELECT ?1, value, ?2 FROM json_each(?3) WHERE ${room('quest_marks')}
              ON CONFLICT (account_id, quest_id) DO UPDATE SET updated_at = excluded.updated_at`,
           )
           .bind(id, now, JSON.stringify(body.done)),
@@ -695,7 +709,9 @@ export const progress = new Hono<AppEnv>()
             `INSERT INTO planner_targets (account_id, kind, key, owner, target, updated_at)
              SELECT ?1, json_extract(value, '$.kind'), json_extract(value, '$.key'), '',
                     json_extract(value, '$.target'), ?2
-             FROM json_each(?3) WHERE true
+             FROM json_each(?3) WHERE ${room('planner_targets')} OR EXISTS (
+               SELECT 1 FROM planner_targets AS t WHERE t.account_id = ?1
+                 AND t.kind = json_extract(value, '$.kind') AND t.key = json_extract(value, '$.key'))
              ON CONFLICT (account_id, kind, key, owner)
              DO UPDATE SET target = excluded.target, updated_at = excluded.updated_at`,
           )
@@ -717,7 +733,9 @@ export const progress = new Hono<AppEnv>()
                       lower(hex(randomblob(6)))),
                     json_extract(value, '$.key'), json_extract(value, '$.owner'),
                     json_extract(value, '$.target'), ?2
-             FROM json_each(?3) WHERE true
+             FROM json_each(?3) WHERE ${room('planner_weapon_goals')} OR EXISTS (
+               SELECT 1 FROM planner_weapon_goals AS g WHERE g.account_id = ?1
+                 AND g.id = json_extract(value, '$.id'))
              ON CONFLICT (account_id, id) DO UPDATE SET
                current = CASE WHEN planner_weapon_goals.key = excluded.key
                  THEN planner_weapon_goals.current END,
@@ -799,7 +817,7 @@ export const progress = new Hono<AppEnv>()
                (account_id, key, delta, set_value, base_seen_at, updated_at)
              SELECT ?1, json_extract(value, '$.key'), json_extract(value, '$.add'),
                     json_extract(value, '$.set'), ?2, ?3
-             FROM json_each(?4) WHERE ${when}
+             FROM json_each(?4) WHERE ${when} AND ${room('inventory_adjustments')}
              ON CONFLICT (account_id, key) DO UPDATE SET
                delta = excluded.delta, set_value = excluded.set_value,
                base_seen_at = excluded.base_seen_at, updated_at = excluded.updated_at`,
@@ -814,7 +832,7 @@ export const progress = new Hono<AppEnv>()
             `INSERT INTO inventory_adjustments
                (account_id, key, delta, set_value, base_seen_at, updated_at)
              SELECT ?1, json_extract(value, '$.key'), json_extract(value, '$.add'), NULL, ?2, ?3
-             FROM json_each(?4) WHERE ${when}
+             FROM json_each(?4) WHERE ${when} AND ${room('inventory_adjustments')}
              ON CONFLICT (account_id, key) DO UPDATE SET
                delta = max(-1000000000000, min(1000000000000,
                  inventory_adjustments.delta + excluded.delta)),
@@ -935,7 +953,9 @@ export const progress = new Hono<AppEnv>()
             `INSERT INTO planner_tasks (account_id, kind, id, data, updated_at)
              SELECT ?1, json_extract(value, '$.kind'), json_extract(value, '$.id'),
                     json_extract(value, '$.data'), ?2
-             FROM json_each(?3) WHERE true
+             FROM json_each(?3) WHERE ${room('planner_tasks')} OR EXISTS (
+               SELECT 1 FROM planner_tasks AS t WHERE t.account_id = ?1
+                 AND t.kind = json_extract(value, '$.kind') AND t.id = json_extract(value, '$.id'))
              ON CONFLICT (account_id, kind, id)
              DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
           )

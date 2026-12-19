@@ -507,6 +507,39 @@ describe('wish files', () => {
     ).toBe('paimon-csv')
   })
 
+  const oneSheet = (sheet: string) =>
+    zipSync({
+      'xl/workbook.xml': strToU8(
+        '<workbook><sheets><sheet name="Standard" r:id="rId1"/></sheets></workbook>',
+      ),
+      'xl/_rels/workbook.xml.rels': strToU8(
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      ),
+      'xl/worksheets/sheet1.xml': strToU8(sheet),
+    })
+
+  it('reads a workbook made to exhaust memory or time like any other', () => {
+    // A cell that names column 300 million; the next cells still land in theirs.
+    const far = parsePaimonXlsx(
+      oneSheet(
+        '<sheetData><row r="1"><c r="ZZZZZZ1"><v>1</v></c></row><row r="2"/>' +
+          '<row r="3"><c r="A3" t="inlineStr"><is><t>Weapon</t></is></c>' +
+          '<c r="B3" t="inlineStr"><is><t>Slingshot</t></is></c>' +
+          '<c r="C3" t="inlineStr"><is><t>2021-01-17 20:11:02</t></is></c></row></sheetData>',
+      ),
+    )
+    expect(far.accounts[0]!.records).toMatchObject([{ name: 'Slingshot', item_type: 'Weapon' }])
+
+    // Rows never closed: one pass over the text, not one a row.
+    const started = performance.now()
+    const open = parsePaimonXlsx(oneSheet('<sheetData>' + '<row r="1"><c r="A1">'.repeat(300_000)))
+    expect(open.accounts[0]!.records).toEqual([])
+    expect(performance.now() - started).toBeLessThan(5_000)
+
+    // 60 MB of nothing in a few KB.
+    expect(() => parsePaimonXlsx(oneSheet(' '.repeat(60 * 1024 * 1024)))).toThrow('too large')
+  })
+
   it('writes the CSV paimon.moe reads', () => {
     const csv = buildPaimonCsv(pulls)
     expect(csv.startsWith(`${PAIMON_CSV_HEADER}\n`)).toBe(true)

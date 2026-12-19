@@ -40,7 +40,7 @@ import { emailFeatures, linkOrigin, passwordChangedMail, sendMail } from '../lib
 import { siteName } from '../lib/site'
 import { ApiError, clientIp, parseJson, rateLimit } from '../lib/http'
 import { hashPassword } from '../lib/password'
-import { CSRF_HEADER, createSession, requireUser, revokeAllSessions } from '../lib/session'
+import { createSession, requireCsrf, requireUser, revokeAllSessions } from '../lib/session'
 import {
   MAILS_PER_HOUR,
   claimLink,
@@ -53,13 +53,6 @@ import {
   type OpenLink,
 } from '../services/auth-tokens'
 import { meOf, pepper, suspendedError } from './auth'
-
-const requireCsrf: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (c.req.header(CSRF_HEADER) !== '1') {
-    throw new ApiError(403, 'csrf', `Missing ${CSRF_HEADER} header`)
-  }
-  await next()
-}
 
 /** A route that only exists while the email features are on. */
 const emailRoute: MiddlewareHandler<AppEnv> = async (c, next) => {

@@ -42,9 +42,6 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,12 +53,17 @@ jobs:
           game-data-deploy-key: ${{ secrets.GAME_DATA_DEPLOY_KEY }}
           game-data-token: ${{ secrets.GAME_DATA_TOKEN }}
 
+      # Built before the credentials are there: no dependency's code sees them.
+      - name: Build
+        run: pnpm --filter @gdt/tracker build-only
+
       - name: Cloudflare credentials
-        id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::notice::No CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets: checks passed, deploy skipped. Deploy with wrangler from a logged-in machine (README: Deploying)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             # A pasted secret easily picks up a line break, spaces or quotes,
             # which Cloudflare rejects as "Invalid format for Authorization
@@ -72,27 +74,26 @@ jobs:
             charset=no
             if [[ "$clean" =~ ^[A-Za-z0-9_-]+$ ]]; then charset=yes; fi
             echo "API token: ${#clean} characters after trimming (${#CLOUDFLARE_API_TOKEN} stored), letters/digits/_/- only: $charset"
-            echo "CLOUDFLARE_API_TOKEN=$clean" >> "$GITHUB_ENV"
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "CLOUDFLARE_API_TOKEN=$clean"
+              echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID"
+              echo "DEPLOY=true"
+            } >> "$GITHUB_ENV"
           fi
 
       - name: Apply D1 migrations
-        if: steps.creds.outputs.enabled == 'true'
+        if: env.DEPLOY == 'true'
         run: pnpm --filter @gdt/tracker db:migrate:remote
 
       - name: Apply gdt-live migrations
-        if: steps.creds.outputs.enabled == 'true'
+        if: env.DEPLOY == 'true'
         run: pnpm --filter @gdt/tracker db:migrate:live:remote
 
       - name: Apply gdt-map migrations
-        if: steps.creds.outputs.enabled == 'true'
+        if: env.DEPLOY == 'true'
         run: pnpm --filter @gdt/tracker db:migrate:map:remote
 
-      - name: Build
-        if: steps.creds.outputs.enabled == 'true'
-        run: pnpm --filter @gdt/tracker build-only
-
       - name: Deploy the Worker
-        if: steps.creds.outputs.enabled == 'true'
+        if: env.DEPLOY == 'true'
         working-directory: apps/tracker
         run: pnpm exec wrangler deploy --message "$(git rev-parse --short HEAD) via ${GITHUB_EVENT_NAME}"

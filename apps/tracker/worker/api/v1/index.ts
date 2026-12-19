@@ -9,7 +9,7 @@
 import { apiLimitsFor } from '@gdt/shared'
 import { Hono } from 'hono'
 import type { AppEnv } from '../../env'
-import { ApiError, clientIp } from '../../lib/http'
+import { ApiError, clientIp, issuesOf, readJson } from '../../lib/http'
 import { ownOrigin } from '../../lib/site'
 import {
   authenticate,
@@ -93,32 +93,17 @@ function parseQuery(route: V1Route, c: V1Context): Record<string, unknown> {
   if (!route.query) return {}
   const result = route.query.safeParse(c.req.query())
   if (!result.success) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      'Query failed validation',
-      result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
-    )
+    throw new ApiError(400, 'invalid_request', 'Query failed validation', issuesOf(result.error))
   }
   return result.data as Record<string, unknown>
 }
 
 async function parseBody(route: V1Route, c: V1Context): Promise<unknown> {
   if (!route.body || route.bodyKind === 'file') return undefined
-  let raw: unknown
-  try {
-    raw = await c.req.json()
-  } catch {
-    throw new ApiError(400, 'invalid_json', 'The body must be JSON')
-  }
+  const raw = await readJson(c)
   const result = route.body.safeParse(raw)
   if (!result.success) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      'Body failed validation',
-      result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
-    )
+    throw new ApiError(400, 'invalid_request', 'Body failed validation', issuesOf(result.error))
   }
   // The app's route validates again; send what the client sent (its defaults apply there).
   return raw

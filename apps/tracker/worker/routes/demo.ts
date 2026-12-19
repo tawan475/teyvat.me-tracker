@@ -25,7 +25,7 @@ import {
 import { Hono, type Context } from 'hono'
 import type { AppEnv } from '../env'
 import { accountEtag } from '../lib/etag'
-import { ApiError, idParam } from '../lib/http'
+import { ApiError, clientIp, idParam, rateLimit } from '../lib/http'
 import { listAccounts } from '../services/accounts'
 import { listSnapshots, parseIds, parseSections } from '../services/account-views'
 import { buildBundle, buildGood, catalogJson, goodFileName } from '../services/export'
@@ -87,12 +87,15 @@ async function cachedAnswer(
     return new Response(null, { status: 304, headers })
   }
   // The version is in the key: a rebuilt demo never reads the old copy.
-  const key = new URL(c.req.url)
-  key.searchParams.set('__demo', `${account.id}.${account.dataVersion}`)
+  // Made of what the answer depends on, never the URL: a junk query would be a new copy.
+  const key = new URL(c.req.path, c.req.url)
+  key.searchParams.set('__demo', `${account.id}.${account.dataVersion}.${variant}`)
   const cache = edgeCache()
   const hit = await cache?.match(key.href).catch(() => undefined)
   // A copy: a cached response's headers are read-only, and the middleware adds some.
   if (hit) return new Response(hit.body, hit)
+  // Only what nobody asked for yet is built from D1.
+  await rateLimit(c.env.RL_60, `demo-build:${clientIp(c)}`)
   const built = await build(account)
   const response = new Response(built.body, { status: built.status, headers: built.headers })
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value)

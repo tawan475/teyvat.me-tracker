@@ -743,7 +743,7 @@
             }
           },
           "default": {
-            "description": "Error (rate_limited, uid_taken, invalid_request)",
+            "description": "Error (rate_limited, uid_taken, invalid_request, account_limit, account_not_in_token)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5940,7 +5940,7 @@
             }
           },
           "default": {
-            "description": "Error (rate_limited)",
+            "description": "Error (rate_limited, account_not_in_token)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5975,7 +5975,7 @@
             "description": "Done"
           },
           "default": {
-            "description": "Error (rate_limited, not_found)",
+            "description": "Error (rate_limited, not_found, account_not_in_token)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6010,7 +6010,7 @@
             "description": "Done"
           },
           "default": {
-            "description": "Error (rate_limited, not_found)",
+            "description": "Error (rate_limited, not_found, account_not_in_token)",
             "content": {
               "application/problem+json": {
                 "schema": {

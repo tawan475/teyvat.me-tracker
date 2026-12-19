@@ -63,12 +63,6 @@ const SYNC_BODY_LIMIT = 2 * 1024 * 1024
 const LIVE_BODY_LIMIT = 64 * 1024
 const SITE_BODY_LIMIT = 12 * 1024 * 1024
 
-function limitBody(c: Context, limit: number): void {
-  if (Number(c.req.header('content-length') ?? 0) > limit) {
-    throw new ApiError(413, 'too_large', 'Too many records in one request')
-  }
-}
-
 const uidQuery = (c: Context): string => {
   const uid = c.req.query('uid')?.trim() ?? ''
   if (!/^\d{9,10}$/.test(uid)) throw new ApiError(400, 'invalid_uid', 'A UID is 9 or 10 digits')
@@ -91,7 +85,6 @@ export const wishSync = new Hono<AppEnv>()
   })
 
   .post('/import', async (c) => {
-    limitBody(c, SYNC_BODY_LIMIT)
     const owner = await uploaderOf(c, c.env.KEY_IMPORT_LIMITER, 'wishes')
     const body = await parseJson(c, wishImportRequest)
     const meter = new D1Meter()
@@ -123,7 +116,6 @@ export const wishSync = new Hono<AppEnv>()
   })
 
   .post('/live', async (c) => {
-    limitBody(c, LIVE_BODY_LIMIT)
     // A budget of its own: wishes told live never make a live batch or a sync 429.
     const owner = await uploaderOf(c, c.env.LIVE_LIMITER, 'wishes-live', true)
     const body = await parseJson(c, liveWishesRequest)
@@ -180,14 +172,13 @@ export const wishAccounts = new Hono<AppEnv>()
 
   .post('/:id/wishes/import', async (c) => {
     const id = idParam(c, 'id')
-    limitBody(c, SITE_BODY_LIMIT)
     const [account, blocked] = await Promise.all([
       loadAccount(getDb(c.env.DB), c.get('userId'), id, 'edit'),
       uploadBlock(c.env.DB, c.get('userId')),
     ])
     if (blocked) throw uploadsRefused(blocked)
     await rateLimit(c.env.IMPORT_LIMITER, `wishes:account:${id}`)
-    const body = await parseJson(c, wishSiteImportRequest)
+    const body = await parseJson(c, wishSiteImportRequest, SITE_BODY_LIMIT)
     const meter = new D1Meter()
     const { response, changed, listener } = await importWishes(
       c.env.DB,

@@ -43,7 +43,7 @@ import {
   type OAuthStartResponse,
 } from '@gdt/shared'
 import { and, eq, gt, isNull } from 'drizzle-orm'
-import { Hono, type Context, type MiddlewareHandler } from 'hono'
+import { Hono, type Context } from 'hono'
 import { getDb } from '../db/client'
 import { userSessions, users } from '../db/schema'
 import type { AppEnv } from '../env'
@@ -68,7 +68,7 @@ import {
   type PendingIdentity,
 } from '../lib/oauth'
 import {
-  CSRF_HEADER,
+  requireCsrf,
   createSession,
   issueTokens,
   readAccessSession,
@@ -91,13 +91,6 @@ import {
   passwordSignIn,
   toMe,
 } from './auth'
-
-const requireCsrf: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (c.req.header(CSRF_HEADER) !== '1') {
-    throw new ApiError(403, 'csrf', `Missing ${CSRF_HEADER} header`)
-  }
-  await next()
-}
 
 function providerParam(c: Context<AppEnv>): OAuthProvider {
   const provider = c.req.param('provider')

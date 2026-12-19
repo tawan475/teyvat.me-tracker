@@ -63,6 +63,8 @@ export const COLLAPSE_AFTER_MS = 3 * 3_600_000
 export const COLLAPSE_CHANGES = 500
 /** A journal keeping more than this asks for a snapshot whatever its age. */
 export const COLLAPSE_BYTES = 1024 * 1024
+/** The most a journal holds, whatever its client does (the largest real one: 3 KB, 2026-12-19). */
+export const MAX_JOURNAL_BYTES = 4 * COLLAPSE_BYTES
 /**
  * The open tail's largest encoded size: a batch that would grow it past this
  * moves the tail to a `live_batches` row and starts a new one. Bounds the
@@ -310,6 +312,10 @@ export async function storeBatch(
   const paths = distinctPaths(changes)
   const addedBytes = tail.length - (merged ? oldTail.length : 0)
   const addedPaths = paths - (merged ? journal.tail_changes : 0)
+  // `collapse` asks for a snapshot; a client that never sends one stops here.
+  if (journal.bytes + addedBytes > MAX_JOURNAL_BYTES) {
+    throw new ApiError(409, 'resync', 'The journal is full: send a snapshot')
+  }
 
   const figures = applyFigures(
     journal.figures ? decodeFigures(toBytes(journal.figures)) : emptyFigures(),

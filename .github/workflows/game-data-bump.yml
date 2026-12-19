@@ -43,8 +43,6 @@ jobs:
       merged: ${{ steps.merge.outputs.merged }}
       sha: ${{ steps.merge.outputs.sha }}
       smoke: ${{ steps.smoke.outputs.run }}
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       # A scheduled run that meets a runner without a way to github.com failed
       # at the checkout (2026-12-19): wait a few minutes for it first.
@@ -64,6 +62,7 @@ jobs:
       - name: Which release
         id: tag
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
@@ -125,6 +124,7 @@ jobs:
         id: merge
         if: steps.tag.outputs.skip == 'false'
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
           BRANCH: ${{ steps.tag.outputs.branch }}
           PASSED: ${{ steps.test.outcome == 'success' && steps.typecheck.outcome == 'success' && steps.build.outcome == 'success' }}

@@ -1,7 +1,7 @@
 import { MAX_IMPORT_FILE_SIZE_BYTES, MAX_IMPORT_FILE_SIZE_MB } from '@gdt/shared'
 import type { Context } from 'hono'
 import type { Upload } from '../services/import'
-import { ApiError } from './http'
+import { ApiError, readBytes } from './http'
 import type { ImportStages } from './import-stages'
 
 const tooLarge = () =>
@@ -31,7 +31,7 @@ async function readBody(c: Context): Promise<Upload> {
 
   const type = c.req.header('content-type') ?? ''
   if (type.startsWith('multipart/form-data')) {
-    const form = await c.req.formData()
+    const form = await multipart(c, type)
     const file = form.get('file')
     if (!(file instanceof File)) throw new ApiError(400, 'missing_file', 'Expected a `file` part')
     const gzip = file.type === 'application/gzip' || file.name.endsWith('.gz')
@@ -45,25 +45,22 @@ async function readBody(c: Context): Promise<Upload> {
   throw new ApiError(415, 'unsupported_media_type', 'Send multipart/form-data or application/json')
 }
 
+/** The form, its body held to the import's size while it is read. */
+async function multipart(c: Context, type: string): Promise<FormData> {
+  const { body } = c.req.raw
+  if (!body) throw new ApiError(400, 'missing_file', 'Expected a `file` part')
+  const bytes = await readBytes(body, MAX_IMPORT_FILE_SIZE_BYTES + 64 * 1024, tooLarge)
+  return new Response(bytes, { headers: { 'content-type': type } }).formData()
+}
+
 async function readText(
   stream: ReadableStream<Uint8Array>,
   gzip: boolean,
 ): Promise<{ text: string; rawSize: number }> {
   const source = gzip ? stream.pipeThrough(new DecompressionStream('gzip')) : stream
-  const reader = source.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
+  let bytes: Uint8Array
   try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.length
-      if (size > MAX_IMPORT_FILE_SIZE_BYTES) {
-        await reader.cancel()
-        throw tooLarge()
-      }
-      chunks.push(value)
-    }
+    bytes = await readBytes(source, MAX_IMPORT_FILE_SIZE_BYTES, tooLarge)
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw new ApiError(
@@ -72,11 +69,5 @@ async function readText(
       gzip ? 'The file is not valid gzip' : 'Could not read the upload',
     )
   }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.length
-  }
-  return { text: new TextDecoder().decode(bytes), rawSize: size }
+  return { text: new TextDecoder().decode(bytes), rawSize: bytes.length }
 }

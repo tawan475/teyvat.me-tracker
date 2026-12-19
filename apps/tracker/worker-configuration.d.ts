@@ -17,6 +17,7 @@ interface __BaseEnv_Env {
 	RL_20: RateLimit;
 	RL_30: RateLimit;
 	RL_60: RateLimit;
+	WRITE_LIMITER: RateLimit;
 	RL_INVALID: RateLimit;
 	ASSETS: Fetcher;
 	JWT_SECRET: string;

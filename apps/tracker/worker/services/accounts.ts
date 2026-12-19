@@ -554,7 +554,7 @@ export async function accountForUid(
   const picked = pickByUid(accounts, uid)
   if (picked) return { account: picked, created: false }
   // A leaked user key must not mint accounts without end (the import rate
-  // limit alone allows 60 a minute). Accounts made by hand are not capped.
+  // limit alone allows 60 a minute). Accounts made by hand stop at ACCOUNT_LIMIT.
   const owned = accounts.filter((a) => (a.role ?? 'owner') === 'owner').length
   if (owned >= AUTO_ACCOUNT_LIMIT) {
     throw new ApiError(
@@ -591,6 +591,9 @@ export async function accountForUid(
 
 /** Accounts a user may have before a user-key upload stops making new ones. */
 export const AUTO_ACCOUNT_LIMIT = 20
+
+/** Accounts a user may have at all: every per-account cap multiplies by it. */
+export const ACCOUNT_LIMIT = 50
 
 const ambiguousUid = (uid: string) =>
   new ApiError(

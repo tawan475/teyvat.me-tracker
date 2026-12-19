@@ -33,6 +33,19 @@ const LIVE: Record<HistoryArea, string> = {
 }
 
 /**
+ * Versions kept per account and area, the newest; the fullest real account
+ * had 3,394 in all after its first month (2026-12-19). A goal's version can
+ * be over a kilobyte, a mark's is a few bytes.
+ */
+export const HISTORY_KEPT: Record<HistoryArea, number> = {
+  target: 5_000,
+  weapon: 5_000,
+  achievement: 20_000,
+  anecdote: 20_000,
+  quest: 20_000,
+}
+
+/**
  * The statements that bring `areas`' history up to the live rows of account
  * `accountId` at `now` (ms). Put them after the writes in the same batch.
  */
@@ -60,6 +73,16 @@ export function historyStatements(
              AND h.item = live.item AND h.value IS live.value)`,
       )
       .bind(accountId, now, area),
+    // Past the cap the oldest ended versions go; open ones are what there is now.
+    d1
+      .prepare(
+        `DELETE FROM progress_history
+         WHERE account_id = ?1 AND area = ?2 AND valid_to IS NOT NULL
+           AND valid_from <= (SELECT valid_from FROM progress_history
+             WHERE account_id = ?1 AND area = ?2
+             ORDER BY valid_from DESC LIMIT 1 OFFSET ${HISTORY_KEPT[area]})`,
+      )
+      .bind(accountId, area),
   ])
 }
 

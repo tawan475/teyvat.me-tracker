@@ -30,7 +30,7 @@ import { Hono, type Context } from 'hono'
 import type { AppEnv } from '../env'
 import { pageOrigin } from '../lib/email'
 import { ownOrigin } from '../lib/site'
-import { ApiError, clientIp, rateLimit, validate } from '../lib/http'
+import { ApiError, clientIp, rateLimit, readBody, readJson, validate } from '../lib/http'
 import { requireActiveSession } from '../lib/session'
 import { suspendedError } from './auth'
 import {
@@ -41,17 +41,22 @@ import {
   revokeRefreshToken,
 } from '../services/irminsul'
 
+/** A code, a verifier and an address: a few hundred bytes. */
+const TOKEN_BODY_LIMIT = 16 * 1024
+
 /** A token or revoke request's fields, JSON or form-encoded (RFC 6749 uses the form). */
 async function readParams(c: Context<AppEnv>): Promise<Record<string, unknown>> {
   const type = c.req.header('content-type') ?? ''
   try {
     if (type.startsWith('application/json')) {
-      const body: unknown = await c.req.json()
+      const body: unknown = await readJson(c, TOKEN_BODY_LIMIT)
       if (body && typeof body === 'object' && !Array.isArray(body)) {
         return body as Record<string, unknown>
       }
     } else if (type.startsWith('application/x-www-form-urlencoded')) {
-      const params = new URLSearchParams(new TextDecoder().decode(await c.req.arrayBuffer()))
+      const params = new URLSearchParams(
+        new TextDecoder().decode(await readBody(c, TOKEN_BODY_LIMIT)),
+      )
       return Object.fromEntries(params)
     }
   } catch {
@@ -88,12 +93,9 @@ export const irminsulOAuth = new Hono<AppEnv>()
   .post('/authorize', requireActiveSession, async (c) => {
     const userId = c.get('userId')
     await rateLimit(c.env.AUTH_LIMITER, `irminsul-authorize:${userId}`)
-    let body: unknown
-    try {
-      body = await c.req.json()
-    } catch {
+    const body = await readJson(c, TOKEN_BODY_LIMIT).catch(() => {
       throw new ApiError(400, 'invalid_request', 'Request body must be JSON')
-    }
+    })
     const redirect = (body as { redirect_uri?: unknown } | null)?.redirect_uri
     if (!isLoopbackRedirect(redirect)) {
       throw new ApiError(400, 'invalid_redirect', 'Only an irminsul loopback callback is allowed')

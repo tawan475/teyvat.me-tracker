@@ -56,6 +56,14 @@ const ACTIVE_STAMP_MS = 60 * 60 * 1000
 
 export const CSRF_HEADER = 'x-gdt-csrf'
 
+/** Refuses a request without the CSRF header, for cookie routes that run before `requireUser`. */
+export const requireCsrf: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.header(CSRF_HEADER) !== '1') {
+    throw new ApiError(403, 'csrf', `Missing ${CSRF_HEADER} header`)
+  }
+  await next()
+}
+
 type TokenType = 'access' | 'refresh'
 
 /** Who a session token is for. */

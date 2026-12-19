@@ -27,6 +27,7 @@ import { D1Meter } from '../lib/meter'
 import { requireActiveSession, requireUser } from '../lib/session'
 import { readUpload } from '../lib/upload'
 import {
+  ACCOUNT_LIMIT,
   assertAccount,
   dataVersionOf,
   listAccounts,
@@ -113,9 +114,14 @@ export const accounts = new Hono<AppEnv>()
   })
 
   .post('/', async (c) => {
+    await rateLimit(c.env.RL_10, `account-create:${c.get('userId')}`)
     const body = await parseJson(c, accountInput)
     const { key, hash } = await newImportKey()
     const db = getDb(c.env.DB)
+    const owned = await db.$count(genshinAccounts, eq(genshinAccounts.userId, c.get('userId')))
+    if (owned >= ACCOUNT_LIMIT) {
+      throw new ApiError(409, 'account_limit', `At most ${ACCOUNT_LIMIT} accounts`)
+    }
     const [row] = await db
       .insert(genshinAccounts)
       .values({

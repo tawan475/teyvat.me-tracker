@@ -31,26 +31,81 @@ export function errorBody(error: ApiError) {
   }
 }
 
-/** Parses and validates a JSON body, turning schema failures into a 400. */
-export async function parseJson<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
-  let body: unknown
+/** A JSON body's size at most, unless its route says otherwise. */
+export const JSON_BODY_LIMIT = 1024 * 1024
+
+/** Validation problems an answer lists at most: a bad list of 5,000 ids needs no 5,000 lines. */
+const MAX_ISSUES = 20
+
+const tooLargeBody = () => new ApiError(413, 'too_large', 'The request body is too large')
+
+/**
+ * A stream's bytes, refused as soon as they pass `max`: `Content-Length` is
+ * only a claim (a chunked body has none, a gzip one tells its packed size).
+ */
+export async function readBytes(
+  stream: ReadableStream<Uint8Array>,
+  max: number,
+  tooLarge: () => ApiError = tooLargeBody,
+): Promise<Uint8Array> {
+  const reader = stream.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > max) {
+      await reader.cancel()
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, at)
+    at += chunk.length
+  }
+  return bytes
+}
+
+/** The request's body, at most `max` bytes (413 `too_large`); empty when there is none. */
+export async function readBody(c: Context, max: number): Promise<Uint8Array> {
+  if (Number(c.req.header('content-length') ?? 0) > max) throw tooLargeBody()
+  const { body } = c.req.raw
+  return body ? readBytes(body, max) : new Uint8Array()
+}
+
+/** The request's JSON, at most `max` bytes; 400 `invalid_json` when it is not JSON. */
+export async function readJson(c: Context, max = JSON_BODY_LIMIT): Promise<unknown> {
+  const bytes = await readBody(c, max)
   try {
-    body = await c.req.json()
+    return JSON.parse(new TextDecoder().decode(bytes))
   } catch {
     throw new ApiError(400, 'invalid_json', 'Request body must be JSON')
   }
-  return validate(schema, body)
 }
+
+/** Parses and validates a JSON body, turning schema failures into a 400. */
+export async function parseJson<S extends z.ZodType>(
+  c: Context,
+  schema: S,
+  max = JSON_BODY_LIMIT,
+): Promise<z.output<S>> {
+  return validate(schema, await readJson(c, max))
+}
+
+/** A schema failure's problems, as answers list them. */
+export const issuesOf = (error: z.ZodError): { path: string; message: string }[] =>
+  error.issues
+    .slice(0, MAX_ISSUES)
+    .map((issue) => ({ path: issue.path.join('.'), message: issue.message }))
 
 export function validate<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
   const result = schema.safeParse(value)
   if (!result.success) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      'Request failed validation',
-      result.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
-    )
+    throw new ApiError(400, 'invalid_request', 'Request failed validation', issuesOf(result.error))
   }
   return result.data
 }

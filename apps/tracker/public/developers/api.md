@@ -754,7 +754,7 @@ Answer `data`:
 }
 ```
 
-Errors: `uid_taken`, `invalid_request`, `rate_limited`.
+Errors: `uid_taken`, `invalid_request`, `account_limit`, `account_not_in_token`, `rate_limited`.
 
 ### GET /api/v1/accounts/{id}
 
@@ -4648,6 +4648,8 @@ Answer `data`:
 }
 ```
 
+Errors: `account_not_in_token`, `rate_limited`.
+
 ### POST /api/v1/invitations/{accountId}/accept
 
 Accept an invitation.
@@ -4664,7 +4666,7 @@ curl -X POST "https://teyvat.me/api/v1/invitations/1/accept" \
 
 Answer: 204 with no body.
 
-Errors: `not_found`, `rate_limited`.
+Errors: `not_found`, `account_not_in_token`, `rate_limited`.
 
 ### POST /api/v1/invitations/{accountId}/decline
 
@@ -4682,7 +4684,7 @@ curl -X POST "https://teyvat.me/api/v1/invitations/1/decline" \
 
 Answer: 204 with no body.
 
-Errors: `not_found`, `rate_limited`.
+Errors: `not_found`, `account_not_in_token`, `rate_limited`.
 
 ## Capture
 

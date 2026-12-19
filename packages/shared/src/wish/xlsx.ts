@@ -42,10 +42,42 @@ function unescapeXml(text: string): string {
   })
 }
 
+/**
+ * Every `<tag …>…</tag>` of `xml` in order: its attributes and inner text.
+ * Searched with indexOf, so a file of unclosed tags is read once, not once
+ * per tag (as a lazy regular expression does).
+ */
+function* elements(xml: string, tag: string): Generator<{ attrs: string; body: string }> {
+  const open = `<${tag}`
+  const close = `</${tag}>`
+  let at = 0
+  for (;;) {
+    const start = xml.indexOf(open, at)
+    if (start < 0) return
+    const next = start + open.length
+    // "<c" also starts "<cols": the name must end here.
+    if (!/[\s/>]/.test(xml[next] ?? '')) {
+      at = next
+      continue
+    }
+    const end = xml.indexOf('>', next)
+    if (end < 0) return
+    if (xml[end - 1] === '/') {
+      yield { attrs: xml.slice(next, end - 1), body: '' }
+      at = end + 1
+      continue
+    }
+    const stop = xml.indexOf(close, end)
+    if (stop < 0) return
+    yield { attrs: xml.slice(next, end), body: xml.slice(end + 1, stop) }
+    at = stop + close.length
+  }
+}
+
 /** The text of every `<t>` in a run (rich text joins its runs). */
 function textOf(xml: string): string {
   let out = ''
-  for (const m of xml.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)) out += unescapeXml(m[1]!)
+  for (const t of elements(xml, 't')) out += unescapeXml(t.body)
   return out
 }
 
@@ -70,6 +102,11 @@ function serialToTime(serial: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ')
 }
 
+/** Columns read; paimon.moe writes nine, and a cell names its own column. */
+const MAX_COLUMNS = 64
+/** Unzipped bytes read at most (a history of 20,000 wishes is about 10 MB). */
+const MAX_UNZIPPED = 48 * 1024 * 1024
+
 interface Workbook {
   /** Sheet name → that sheet's rows of cell texts (empty cells ''). */
   sheets: Map<string, string[][]>
@@ -78,8 +115,18 @@ interface Workbook {
 function readWorkbook(bytes: Uint8Array): Workbook {
   let files: Record<string, Uint8Array>
   try {
-    files = unzipSync(bytes)
-  } catch {
+    let size = 0
+    // fflate fills a buffer of the size the zip claims, so the claim bounds the file too.
+    files = unzipSync(bytes, {
+      filter: (file) => {
+        if (!/^\/?xl\/.*\.(xml|rels)$/.test(file.name)) return false
+        size += file.originalSize
+        if (size > MAX_UNZIPPED) throw new WishFileError('The workbook is too large')
+        return true
+      },
+    })
+  } catch (error) {
+    if (error instanceof WishFileError) throw error
     throw new WishFileError('Not an Excel workbook')
   }
   const text = (path: string): string | null => {
@@ -91,9 +138,9 @@ function readWorkbook(bytes: Uint8Array): Workbook {
   if (!workbook || !rels) throw new WishFileError('Not an Excel workbook')
 
   const targets = new Map<string, string>()
-  for (const tag of rels.matchAll(/<Relationship\s[^>]*>/g)) {
-    const id = attr(tag[0], 'Id')
-    const target = attr(tag[0], 'Target')
+  for (const { attrs } of elements(rels, 'Relationship')) {
+    const id = attr(attrs, 'Id')
+    const target = attr(attrs, 'Target')
     if (id && target) {
       targets.set(id, target.startsWith('/') ? target.slice(1) : `xl/${target}`)
     }
@@ -102,25 +149,25 @@ function readWorkbook(bytes: Uint8Array): Workbook {
   const shared: string[] = []
   const sharedXml = text('xl/sharedStrings.xml')
   if (sharedXml) {
-    for (const si of sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)) shared.push(textOf(si[1]!))
+    for (const si of elements(sharedXml, 'si')) shared.push(textOf(si.body))
   }
 
   const sheets = new Map<string, string[][]>()
-  for (const tag of workbook.matchAll(/<sheet\s[^>]*>/g)) {
-    const name = attr(tag[0], 'name')
-    const rid = attr(tag[0], 'r:id')
+  for (const { attrs } of elements(workbook, 'sheet')) {
+    const name = attr(attrs, 'name')
+    const rid = attr(attrs, 'r:id')
     const path = rid ? targets.get(rid) : undefined
     const xml = path ? text(path) : null
     if (!name || !xml) continue
     const rows: string[][] = []
-    for (const row of xml.matchAll(/<row\s[^>]*>([\s\S]*?)<\/row>/g)) {
+    for (const row of elements(xml, 'row')) {
       const cells: string[] = []
-      for (const cell of row[1]!.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-        const ref = attr(`<c ${cell[1]}`, 'r')
+      for (const { attrs, body } of elements(row.body, 'c')) {
+        const ref = attr(attrs, 'r')
         const column = ref ? columnIndex(ref) : cells.length
-        const type = attr(`<c ${cell[1]}`, 't')
-        const style = attr(`<c ${cell[1]}`, 's')
-        const body = cell[2] ?? ''
+        if (column < 0 || column >= MAX_COLUMNS) continue
+        const type = attr(attrs, 't')
+        const style = attr(attrs, 's')
         let value = ''
         if (type === 's') {
           const v = /<v>([^<]*)<\/v>/.exec(body)

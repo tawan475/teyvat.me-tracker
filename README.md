@@ -662,6 +662,14 @@ zips are built in the browser; the server only rebuilds single Leyline files (`l
   `uid_taken`.
 - **Imports** take two D1 round trips in the usual case; an identical later
   capture only moves `last_seen_at`. Uploads may be gzipped.
+- **Limits on everything else a user stores or sends.** At most 50 Genshin accounts a user
+  (`ACCOUNT_LIMIT`) and `MAX_ROWS` (`worker/routes/progress.ts`) goals, tasks, marks and hand
+  edits an account: new rows past a cap are not stored, those there still change. The
+  time-travel history keeps the newest `HISTORY_KEPT` versions per account and area. Planner
+  and mark writes: 240 a minute a user (`WRITE_LIMITER`). A live journal past 4 MB answers 409
+  `resync`. JSON bodies: 1 MB unless the route names another size (`parseJson`), counted while
+  they are read, so a chunked body has no way around it; 20 problems listed at most. Tests:
+  `worker/test/limits.test.ts`.
 - **Upload limits.** Per file: 10 MB, and `GOOD_LIMITS` (`packages/shared/src/import.ts`,
   about 1.5× what the game holds: 200 characters, 3,000 weapons, 4,050
   artifacts, 11,100 material keys, 3,020 achievements, 6 substats; a key no

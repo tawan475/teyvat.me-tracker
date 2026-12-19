@@ -16,7 +16,7 @@ import {
   type PasskeyResponse,
 } from '@gdt/shared'
 import { and, desc, eq } from 'drizzle-orm'
-import { Hono, type Context, type MiddlewareHandler } from 'hono'
+import { Hono, type Context } from 'hono'
 import { getDb } from '../db/client'
 import { passkeys as passkeyTable, users } from '../db/schema'
 import type { AppEnv } from '../env'
@@ -31,7 +31,7 @@ import {
 } from '../lib/http'
 import { clearPendingCookie } from '../lib/oauth'
 import { sha256Hex } from '../lib/crypto'
-import { CSRF_HEADER, createSession, jwtSecret, requireActiveSession } from '../lib/session'
+import { createSession, jwtSecret, requireActiveSession, requireCsrf } from '../lib/session'
 import {
   COSE_ALGORITHMS,
   LOGIN_TTL_MS,
@@ -49,12 +49,6 @@ import { meOf, notifySignInAdded, suspendedError } from './auth'
 
 /** Passkeys per user. */
 export const MAX_PASSKEYS = 20
-
-const requireCsrf: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (c.req.header(CSRF_HEADER) !== '1')
-    throw new ApiError(403, 'csrf', `Missing ${CSRF_HEADER} header`)
-  await next()
-}
 
 /** This host's relying party; 404 `passkeys_unavailable` where passkeys are off. */
 function rpOf(c: Context<AppEnv>): RelyingParty {

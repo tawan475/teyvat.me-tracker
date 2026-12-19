@@ -92,6 +92,8 @@
     { "name": "RL_20", "namespace_id": "1010", "simple": { "limit": 20, "period": 60 } },
     { "name": "RL_30", "namespace_id": "1011", "simple": { "limit": 30, "period": 60 } },
     { "name": "RL_60", "namespace_id": "1012", "simple": { "limit": 60, "period": 60 } },
+    // Planner and mark writes on the website, per user.
+    { "name": "WRITE_LIMITER", "namespace_id": "1014", "simple": { "limit": 240, "period": 60 } },
     // Rejected API tokens per IP; past it the IP waits 10 minutes.
     { "name": "RL_INVALID", "namespace_id": "1013", "simple": { "limit": 6, "period": 60 } },
   ],

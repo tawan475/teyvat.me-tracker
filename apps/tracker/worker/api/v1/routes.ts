@@ -36,6 +36,7 @@ import {
   type MeResponse,
   type SnapshotResponse,
   type UigfGachaType,
+  type UsageResponse,
   type WishHistoryResponse,
   type WishImportResponse,
   type WishPull,
@@ -44,8 +45,8 @@ import {
 import { z } from 'zod'
 import bannerFile from '../../../src/data/wish-banners.json'
 import { bannerStats, eventBanners, type BannerFile } from '../../../src/data/wish-history'
-import { ApiError } from '../../lib/http'
-import { inner, iso, type V1Context } from './core'
+import { ApiError, readBody } from '../../lib/http'
+import { inner, iso, type ApiCaller, type V1Context } from './core'
 import { farmPlanFor } from './farm'
 import type { V1Result, V1Route } from './registry'
 import * as s from './schemas'
@@ -53,6 +54,17 @@ import * as s from './schemas'
 // ------------------------------------------------------------------ helpers
 
 const notModified = (etag: string | null): V1Result => ({ notModified: true, etag })
+
+/** Refuses a token for chosen accounts where the call reaches past them. */
+function assertWholeToken(api: ApiCaller): void {
+  if (api.accountIds) {
+    throw new ApiError(
+      403,
+      'account_not_in_token',
+      'A token for chosen accounts cannot add accounts or answer invitations',
+    )
+  }
+}
 
 /**
  * A capture's `off`: the stored `gi_off` names, only when it left something
@@ -274,7 +286,13 @@ export const V1_ROUTES: V1Route[] = [
     access: 'read',
     bucket: 'read',
     response: s.loose('Bytes stored per kind and account, the quota'),
-    handler: async ({ c }) => ({ data: (await inner(c, 'GET', '/me/usage')).data }),
+    handler: async ({ c, api }) => {
+      const { data } = await inner<UsageResponse>(c, 'GET', '/me/usage')
+      const { accountIds } = api
+      if (!accountIds) return { data }
+      // The totals are the user's (they count against one quota); the rows are the token's.
+      return { data: { ...data, accounts: data.accounts.filter((a) => accountIds.includes(a.id)) } }
+    },
   },
 
   // ------------------------------------------------------------ accounts
@@ -337,16 +355,10 @@ export const V1_ROUTES: V1Route[] = [
     body: s.accountInputDoc,
     response: s.account,
     status: 201,
-    errors: ['uid_taken', 'invalid_request'],
+    errors: ['uid_taken', 'invalid_request', 'account_limit', 'account_not_in_token'],
     example: { body: { name: 'Alt', uid: '712345678', server: 'EUROPE' } },
     handler: async ({ c, api, body }) => {
-      if (api.accountIds) {
-        throw new ApiError(
-          403,
-          'account_not_in_token',
-          'A token for chosen accounts cannot add accounts',
-        )
-      }
+      assertWholeToken(api)
       const made = await inner<AccountCreatedResponse>(c, 'POST', '/accounts', { json: body })
       return { data: v1Account(made.data.account), status: 201 }
     },
@@ -852,8 +864,8 @@ export const V1_ROUTES: V1Route[] = [
     response: s.wishImportResult,
     errors: ['invalid_file', 'uid_required', 'uploads_blocked'],
     handler: async ({ c, accountId }) => {
-      const bytes = new Uint8Array(await c.req.arrayBuffer())
-      if (bytes.byteLength > 40 * 1024 * 1024) throw new ApiError(413, 'too_large', 'At most 40 MB')
+      // The whole file, its text and its records are in memory at once (128 MB an isolate).
+      const bytes = await readBody(c, 16 * 1024 * 1024)
       let file
       try {
         file = parseWishBytes(bytes)
@@ -1183,16 +1195,21 @@ export const V1_ROUTES: V1Route[] = [
     access: 'read',
     bucket: 'read',
     response: z.array(s.invitation),
-    handler: async ({ c }) => ({
-      data: (await inner<InvitationResponse[]>(c, 'GET', '/invitations')).data.map((i) => ({
-        accountId: i.accountId,
-        accountName: i.accountName,
-        uid: i.uid,
-        owner: i.owner,
-        role: i.role,
-        invitedAt: iso(i.invitedAt)!,
-      })),
-    }),
+    errors: ['account_not_in_token'],
+    handler: async ({ c, api }) => {
+      assertWholeToken(api)
+      const { data } = await inner<InvitationResponse[]>(c, 'GET', '/invitations')
+      return {
+        data: data.map((i) => ({
+          accountId: i.accountId,
+          accountName: i.accountName,
+          uid: i.uid,
+          owner: i.owner,
+          role: i.role,
+          invitedAt: iso(i.invitedAt)!,
+        })),
+      }
+    },
   },
   ...(['accept', 'decline'] as const).map(
     (verb): V1Route => ({
@@ -1205,8 +1222,9 @@ export const V1_ROUTES: V1Route[] = [
       access: 'write',
       bucket: 'write',
       response: null,
-      errors: ['not_found'],
-      handler: async ({ c, params }) => {
+      errors: ['not_found', 'account_not_in_token'],
+      handler: async ({ c, api, params }) => {
+        assertWholeToken(api)
         await inner(c, 'POST', `/invitations/${encodeURIComponent(params.accountId!)}/${verb}`)
         return { empty: true }
       },

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { Lock, TriangleAlert } from 'lucide-vue-next'
 import MaterialIcon from '@/components/materials-page/MaterialIcon.vue'
 import GameIcon from '@/components/ui/GameIcon.vue'
@@ -23,6 +24,10 @@ import MaterialCell from './MaterialCell.vue'
  * the goal, a long press pauses it). Every card is laid out alike: the
  * items in a grid at the left, one row per rarity with the rarest on top
  * (at most three a row), and the name, figures and portraits beside it. A
+ * domain card has a row per book or material family instead, with the
+ * portraits of who needs that one beside it: every row keeps a place for
+ * each tier, so the portraits start at one line whatever is missing (the
+ * user's pick, so a mixed Sunday card says who needs which). A
  * card the account can't farm yet is greyed with what it lacks.
  */
 const props = defineProps<{ card: FarmCard }>()
@@ -49,6 +54,38 @@ const rows = computed(() => {
   }
   return out
 })
+/** The tiers a domain family has: a talent book's three, a weapon material's four. */
+const TIERS = { talent: [2, 3, 4], weapon: [2, 3, 4, 5] } as const
+const families = computed(() => {
+  const { families, domain } = props.card
+  if (!families?.length || !domain) return null
+  return families.map((f) => ({
+    key: f.key,
+    goals: f.goals,
+    tiers: TIERS[domain].map((rarity) => ({
+      rarity,
+      line: f.lines.find(
+        (l) => (materialRarity(l.material.key, l.material.rarity) ?? 0) === rarity,
+      ),
+    })),
+  }))
+})
+/**
+ * Portraits a family's row shows before "+N", so that each row is one line
+ * long: up to three, fewer on a narrow card (the Schedule's columns). In rem:
+ * a tier's cell is 2.5 wide, a portrait 2.25 and 0.25 apart, 0.5 between both.
+ */
+const familyList = ref<HTMLElement | null>(null)
+const faces = ref(3)
+function fitFaces() {
+  const list = familyList.value
+  const tiers = families.value?.[0]?.tiers.length
+  if (!list || !tiers) return
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const free = list.clientWidth / rem - tiers * 2.5 - 0.5
+  faces.value = Math.max(1, Math.min(3, Math.floor((free + 0.25) / 2.5) - 1))
+}
+useResizeObserver(familyList, fitFaces)
 const run = computed(() => props.card.run)
 const locked = computed(() => props.card.lock !== null)
 
@@ -67,7 +104,7 @@ const runTitle = computed(() => {
     r.weekly && r.resinMax !== r.resin
       ? t('farm.card.resinRange', { min: formatNumber(r.resin), max: formatNumber(r.resinMax) })
       : t('farm.card.resin', { n: formatNumber(r.resin) }),
-    t('farm.card.condensed', { n: formatNumber(r.condensed) }),
+    ...(r.condensed ? [t('farm.card.condensed', { n: formatNumber(r.condensed) })] : []),
     r.weekly ? weeksText(r.days) : daysText(r.days),
   ]
   if (r.bracket) parts.push(bracketText(r.bracket))
@@ -124,7 +161,7 @@ const meta = computed(
     class="flex min-w-0 items-start gap-2 rounded-xl border border-border-default bg-surface-raised p-2 shadow-sm [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
     :class="locked ? 'opacity-60' : ''"
   >
-    <div v-if="rows.length" class="flex shrink-0 flex-col gap-1">
+    <div v-if="rows.length && !families" class="flex shrink-0 flex-col gap-1">
       <div v-for="row in rows" :key="row.key" class="flex gap-1">
         <template v-for="item in row.items" :key="item.line?.material.key ?? item.set">
           <MaterialCell v-if="item.line" :line="item.line" size="xs" />
@@ -225,7 +262,18 @@ const meta = computed(
         </span>
       </p>
       <slot />
-      <GoalAvatars v-if="card.goals.length" class="mt-1" :goals="card.goals" :max="5" />
+      <ul v-if="families" ref="familyList" class="mt-1 flex flex-col gap-1.5">
+        <li v-for="f in families" :key="f.key" class="flex items-center gap-2">
+          <span class="flex shrink-0">
+            <template v-for="tier in f.tiers" :key="tier.rarity">
+              <MaterialCell v-if="tier.line" :line="tier.line" size="xs" />
+              <span v-else class="w-10" aria-hidden="true" />
+            </template>
+          </span>
+          <GoalAvatars :goals="f.goals" :max="faces" />
+        </li>
+      </ul>
+      <GoalAvatars v-else-if="card.goals.length" class="mt-1" :goals="card.goals" :max="5" />
     </div>
   </article>
 </template>

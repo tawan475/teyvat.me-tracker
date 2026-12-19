@@ -58,7 +58,7 @@ import CustomForm from './CustomForm.vue'
 import { makePreset, presetText } from './custom-preset'
 import CustomWeaponForm from './CustomWeaponForm.vue'
 import { daysText, weeksText } from './farm-format'
-import { resinDays } from './farm-today'
+import { condensedFor, resinDays } from './farm-today'
 import LevelGrid from './LevelGrid.vue'
 import { goalAtLeast, talentGap, type LevelStep } from './level-grid'
 import {
@@ -418,7 +418,7 @@ const estimate = computed(() => {
     t('planner.editor.estimateTitle', {
       runs: formatNumber(total.runs),
       resin: formatNumber(total.resin),
-      condensed: formatNumber(total.condensed),
+      condensed: formatNumber(condensedFor(plan, props.planner)),
       days: formatNumber(days),
     }),
     weeks > 0 ? t('planner.editor.estimateWeekly', { weeks: formatNumber(weeks) }) : '',

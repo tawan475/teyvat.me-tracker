@@ -540,7 +540,12 @@
     "repeats": "Lặp lại",
     "next": "Lần tới",
     "starts": "Bắt đầu",
-    "countsFrom": "Tính từ"
+    "countsFrom": "Tính từ",
+    "days": "Ngày",
+    "timer": "Hẹn giờ",
+    "hours": "Giờ",
+    "minutes": "Phút",
+    "timeIt": "Nhập thời gian"
   },
   "tasks": {
     "title": "Nhiệm vụ",
@@ -609,7 +614,8 @@
       "fateLeft": "{name} bằng {currency}: còn {n}",
       "transformer": "Sẵn sàng lại lúc {time}",
       "transformerReady": "Sẵn sàng từ {time}"
-    }
+    },
+    "timerTitle": "Quay lại sau {time} kể từ khi hoàn thành"
   },
   "view": {
     "title": "Kế hoạch",

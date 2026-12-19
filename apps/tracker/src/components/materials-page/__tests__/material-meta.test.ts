@@ -203,7 +203,7 @@ describe('the wallet strip', () => {
   it('has a tile per currency, at 0 too, while every count is shared', () => {
     expect(walletKeys()).toEqual(WALLET_KEYS)
     expect(walletKeys([])).toEqual(WALLET_KEYS)
-    expect(walletKeys()).toHaveLength(11)
+    expect(walletKeys()).toHaveLength(12)
     expect(walletKeys()).toContain('OriginalResin')
     expect(walletKeys()).toContain('RealmCurrency')
   })
@@ -216,12 +216,13 @@ describe('the wallet strip', () => {
       without(['OriginalResin', 'RealmCurrency']),
     )
     // The order of the rest stays, and the other resin tiles with it.
-    expect(walletKeys(['OriginalResin']).slice(-3)).toEqual([
+    expect(walletKeys(['OriginalResin']).slice(-4)).toEqual([
       'FragileResin',
+      'TransientResin',
       'CondensedResin',
       'RealmCurrency',
     ])
-    expect(WALLET_KEYS).toHaveLength(11)
+    expect(WALLET_KEYS).toHaveLength(12)
   })
 
   it('and the bag lists none of them, held, at 0 or as spent', () => {

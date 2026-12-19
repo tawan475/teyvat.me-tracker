@@ -113,10 +113,10 @@ describe('boss cards', () => {
     const wl9 = input([goal('character:Venti', { HurricaneSeed: 46 })], { wl: 9 })
     const card = bossCards(wl9)[0]!
     expect(card.run?.upperBound).toBe(true)
-    expect(farmHeadline(wl9.plan, 0).upperBound).toBe(true)
+    expect(farmHeadline(wl9.plan, planner, 0).upperBound).toBe(true)
     const wl8 = input([goal('character:Venti', { HurricaneSeed: 46 })], { wl: 8 })
     expect(bossCards(wl8)[0]!.run?.upperBound).toBe(false)
-    expect(farmHeadline(wl8.plan, 0).upperBound).toBe(false)
+    expect(farmHeadline(wl8.plan, planner, 0).upperBound).toBe(false)
   })
 
   it('counts the gem runs past the boss material in the headline, like the cards', () => {
@@ -131,12 +131,12 @@ describe('boss cards', () => {
       .filter((g) => g.kind === 'boss' && g.run)
       .reduce((sum, g) => sum + g.run!.resin, 0)
     expect(cardResin).toBeGreaterThan(bossResin)
-    const headline = farmHeadline(i.plan, 0, { planner, bosses: cards })
+    const headline = farmHeadline(i.plan, planner, 0, cards)
     expect(headline.resin).toBe(i.plan.total.resin - bossResin + cardResin)
     expect(headline.days).toBe(Math.ceil(headline.resin / 180))
     // Gemstones off: no gem lines, so the headline is the plan's.
     const gemless = input([goal('character:Venti', { HurricaneSeed: 2 })])
-    expect(farmHeadline(gemless.plan, 0, { planner, bosses: bossCards(gemless) }).resin).toBe(
+    expect(farmHeadline(gemless.plan, planner, 0, bossCards(gemless)).resin).toBe(
       gemless.plan.total.resin,
     )
   })

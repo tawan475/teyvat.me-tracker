@@ -540,7 +540,12 @@
     "repeats": "ทำซ้ำ",
     "next": "ครั้งถัดไป",
     "starts": "เริ่ม",
-    "countsFrom": "นับจาก"
+    "countsFrom": "นับจาก",
+    "days": "วัน",
+    "timer": "ตัวจับเวลา",
+    "hours": "ชั่วโมง",
+    "minutes": "นาที",
+    "timeIt": "ใส่เวลา"
   },
   "tasks": {
     "title": "งาน",
@@ -609,7 +614,8 @@
       "fateLeft": "{name} ด้วย {currency}: เหลือ {n}",
       "transformer": "พร้อมใช้อีกครั้ง {time}",
       "transformerReady": "พร้อมใช้ตั้งแต่ {time}"
-    }
+    },
+    "timerTitle": "กลับมาหลังทำเสร็จ {time}"
   },
   "view": {
     "title": "แพลนเนอร์",

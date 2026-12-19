@@ -540,7 +540,12 @@
     "repeats": "Wiederholt",
     "next": "Nächste",
     "starts": "Beginnt",
-    "countsFrom": "Zählt ab"
+    "countsFrom": "Zählt ab",
+    "days": "Tage",
+    "timer": "Timer",
+    "hours": "Stunden",
+    "minutes": "Minuten",
+    "timeIt": "Zeit angeben"
   },
   "tasks": {
     "title": "Aufgaben",
@@ -609,7 +614,8 @@
       "fateLeft": "{name} für {currency}: noch {n}",
       "transformer": "Wieder bereit {time}",
       "transformerReady": "Bereit seit {time}"
-    }
+    },
+    "timerTitle": "Kommt {time} nach dem Erledigen zurück"
   },
   "view": {
     "title": "Planer",

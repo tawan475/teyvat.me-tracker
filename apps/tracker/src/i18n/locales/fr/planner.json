@@ -540,7 +540,12 @@
     "repeats": "Répétition",
     "next": "Prochaine",
     "starts": "Débute",
-    "countsFrom": "Compte à partir de"
+    "countsFrom": "Compte à partir de",
+    "days": "Jours",
+    "timer": "Minuteur",
+    "hours": "Heures",
+    "minutes": "Minutes",
+    "timeIt": "Indiquez une durée"
   },
   "tasks": {
     "title": "Tâches",
@@ -609,7 +614,8 @@
       "fateLeft": "{name} contre {currency} : {n} restant(s)",
       "transformer": "De nouveau prêt {time}",
       "transformerReady": "Prêt depuis {time}"
-    }
+    },
+    "timerTitle": "Revient {time} après avoir été faite"
   },
   "view": {
     "title": "Planificateur",

@@ -16,7 +16,8 @@ import { weekdayOf } from './tasks'
 /**
  * A task of the player's own (Seelie's custom tasks): name, every 1–7 days,
  * the day it is next due (today or the next six), whether it repeats from
- * that rhythm or from the day it was done, and a note. Saved by its button;
+ * that rhythm or from the day it was done, and a note. Or a timer: back so
+ * many hours and minutes after it was done. Saved by its button;
  * an existing one can be deleted.
  */
 const props = defineProps<{
@@ -40,6 +41,12 @@ const start = ref(0)
 const mode = ref<TaskMode>('original')
 const note = ref('')
 const nameInvalid = ref(false)
+const kind = ref<'days' | 'timer'>('days')
+const hours = ref('')
+const minutes = ref('')
+const timeInvalid = ref(false)
+/** The longest timer, as the API takes it: 30 days. */
+const MAX_MINUTES = 43_200
 
 watch(
   () => props.open,
@@ -52,9 +59,21 @@ watch(
     // An overdue task starts today again; a later one keeps its day (up to six days out).
     start.value = props.due === null ? 0 : Math.max(0, Math.min(6, props.due - props.today))
     nameInvalid.value = false
+    timeInvalid.value = false
+    const timer = props.task?.minutes
+    kind.value = timer ? 'timer' : 'days'
+    hours.value = timer ? String(Math.floor(timer / 60)) : '23'
+    minutes.value = timer ? String(timer % 60) : '0'
   },
   { immediate: true },
 )
+
+const KINDS = computed(() => [
+  { value: 'days' as const, label: t('planner.taskEditor.days') },
+  { value: 'timer' as const, label: t('planner.taskEditor.timer') },
+])
+/** Digits only; an empty box counts as 0, anything else is not a time. */
+const whole = (text: string) => (/^\d*$/.test(text.trim()) ? Number(text.trim()) : NaN)
 
 const everyOptions = computed(() =>
   Array.from({ length: 7 }, (_, i) => ({
@@ -94,6 +113,19 @@ function save() {
     return
   }
   const text = note.value.trim().slice(0, 1000)
+  if (kind.value === 'timer') {
+    const total = whole(hours.value) * 60 + whole(minutes.value)
+    if (!(total >= 1 && total <= MAX_MINUTES)) {
+      timeInvalid.value = true
+      return
+    }
+    emit(
+      'save',
+      { name: n, every: 1, mode: 'completed', minutes: total, ...(text ? { note: text } : {}) },
+      props.today,
+    )
+    return
+  }
   emit(
     'save',
     { name: n, every: every.value, mode: mode.value, ...(text ? { note: text } : {}) },
@@ -128,7 +160,42 @@ function save() {
           />
         </template>
       </UiField>
-      <div class="grid grid-cols-2 gap-3">
+      <UiSegmented
+        v-model="kind"
+        class="self-start"
+        :options="KINDS"
+        :label="$t('planner.taskEditor.repeats')"
+      />
+      <div v-if="kind === 'timer'" class="flex flex-col gap-1">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex min-w-0 flex-col gap-1">
+            <span class="text-sm text-text-secondary">{{ $t('planner.taskEditor.hours') }}</span>
+            <UiInput
+              v-model="hours"
+              inputmode="numeric"
+              maxlength="3"
+              autocomplete="off"
+              :invalid="timeInvalid"
+              @update:model-value="timeInvalid = false"
+            />
+          </label>
+          <label class="flex min-w-0 flex-col gap-1">
+            <span class="text-sm text-text-secondary">{{ $t('planner.taskEditor.minutes') }}</span>
+            <UiInput
+              v-model="minutes"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              :invalid="timeInvalid"
+              @update:model-value="timeInvalid = false"
+            />
+          </label>
+        </div>
+        <p v-if="timeInvalid" class="text-sm text-danger-text" role="alert">
+          {{ $t('planner.taskEditor.timeIt') }}
+        </p>
+      </div>
+      <div v-else class="grid grid-cols-2 gap-3">
         <label class="flex min-w-0 flex-col gap-1">
           <span class="text-sm text-text-secondary">{{ $t('planner.taskEditor.repeats') }}</span>
           <UiSelect v-model="every" :options="everyOptions" />
@@ -140,7 +207,7 @@ function save() {
           <UiSelect v-model="start" :options="startOptions" />
         </label>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div v-if="kind === 'days'" class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm text-text-secondary">{{ $t('planner.taskEditor.countsFrom') }}</span>
         <UiSegmented v-model="mode" :options="MODES" :label="$t('planner.taskEditor.countsFrom')" />
       </div>

@@ -32,7 +32,7 @@ import {
   seelieStat,
   seelieWeaponSlug,
 } from '@/components/planner/seelie-slugs'
-import { BUILTIN_TASKS, serverClockText } from '@/components/planner/tasks'
+import { BUILTIN_TASKS, dayText, gameDay, serverClockText } from '@/components/planner/tasks'
 
 export interface SeelieExportInput {
   planner: Pick<PlannerData, 'materialsByKey'>
@@ -222,13 +222,15 @@ function tasksOut(tasks: readonly PlannerTask[], server: GenshinServer | null, n
     let n = own(t.id)
     if (n === null || used.has(n)) n = ++next
     used.add(n)
+    // Seelie counts in days: a timer goes out as its days, rounded up.
+    const { minutes } = t.task
     out.push({
       id: n,
       task: t.task.name,
-      recurring: clamp(t.task.every, 1, 7),
+      recurring: clamp(minutes ? Math.ceil(minutes / 1440) : t.task.every, 1, 7),
       notes: t.task.note ?? null,
       mode: t.task.mode,
-      next: t.due,
+      next: minutes ? dayText(gameDay(Math.max(now, t.next ?? 0), server)) : t.due,
     })
   }
   for (const t of tasks) {

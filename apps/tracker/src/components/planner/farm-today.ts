@@ -144,6 +144,7 @@ export interface CardRun {
   resin: number
   /** A weekly boss's without the discount (else = resin). */
   resinMax: number
+  /** The same resin in Condensed Resin; 0 for bosses, which take Original Resin only. */
   condensed: number
   /** Days at the daily resin; weeks for a weekly boss (one claim a week). */
   days: number
@@ -152,6 +153,14 @@ export interface CardRun {
   bracket: Bracket | null
   /** The runs are the most it takes (World Level 9 boss drops: "at most N runs"). */
   upperBound: boolean
+}
+
+/** One family on a domain card, with who needs it. */
+export interface FarmFamily {
+  key: string
+  /** Missing lines, lowest tier first. */
+  lines: MaterialLine[]
+  goals: string[]
 }
 
 export interface FarmCard {
@@ -180,6 +189,8 @@ export interface FarmCard {
   lines: MaterialLine[]
   /** Goals needing them (`character:Key`, `weapon:Key:Owner`, `item:Key`), in need order. */
   goals: string[]
+  /** Domain cards: the lines and goals of each book or weapon material family; else absent. */
+  families?: FarmFamily[]
   /** Blossom of Wealth: the Mora the planned domain runs pay (taken off before counting runs). */
   paid: number
   /** Weekly bosses: conversions not made for lack of Dream Solvent. */
@@ -225,6 +236,18 @@ function condensedResin(planner: PlannerData): number {
   return planner.resin.items.find((i) => i.key === planner.resin.condensed.key)?.resin ?? 0
 }
 
+/** The plan's resin outside normal bosses: what Condensed Resin can pay. */
+function condensable(plan: FarmPlan): number {
+  const bosses = plan.groups.filter((g) => g.kind === 'boss')
+  return plan.total.resin - bosses.reduce((sum, g) => sum + (g.run?.resin ?? 0), 0)
+}
+
+/** The Condensed Resin a plan can use: its domains' and ley lines', never a boss's. */
+export function condensedFor(plan: FarmPlan, planner: PlannerData): number {
+  const each = condensedResin(planner)
+  return each > 0 ? Math.ceil(condensable(plan) / each) : 0
+}
+
 /** Several estimates as one card's (domain families together). */
 function sumRuns(
   runs: readonly RunEstimate[],
@@ -255,7 +278,9 @@ function longestRun(
   input: Pick<FarmInput, 'planner' | 'refreshes'>,
 ): CardRun | null {
   const longest = runs.reduce<RunEstimate | null>((a, r) => (a && a.runs >= r.runs ? a : r), null)
-  return longest ? sumRuns([longest], input) : null
+  const run = longest ? sumRuns([longest], input) : null
+  // The game takes no Condensed Resin at a boss.
+  return run && { ...run, condensed: 0 }
 }
 
 /** The worst status of the parts with something missing. */
@@ -314,6 +339,10 @@ export function domainCard(
     lock: status === 'locked' ? domainLock(entry, input.ar) : null,
     lines,
     goals: goalsOf(lines),
+    families: short.map((g) => {
+      const own = missingOnly(g.lines)
+      return { key: g.key, lines: own, goals: goalsOf(own) }
+    }),
     paid: 0,
     blocked: 0,
     sets: [],
@@ -385,7 +414,6 @@ function weeklyCard(weekly: FarmWeekly, input: FarmInput): FarmCard | null {
       lock = open ? t('farm.lock.locked') : t('farm.lock.ar', { ar: boss.tiers[0]!.ar })
     } else lock = wlLock(input.drops?.weekly.byWorldLevel.get(boss.key))
   }
-  const condensed = condensedResin(input.planner)
   return {
     id: weekly.id,
     kind: 'weekly',
@@ -401,7 +429,7 @@ function weeklyCard(weekly: FarmWeekly, input: FarmInput): FarmCard | null {
             runs: run.runs,
             resin: run.resinMin,
             resinMax: run.resinMax,
-            condensed: condensed > 0 ? Math.ceil(run.resinMin / condensed) : 0,
+            condensed: 0,
             days: run.weeks,
             weekly: true,
             bracket: run.bracket,
@@ -868,6 +896,9 @@ export interface FarmHeadline {
    */
   runs: number
   resin: number
+  /** What of `resin` goes to normal bosses, so must be Original Resin. */
+  bosses: number
+  /** The rest (domains and ley lines) in Condensed Resin. */
   condensed: number
   /** At the daily resin (180 + 60 per refresh). */
   days: number
@@ -885,17 +916,18 @@ export interface FarmHeadline {
 
 /**
  * The headline: the plan's total with its normal boss runs replaced by the
- * boss cards' (`cards.bosses`: `bossCards`), which also farm the gems.
+ * boss cards' (`bosses`: `bossCards`), which also farm the gems.
  */
 export function farmHeadline(
   plan: FarmPlan,
+  planner: PlannerData,
   refreshes: number,
-  cards?: { planner: PlannerData; bosses: readonly FarmCard[] },
+  bosses: readonly FarmCard[] = [],
 ): FarmHeadline {
   const t = plan.total
   const w = plan.weeklyTotal
   const bossRuns = plan.groups.filter((g) => g.kind === 'boss' && g.missing > 0 && g.run)
-  const cardRuns = (cards?.bosses ?? []).flatMap((c) => (c.run ? [c.run] : []))
+  const cardRuns = bosses.flatMap((c) => (c.run ? [c.run] : []))
   /** What the cards take past the boss materials' own runs (never less). */
   const extra = (pick: (r: { runs: number; resin: number }) => number) => {
     if (cardRuns.length === 0) return 0
@@ -903,11 +935,11 @@ export function farmHeadline(
     return Math.max(0, cardSum - bossRuns.reduce((sum, g) => sum + pick(g.run!), 0))
   }
   const resin = t.resin + extra((r) => r.resin)
-  const condensed = cards ? condensedResin(cards.planner) : 0
   return {
     runs: t.runs + extra((r) => r.runs),
     resin,
-    condensed: condensed > 0 ? Math.ceil(resin / condensed) : t.condensed,
+    bosses: resin - condensable(plan),
+    condensed: condensedFor(plan, planner),
     days: resinDays(resin, refreshes),
     daily: dailyResin(refreshes),
     partial: t.partial,

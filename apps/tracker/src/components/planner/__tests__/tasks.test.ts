@@ -21,6 +21,7 @@ import {
   builtinTask,
   customDone,
   customUndone,
+  editedNext,
   dayStart,
   dayText,
   doneInput,
@@ -308,6 +309,40 @@ describe('the list and its writes', () => {
     expect(undoneInput(teapot)).toMatchObject({ due: '2026-10-09' })
     expect(snoozedInput(teapot, 3, now, 'ASIA')).toMatchObject({ due: '2026-10-16' })
     expect(taskInput(row('custom:cust000000c'))).not.toHaveProperty('position')
+  })
+
+  it('runs a timer from when it was done', () => {
+    const task = { name: 'Route', every: 1, mode: 'completed', minutes: 23 * 60 } as const
+    const timer = (next?: number) =>
+      taskRows(
+        [{ kind: 'custom', id: 'cust000000t', task, due: '2026-10-01', next, updatedAt: 1 }],
+        now,
+        'ASIA',
+      ).find((r) => r.id === 'cust000000t')!
+    // Never done, or run out: due, however old its day is.
+    expect(timer()).toMatchObject({ due: true, tone: 'today', late: 0, back: null })
+    expect(timer(now)).toMatchObject({ due: true, back: null })
+    const done = doneInput(timer(), now, 'ASIA')
+    expect(done).toMatchObject({ next: now + 23 * HOUR, due: '2026-10-01' })
+    const resting = timer(now + 23 * HOUR)
+    expect(resting).toMatchObject({
+      due: false,
+      tone: 'rest',
+      snoozed: false,
+      back: now + 23 * HOUR,
+    })
+    // Ticked while the page's clock was 50 s behind: still a Done.
+    expect(timer(now + 23 * HOUR + 50_000).snoozed).toBe(false)
+    expect(taskInput(resting)).toMatchObject({ next: now + 23 * HOUR })
+    expect(undoneInput(resting)).not.toHaveProperty('next')
+    const snoozed = snoozedInput(timer(), 3, now, 'ASIA')
+    expect(snoozed).toMatchObject({ next: at('2026-10-15T20:00:00Z'), due: '2026-10-01' })
+    expect(timer(at('2026-10-15T20:00:00Z')).snoozed).toBe(true)
+    // A new length counts from the same Done; a task by days has no end to keep.
+    expect(editedNext(resting.custom, { ...task, minutes: 60 })).toBe(now + HOUR)
+    expect(editedNext(resting.custom, { ...task, minutes: undefined })).toBeNull()
+    expect(editedNext(timer().custom, task)).toBeNull()
+    expect(editedNext(row('custom:cust000000b').custom, task)).toBeNull()
   })
 
   it('says spans briefly', () => {

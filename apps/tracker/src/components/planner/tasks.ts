@@ -762,7 +762,7 @@ export interface TaskRow {
   /** Custom: days past due (0 today), negative while resting. */
   late: number
   builtin: BuiltinTask | null
-  custom: { task: CustomTask; due: number; position: number } | null
+  custom: { task: CustomTask; due: number; position: number; next: number | null } | null
   /** A domain event: its window, and when it starts/ends on the server (ms). */
   event: { window: DomainEventWindow; start: number; end: number } | null
   /** Seelie's small tag before the name: `daily` (a domain event), `checkin`, `exploration`, `quest`. */
@@ -927,7 +927,11 @@ export function taskRows(
     .sort((a, b) => (a.t.position ?? a.i) - (b.t.position ?? b.i) || a.i - b.i)
   for (const { t, i } of customs) {
     const due = parseDay(t.due) ?? today
-    const late = today - due
+    // A timer rests until `next`, not by days.
+    const timer = t.task.minutes
+    const next = timer ? (t.next ?? null) : null
+    const resting = next !== null && next > now
+    const late = timer ? (resting ? -1 : 0) : today - due
     rows.push({
       key: `custom:${t.id}`,
       kind: 'custom',
@@ -937,11 +941,12 @@ export function taskRows(
       due: late >= 0,
       tone: late > 0 ? 'soon' : late === 0 ? 'today' : 'rest',
       resets: null,
-      back: late < 0 ? dayStart(due, server) : null,
-      snoozed: false,
+      back: late >= 0 ? null : resting ? next : dayStart(due, server),
+      // Longer than its time means a snooze; the page's clock may be a minute behind a Done.
+      snoozed: !!timer && resting && next - now > (timer + 2) * 60_000,
       late,
       builtin: null,
-      custom: { task: t.task, due, position: t.position ?? i },
+      custom: { task: t.task, due, position: t.position ?? i, next },
       event: null,
       notice: null,
       stored: t,
@@ -970,6 +975,7 @@ export function taskInput(row: TaskRow): PlannerTaskInput {
     id: row.id,
     task: c.task,
     due: dayText(c.due),
+    ...(c.next !== null ? { next: c.next } : {}),
     ...(s?.position !== undefined ? { position: s.position } : {}),
   }
 }
@@ -991,6 +997,8 @@ export function doneInput(
     if (row.notice) return { ...input, next: row.notice.end ?? now + OPEN_DONE_MS }
     return { ...input, next: doneUntil(row.builtin!, now, server) }
   }
+  const { minutes } = row.custom!.task
+  if (minutes) return { ...input, next: now + minutes * 60_000 }
   return {
     ...input,
     due: dayText(customDone(row.custom!.task, row.custom!.due, gameDay(now, server))),
@@ -1001,6 +1009,10 @@ export function doneInput(
 export function undoneInput(row: TaskRow): PlannerTaskInput {
   const input = taskInput(row)
   if (input.kind === 'builtin') {
+    const { next: _, ...rest } = input
+    return rest
+  }
+  if (row.custom!.task.minutes) {
     const { next: _, ...rest } = input
     return rest
   }
@@ -1015,8 +1027,19 @@ export function snoozedInput(
   server: string | null | undefined,
 ): PlannerTaskInput {
   const input = taskInput(row)
-  if (input.kind === 'builtin') return { ...input, next: snoozeUntil(days, now, server) }
+  if (input.kind === 'builtin' || row.custom!.task.minutes) {
+    return { ...input, next: snoozeUntil(days, now, server) }
+  }
   return { ...input, due: dayText(gameDay(now, server) + days) }
+}
+
+/**
+ * An edited task's `next`: a running timer keeps when it was done, so a new
+ * length moves its end; anything else starts due.
+ */
+export function editedNext(before: TaskRow['custom'], task: CustomTask): number | null {
+  if (!before || before.next === null || !before.task.minutes || !task.minutes) return null
+  return before.next + (task.minutes - before.task.minutes) * 60_000
 }
 
 /** Snoozes a custom task offers (days from today). */

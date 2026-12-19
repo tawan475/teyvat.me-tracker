@@ -540,7 +540,12 @@
     "repeats": "반복",
     "next": "다음",
     "starts": "시작",
-    "countsFrom": "계산 기준"
+    "countsFrom": "계산 기준",
+    "days": "일",
+    "timer": "타이머",
+    "hours": "시간",
+    "minutes": "분",
+    "timeIt": "시간을 입력하세요"
   },
   "tasks": {
     "title": "할 일",
@@ -609,7 +614,8 @@
       "fateLeft": "{currency} {name}: {n}개 남음",
       "transformer": "{time}에 다시 사용 가능",
       "transformerReady": "{time}부터 사용 가능"
-    }
+    },
+    "timerTitle": "완료 후 {time} 뒤에 복귀"
   },
   "view": {
     "title": "플래너",

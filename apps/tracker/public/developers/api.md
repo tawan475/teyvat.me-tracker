@@ -4282,6 +4282,11 @@ Body:
            "completed"
           ]
          },
+         "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 43200
+         },
          "note": {
           "type": "string",
           "maxLength": 1000
@@ -4296,6 +4301,18 @@ Body:
        "due": {
         "type": "string",
         "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+       },
+       "next": {
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8640000000000000
+         },
+         {
+          "type": "null"
+         }
+        ]
        },
        "position": {
         "type": "integer",

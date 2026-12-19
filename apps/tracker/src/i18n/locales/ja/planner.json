@@ -540,7 +540,12 @@
     "repeats": "繰り返し",
     "next": "次回",
     "starts": "開始",
-    "countsFrom": "基準"
+    "countsFrom": "基準",
+    "days": "日",
+    "timer": "タイマー",
+    "hours": "時間",
+    "minutes": "分",
+    "timeIt": "時間を入力"
   },
   "tasks": {
     "title": "タスク",
@@ -609,7 +614,8 @@
       "fateLeft": "{currency}の{name}：残り {n}",
       "transformer": "{time}に再使用可能",
       "transformerReady": "{time}から使用可能"
-    }
+    },
+    "timerTitle": "完了から{time}後に復帰"
   },
   "view": {
     "title": "プランナー",

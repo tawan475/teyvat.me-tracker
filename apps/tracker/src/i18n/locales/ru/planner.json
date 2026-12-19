@@ -540,7 +540,12 @@
     "repeats": "Повтор",
     "next": "Следующий раз",
     "starts": "Начало",
-    "countsFrom": "Отсчёт от"
+    "countsFrom": "Отсчёт от",
+    "days": "Дни",
+    "timer": "Таймер",
+    "hours": "Часы",
+    "minutes": "Минуты",
+    "timeIt": "Укажите время"
   },
   "tasks": {
     "title": "Задачи",
@@ -609,7 +614,8 @@
       "fateLeft": "{name} за {currency}: осталось {n}",
       "transformer": "Снова готов {time}",
       "transformerReady": "Готов с {time}"
-    }
+    },
+    "timerTitle": "Вернётся через {time} после выполнения"
   },
   "view": {
     "title": "Планировщик",

@@ -34,6 +34,7 @@ import {
   dayStart,
   dayText,
   doneInput,
+  editedNext,
   formatSpan,
   gameDay,
   listedBuiltins,
@@ -215,6 +216,19 @@ function when(row: TaskRow): { text: string; title: string } {
     }
   }
   const c = row.custom!
+  if (c.task.minutes) {
+    return row.due
+      ? {
+          text: t('planner.tasks.ready'),
+          title: t('planner.tasks.timerTitle', { time: formatSpan(c.task.minutes * 60_000) }),
+        }
+      : {
+          text: formatSpan(row.back! - props.now),
+          title: t(row.snoozed ? 'planner.tasks.snoozedBack' : 'planner.tasks.doneBack', {
+            time: formatDateTime(row.back!),
+          }),
+        }
+  }
   const every =
     c.task.every === 1
       ? t('planner.tasks.everyDay')
@@ -359,8 +373,18 @@ function save(task: CustomTask, due: number) {
   const row = editing.value
   editorOpen.value = false
   if (row?.custom) {
-    const input = taskInput(row)
-    change([upsertTask({ ...input, kind: 'custom', id: row.id, task, due: dayText(due) })])
+    const next = editedNext(row.custom, task)
+    const { position } = row.custom
+    change([
+      upsertTask({
+        kind: 'custom',
+        id: row.id,
+        task,
+        due: dayText(due),
+        position,
+        ...(next === null ? {} : { next }),
+      }),
+    ])
     return
   }
   const last = customRows.value.at(-1)?.custom?.position ?? 0

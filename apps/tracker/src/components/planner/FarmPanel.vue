@@ -158,10 +158,7 @@ const sections = computed(() => {
 })
 const schedule = computed(() => scheduleDays(input.value, domainDay.value))
 const headline = computed(() =>
-  farmHeadline(props.plan, input.value.refreshes, {
-    planner: props.planner,
-    bosses: bossCards(input.value),
-  }),
+  farmHeadline(props.plan, props.planner, input.value.refreshes, bossCards(input.value)),
 )
 
 // ------------------------------------------------------------ headline
@@ -415,6 +412,17 @@ watch([view, () => tab.value, person], ([value]) => {
       <p
         class="tabular flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-sm text-text-secondary"
       >
+        <!-- Bosses take Original Resin only; the rest can be Condensed. -->
+        <span v-if="headline.bosses" class="inline-flex items-center gap-1">
+          <span class="size-5 shrink-0">
+            <MaterialIcon
+              :src="materialIcon('OriginalResin')"
+              :name="materialName('OriginalResin')"
+            />
+          </span>
+          {{ formatNumber(headline.bosses) }}
+          <span class="font-sans text-text-muted">{{ $t('farm.sections.boss') }}</span>
+        </span>
         <span
           v-if="headline.condensed"
           class="inline-flex items-center gap-1"
@@ -428,6 +436,7 @@ watch([view, () => tab.value, person], ([value]) => {
           </span>
           {{ formatNumber(headline.condensed) }}
           <span class="sr-only">{{ materialName('CondensedResin') }}</span>
+          <span class="font-sans text-text-muted">{{ $t('farm.sections.domain') }}</span>
         </span>
         <span
           v-if="input.refreshes"
@@ -573,7 +582,15 @@ watch([view, () => tab.value, person], ([value]) => {
             <h3 v-if="g.labelled" class="flex">
               <UiBadge tone="accent">{{ $t(`farm.groups.${g.key}`) }}</UiBadge>
             </h3>
-            <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2 xl:grid-cols-3">
+            <!-- Domain cards hold a row per family with its portraits: they get more width. -->
+            <div
+              class="grid gap-1.5 sm:gap-2"
+              :class="
+                g.key === 'mastery' || g.key === 'forgery'
+                  ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,23rem),1fr))]'
+                  : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
+              "
+            >
               <FarmCard v-for="card in g.cards" :key="card.id" :card="card">
                 <button
                   v-if="card.kind === 'ore'"

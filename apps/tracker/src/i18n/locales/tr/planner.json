@@ -540,7 +540,12 @@
     "repeats": "Tekrar",
     "next": "Sonraki",
     "starts": "Başlangıç",
-    "countsFrom": "Sayım başlangıcı"
+    "countsFrom": "Sayım başlangıcı",
+    "days": "Gün",
+    "timer": "Zamanlayıcı",
+    "hours": "Saat",
+    "minutes": "Dakika",
+    "timeIt": "Bir süre gir"
   },
   "tasks": {
     "title": "Görevler",
@@ -609,7 +614,8 @@
       "fateLeft": "{currency} ile {name}: {n} kaldı",
       "transformer": "Yeniden hazır: {time}",
       "transformerReady": "{time} itibarıyla hazır"
-    }
+    },
+    "timerTitle": "Tamamlandıktan {time} sonra geri gelir"
   },
   "view": {
     "title": "Planlayıcı",

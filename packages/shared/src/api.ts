@@ -891,11 +891,16 @@ export const gameDaySchema = z
  */
 export const TASK_MODES = ['original', 'completed'] as const
 
-/** A task the player made (Seelie's custom tasks): name, every N days, notes. */
+/**
+ * A task the player made (Seelie's custom tasks): name, every N days, notes.
+ * With `minutes` it is a timer instead: back that long after it was done
+ * (`next` on the task), whatever `every` and `mode` say.
+ */
 export const customTask = z.object({
   name: z.string().trim().min(1).max(80),
   every: z.number().int().min(1).max(30),
   mode: z.enum(TASK_MODES),
+  minutes: z.number().int().min(1).max(43_200).optional(),
   note: goalNote.optional(),
 })
 
@@ -903,7 +908,7 @@ export const customTask = z.object({
  * A task's state, written whole. A built-in one rests until `next` (ms: a
  * Done moves it to the next reset, a snooze to a later day; absent or past:
  * due) and can be turned off (`hidden`). A custom one is due on the game day
- * `due` (a Done moves it on); `position` orders them.
+ * `due` (a Done moves it on), a timer rests until `next` like a built-in; `position` orders them.
  */
 export const plannerTaskInput = z.discriminatedUnion('kind', [
   z.object({
@@ -917,6 +922,7 @@ export const plannerTaskInput = z.discriminatedUnion('kind', [
     id: plannerGoalIdSchema,
     task: customTask,
     due: gameDaySchema,
+    next: z.number().int().min(0).max(8_640_000_000_000_000).nullable().optional(),
     position: z.number().int().min(0).max(100_000).optional(),
   }),
 ])
@@ -1620,6 +1626,7 @@ export type PlannerTask =
       id: string
       task: CustomTask
       due: string
+      next?: number | null
       position?: number
       updatedAt: number
     }

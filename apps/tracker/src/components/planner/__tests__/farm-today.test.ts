@@ -8,6 +8,8 @@ import { farmPlan } from '@gdt/game-data/planner-estimate'
 import { emptyRequirement, planTotals, type PlanGoal } from '@gdt/game-data/planner-math'
 import { describe, expect, it } from 'vitest'
 import {
+  bossCards,
+  condensedFor,
   dailyResin,
   farmDay,
   farmHeadline,
@@ -233,6 +235,27 @@ describe('today', () => {
     expect(plain.condensed).toBe(Math.ceil(plain.resin / 60))
   })
 
+  it('says who needs which family on a domain card', () => {
+    for (const card of domainCards(input(), 0)) {
+      expect(card.families!.flatMap((f) => f.lines)).toEqual(card.lines)
+      expect(new Set(card.families!.flatMap((f) => f.goals))).toEqual(new Set(card.goals))
+      for (const f of card.families!) expect(f.goals).toEqual(goalsOf(f.lines))
+    }
+  })
+
+  it('counts no Condensed Resin for bosses, which do not take it', () => {
+    const i = input()
+    const bosses = bossCards(i)
+    for (const card of [...bosses, ...todaySections(i, 1).find((s) => s.key === 'weekly')!.cards]) {
+      expect(card.run?.condensed ?? 0).toBe(0)
+    }
+    const headline = farmHeadline(i.plan, planner, 0, bosses)
+    expect(headline.bosses).toBe(bosses.reduce((sum, c) => sum + (c.run?.resin ?? 0), 0))
+    expect(headline.bosses).toBeGreaterThan(0)
+    expect(headline.condensed).toBe(Math.ceil((headline.resin - headline.bosses) / 60))
+    expect(headline.condensed).toBe(condensedFor(i.plan, planner))
+  })
+
   it('greys what the Adventure Rank can’t farm yet and says why', () => {
     const i = input({ ar: 10 })
     const domain = todaySections(i, 1).find((s) => s.key === 'domain')!
@@ -282,11 +305,11 @@ describe('schedule', () => {
 describe('headline', () => {
   it('is the resin of domains, bosses and ley lines over the daily resin', () => {
     const i = input()
-    const plain = farmHeadline(i.plan, 0)
+    const plain = farmHeadline(i.plan, planner, 0)
     expect(plain.resin).toBe(i.plan.total.resin)
     expect(plain.resin).toBeGreaterThan(0)
     expect(plain.days).toBe(Math.ceil(plain.resin / 180))
-    const refreshed = farmHeadline(i.plan, 3)
+    const refreshed = farmHeadline(i.plan, planner, 3)
     expect(refreshed.daily).toBe(360)
     expect(refreshed.days).toBe(Math.ceil(plain.resin / 360))
     expect(plain.weekly.weeks).toBe(i.plan.weeklyTotal.weeks)

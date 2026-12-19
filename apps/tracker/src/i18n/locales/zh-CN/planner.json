@@ -540,7 +540,12 @@
     "repeats": "重复",
     "next": "下次",
     "starts": "开始",
-    "countsFrom": "计算起点"
+    "countsFrom": "计算起点",
+    "days": "天",
+    "timer": "计时",
+    "hours": "小时",
+    "minutes": "分钟",
+    "timeIt": "请填写时间"
   },
   "tasks": {
     "title": "任务",
@@ -609,7 +614,8 @@
       "fateLeft": "{currency}兑换{name}：剩余 {n}",
       "transformer": "{time}可再次使用",
       "transformerReady": "自{time}起可用"
-    }
+    },
+    "timerTitle": "完成后 {time} 恢复"
   },
   "view": {
     "title": "养成规划",

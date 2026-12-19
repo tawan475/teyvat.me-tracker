@@ -540,7 +540,12 @@
     "repeats": "重複",
     "next": "下次",
     "starts": "開始",
-    "countsFrom": "計算起點"
+    "countsFrom": "計算起點",
+    "days": "天",
+    "timer": "計時",
+    "hours": "小時",
+    "minutes": "分鐘",
+    "timeIt": "請填寫時間"
   },
   "tasks": {
     "title": "任務",
@@ -609,7 +614,8 @@
       "fateLeft": "{currency}兌換{name}：剩餘 {n}",
       "transformer": "{time}可再次使用",
       "transformerReady": "自{time}起可用"
-    }
+    },
+    "timerTitle": "完成後 {time} 恢復"
   },
   "view": {
     "title": "養成規劃",

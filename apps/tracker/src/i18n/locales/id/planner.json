@@ -540,7 +540,12 @@
     "repeats": "Berulang",
     "next": "Berikutnya",
     "starts": "Mulai",
-    "countsFrom": "Dihitung dari"
+    "countsFrom": "Dihitung dari",
+    "days": "Hari",
+    "timer": "Timer",
+    "hours": "Jam",
+    "minutes": "Menit",
+    "timeIt": "Isi waktunya"
   },
   "tasks": {
     "title": "Tugas",
@@ -609,7 +614,8 @@
       "fateLeft": "{name} dengan {currency}: sisa {n}",
       "transformer": "Siap lagi {time}",
       "transformerReady": "Siap sejak {time}"
-    }
+    },
+    "timerTitle": "Kembali {time} setelah selesai"
   },
   "view": {
     "title": "Perencana",

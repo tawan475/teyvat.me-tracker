@@ -177,12 +177,23 @@ export async function exportZip(options: {
     jsonBytes: 0,
     zipBytes: 0,
   }
-  const worker = new Worker(new URL('../workers/export.worker.ts', import.meta.url), {
-    type: 'module',
-  })
   window.addEventListener('beforeunload', onBeforeUnload)
+  let worker: Worker | null = null
 
   try {
+    let rawScript: string | undefined
+    if (options.raw) {
+      try {
+        rawScript = (await import('./raw-export/script')).inflateScript
+      } catch (error) {
+        if (file) void discard(file)
+        throw error
+      }
+    }
+    const exporter = new Worker(new URL('../workers/export.worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    worker = exporter
     return await new Promise<ExportResult | null>((resolve, reject) => {
       const parts: Uint8Array<ArrayBuffer>[] = []
       let writing: Promise<void> = Promise.resolve()
@@ -191,7 +202,7 @@ export async function exportZip(options: {
       const fail = (error: unknown) => {
         if (settled) return
         settled = true
-        worker.terminate()
+        exporter.terminate()
         if (file) void discard(file)
         reject(error instanceof Error ? error : new Error(String(error)))
       }
@@ -199,18 +210,18 @@ export async function exportZip(options: {
       cancelCurrent = () => {
         if (settled) return
         settled = true
-        worker.terminate()
+        exporter.terminate()
         if (file) void discard(file)
         resolve(null)
       }
 
-      worker.onerror = (event) => {
+      exporter.onerror = (event) => {
         event.preventDefault()
         fail(new Error(event.message || t('transfer.export.workerStopped')))
       }
-      worker.onmessageerror = () => fail(new Error(t('transfer.export.workerUnreadable')))
+      exporter.onmessageerror = () => fail(new Error(t('transfer.export.workerUnreadable')))
 
-      worker.onmessage = async ({ data: message }: MessageEvent<ExportEvent>) => {
+      exporter.onmessage = async ({ data: message }: MessageEvent<ExportEvent>) => {
         if (settled) return
         const current = job.value!
         switch (message.type) {
@@ -240,7 +251,7 @@ export async function exportZip(options: {
           case 'done': {
             current.phase = 'saving'
             current.zipBytes = message.zipBytes
-            worker.terminate()
+            exporter.terminate()
             try {
               if (file) {
                 await writing
@@ -274,12 +285,12 @@ export async function exportZip(options: {
         ids: options.ids,
         level: 6,
         live: options.live ?? false,
-        raw: options.raw ?? false,
+        rawScript,
       }
-      worker.postMessage(start)
+      exporter.postMessage(start)
     })
   } finally {
-    worker.terminate()
+    worker?.terminate()
     window.removeEventListener('beforeunload', onBeforeUnload)
     cancelCurrent = null
     job.value = null

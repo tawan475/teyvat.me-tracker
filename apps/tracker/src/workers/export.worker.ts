@@ -88,7 +88,7 @@ async function loadLive(root: string) {
 }
 
 /** The raw download: stored bytes and the inflate script, nothing decoded. */
-async function runRaw({ root, ids }: ExportStart) {
+async function runRaw({ root, ids }: ExportStart, script: string) {
   // GDT3: the stored blobs as they are (a GDT2 answer re-sends the second
   // tasks/player forms as JSON, for builds from before them).
   const query = ids && ids.length <= MAX_IDS_IN_URL ? `&ids=${ids.join(',')}` : ''
@@ -106,7 +106,7 @@ async function runRaw({ root, ids }: ExportStart) {
     readBody(catalogResponse, onBytes),
   ])
   const catalog = JSON.parse(new TextDecoder().decode(catalogBytes)) as RawCatalog
-  const files = rawExportFiles({ bundle, catalog, ids })
+  const files = rawExportFiles({ bundle, catalog, ids, script })
   if (!files.some((file) => file.name.startsWith('sections/'))) {
     throw new Error('Snapshots no longer exist')
   }
@@ -181,10 +181,12 @@ async function run({ root, ids, level, live: withLive }: ExportStart) {
 scope.onmessage = (event) => {
   const command = event.data
   if (command.type !== 'start') return
-  ;(command.raw ? runRaw(command) : run(command)).catch((error: unknown) => {
-    post({
-      type: 'error',
-      message: error instanceof Error ? error.message : 'The export failed.',
-    })
-  })
+  ;(command.rawScript ? runRaw(command, command.rawScript) : run(command)).catch(
+    (error: unknown) => {
+      post({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'The export failed.',
+      })
+    },
+  )
 }

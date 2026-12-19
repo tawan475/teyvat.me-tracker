@@ -29,9 +29,10 @@ export interface ExportStart {
   live?: boolean
   /**
    * The raw download for developers: the stored sections and catalog chunks
-   * as they are, with an inflate script (data/raw-export.ts), not GOOD files.
+   * as they are, not GOOD files, with this script that inflates them
+   * (data/raw-export/script.ts).
    */
-  raw?: boolean
+  rawScript?: string
 }
 
 export type ExportCommand = ExportStart

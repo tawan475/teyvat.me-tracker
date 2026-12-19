@@ -25,6 +25,7 @@ import { env, SELF } from 'cloudflare:test'
 import { afterEach, describe, expect, it } from 'vitest'
 import { decodeFromSections } from '@/data/export-zip'
 import { rawExportFiles, type RawCatalog } from '@/data/raw-export'
+import { inflateScript } from '@/data/raw-export/script'
 import { inflateAll } from '@/data/raw-export/inflate'
 import { ORIGIN, irminsulForm, sampleExtras, sampleGood, signUp } from './client'
 
@@ -188,7 +189,12 @@ describe('exact rolls in the browser', () => {
 
   it("writes the raw download's snapshots and catalog with the rolls", async () => {
     const { server, bundle, raw } = await stored()
-    const files = rawExportFiles({ bundle: new Uint8Array(bundle), catalog: raw, ids: null })
+    const files = rawExportFiles({
+      script: inflateScript,
+      bundle: new Uint8Array(bundle),
+      catalog: raw,
+      ids: null,
+    })
     const read = new Map(files.map((f) => [f.name, f.data]))
     const written = new Map<string, unknown>()
     await inflateAll({
@@ -222,7 +228,12 @@ describe('exact rolls in the browser', () => {
         ...raw,
         chunks: [...raw.chunks, { first: x.id, last: x.id, count: 1, data: b64(data) }],
       }
-      const files = rawExportFiles({ bundle: new Uint8Array(bundle), catalog, ids: null })
+      const files = rawExportFiles({
+        script: inflateScript,
+        bundle: new Uint8Array(bundle),
+        catalog,
+        ids: null,
+      })
       const read = new Map(files.map((f) => [f.name, f.data]))
       const written = new Map<string, unknown>()
       await inflateAll({

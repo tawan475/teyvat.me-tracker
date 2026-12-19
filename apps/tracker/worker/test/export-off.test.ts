@@ -12,6 +12,7 @@ import { MATERIALS } from '@gdt/shared/dictionary/materials'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decodeFromSections } from '@/data/export-zip'
 import { rawExportFiles, type RawCatalog } from '@/data/raw-export'
+import { inflateScript } from '@/data/raw-export/script'
 import { inflateAll } from '@/data/raw-export/inflate'
 import { GUEST_ACCOUNT_ID } from '@/local/guest-id'
 import { ORIGIN, bigGood, irminsulForm, signUp, type Client } from './client'
@@ -86,6 +87,7 @@ async function serverAccount(client: Client) {
   /** Every snapshot as the raw download's script writes it, by capture time. */
   const rawFiles = async () => {
     const files = rawExportFiles({
+      script: inflateScript,
       bundle: new Uint8Array(await (await client.fetch(`${base}/bundle?format=3`)).arrayBuffer()),
       catalog: await client.json<RawCatalog>(`${base}/catalog?raw=1`),
       ids: null,

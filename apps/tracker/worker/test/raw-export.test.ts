@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { zipEntryNames } from '@/data/export-zip'
 import { rawExportFiles, writeRawZip, type RawCatalog } from '@/data/raw-export'
+import { inflateScript } from '@/data/raw-export/script'
 import { inflateAll } from '@/data/raw-export/inflate'
 import { ORIGIN, bigGood, irminsulForm, signUp } from './client'
 
@@ -131,7 +132,7 @@ const parse = (bytes: Uint8Array | undefined) =>
 describe('raw download', () => {
   it('holds every stored blob and catalog chunk, and its script inflates them all', async () => {
     const { client, base, bundle, catalog, rows } = await account()
-    const files = rawExportFiles({ bundle, catalog, ids: null })
+    const files = rawExportFiles({ script: inflateScript, bundle, catalog, ids: null })
     const names = files.map((f) => f.name)
     expect(names.slice(0, 5)).toEqual([
       'README.md',
@@ -180,12 +181,12 @@ describe('raw download', () => {
 
   it('takes only the chosen snapshots and every blob they need', async () => {
     const { bundle, catalog } = await account()
-    const all = rawExportFiles({ bundle, catalog, ids: null })
+    const all = rawExportFiles({ script: inflateScript, bundle, catalog, ids: null })
     const snapshots = JSON.parse(
       new TextDecoder().decode(all.find((f) => f.name === 'snapshots.json')!.data),
     ) as { id: number }[]
     const first = snapshots[0]!.id
-    const one = rawExportFiles({ bundle, catalog, ids: [first] })
+    const one = rawExportFiles({ script: inflateScript, bundle, catalog, ids: [first] })
     const sections = JSON.parse(
       new TextDecoder().decode(one.find((f) => f.name === 'sections.json')!.data),
     ) as SectionEntry[]
@@ -228,7 +229,7 @@ describe('raw download', () => {
 
   it('zips stored files as they are', async () => {
     const { bundle, catalog } = await account()
-    const files = rawExportFiles({ bundle, catalog, ids: null })
+    const files = rawExportFiles({ script: inflateScript, bundle, catalog, ids: null })
     const chunks: Uint8Array[] = []
     const totals = writeRawZip(files, (chunk) => chunks.push(chunk.slice()))
     expect(totals.files).toBe(files.length)

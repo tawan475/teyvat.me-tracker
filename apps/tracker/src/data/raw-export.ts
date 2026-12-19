@@ -1,4 +1,3 @@
-/// <reference path="./raw-export/script.d.ts" />
 /**
  * The Snapshots page's "Raw download" for developers: the selected
  * snapshots' sections and the artifact catalog exactly as stored
@@ -11,7 +10,6 @@
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate'
 import { kindOfCode, readBundleV2Raw, type BundleSnapshotV2, type CatalogRow } from '@gdt/shared'
 import readme from './raw-export/README.md?raw'
-import script from './raw-export/inflate-main.ts?script'
 
 /** `GET …/catalog?raw=1`. */
 export interface RawCatalog {
@@ -68,6 +66,8 @@ export function rawExportFiles(input: {
   bundle: Uint8Array
   catalog: RawCatalog
   ids: readonly number[] | null
+  /** `inflate.mjs`, which the page loads for this download alone (raw-export/script.ts). */
+  script: string
 }): RawFile[] {
   const { snapshots: all, blobs, legacy } = readBundleV2Raw(input.bundle)
   const wanted = input.ids ? new Set(input.ids) : null
@@ -116,7 +116,7 @@ export function rawExportFiles(input: {
 
   return [
     { name: 'README.md', data: encoder.encode(readme), packed: false },
-    { name: 'inflate.mjs', data: encoder.encode(script), packed: false },
+    { name: 'inflate.mjs', data: encoder.encode(input.script), packed: false },
     { name: 'snapshots.json', data: json(snapshots), packed: false },
     { name: 'sections.json', data: json(sections), packed: false },
     { name: 'catalog.json', data: json({ chunks, pending: input.catalog.pending }), packed: false },

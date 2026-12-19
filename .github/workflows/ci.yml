@@ -23,11 +23,35 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# game-data-bump.yml runs these checks itself and merges its pull request
+# (deleting the branch) seconds later: it marks that commit [skip ci]. One it
+# leaves open for a human is checked by the push of their fix, so no job here
+# runs for its pull_request event.
 jobs:
-  check:
-    # game-data-bump.yml runs these checks itself and merges its pull request
-    # (deleting the branch) seconds later, so a pull_request run there only
-    # duplicates them or fails to start once the branch is gone.
+  # The tracker's tests are most of the time a check takes: three shards.
+  tests:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'game-data/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          game-data-deploy-key: ${{ secrets.GAME_DATA_DEPLOY_KEY }}
+          game-data-token: ${{ secrets.GAME_DATA_TOKEN }}
+
+      - name: Tracker tests
+        run: pnpm --filter @gdt/tracker exec vitest run --shard=${{ matrix.shard }}/3
+
+  build:
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'game-data/')
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -42,8 +66,8 @@ jobs:
           game-data-deploy-key: ${{ secrets.GAME_DATA_DEPLOY_KEY }}
           game-data-token: ${{ secrets.GAME_DATA_TOKEN }}
 
-      - name: Tests
-        run: pnpm test
+      - name: Shared tests
+        run: pnpm --filter @gdt/shared test
 
       - name: Type check
         run: pnpm type-check

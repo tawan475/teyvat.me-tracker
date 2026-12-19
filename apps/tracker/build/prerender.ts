@@ -4,7 +4,9 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname, extname, join, resolve, sep } from 'node:path'
+import type { Browser, Page } from 'puppeteer-core'
 import type { Plugin } from 'vite'
+import { MAP_HELP_KEY, MAP_HELP_VERSION } from '../src/data/map-help.ts'
 import { canonicalUrl, INDEXED_PAGES, sitemapXml } from '../src/router/public-pages.ts'
 import { injectPrerender, type RenderedPage } from './prerender-html.ts'
 import { PRODUCTION_ORIGIN, robotsFor } from './site-origin.ts'
@@ -136,6 +138,62 @@ function serve(dir: string, shell: string): Promise<Server> {
   return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)))
 }
 
+/**
+ * The page at `path`, rendered and quiet. A stall (a request Chrome never ends) is tried
+ * once more in a new tab, and the error names what was still open; a page that throws
+ * fails at once: that is our bug, not the runner's.
+ */
+async function openPage(browser: Browser, origin: string, path: string): Promise<Page> {
+  for (let attempt = 1; ; attempt++) {
+    const page = await browser.newPage()
+    const open = new Set<string>()
+    const errors: string[] = []
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      const local = url.origin === origin && !/\.(mp4|webm)$/.test(url.pathname)
+      if (local) open.add(request.url())
+      void (local ? request.continue() : request.abort())
+    })
+    page.on('requestfinished', (request) => open.delete(request.url()))
+    page.on('requestfailed', (request) => open.delete(request.url()))
+    page.on('pageerror', (error) => errors.push(String(error)))
+    try {
+      await page.setViewport({ width: 1366, height: 900 })
+      await page.setRequestInterception(true)
+      // The same HTML from every machine: the light theme, and no first-visit dialog.
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
+      await page.evaluateOnNewDocument(
+        (key: string, version: number) => localStorage.setItem(key, JSON.stringify(version)),
+        `gdt:${MAP_HELP_KEY}`,
+        MAP_HELP_VERSION,
+      )
+      await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+      await page.waitForFunction(
+        (expected: string) =>
+          location.pathname === expected &&
+          (document.getElementById('app')?.childElementCount ?? 0) > 0 &&
+          document.querySelector('main h1, h1') !== null,
+        { timeout: 30_000 },
+        path,
+      )
+      await page.waitForNetworkIdle({ idleTime: 500, timeout: 30_000 })
+    } catch (error) {
+      await page.close()
+      if (errors.length === 0 && attempt < 2) {
+        console.warn(`prerender ${path}: ${String(error)}; trying once more`)
+        continue
+      }
+      const waiting = [...open].slice(0, 5).join(', ') || 'none'
+      throw new Error(
+        `prerender ${path}: ${[String(error), ...errors].join('; ')} (requests open: ${waiting})`,
+        { cause: error },
+      )
+    }
+    if (errors.length) throw new Error(`prerender ${path}: ${errors.join('; ')}`)
+    return page
+  }
+}
+
 async function renderPages(dir: string, siteOrigin: string): Promise<string[]> {
   const shellFile = join(dir, 'index.html')
   const shell = readFileSync(shellFile, 'utf8')
@@ -152,27 +210,7 @@ async function renderPages(dir: string, siteOrigin: string): Promise<string[]> {
   const report: string[] = []
   try {
     for (const target of INDEXED_PAGES) {
-      const page = await browser.newPage()
-      await page.setViewport({ width: 1366, height: 900 })
-      await page.setRequestInterception(true)
-      page.on('request', (request) => {
-        const url = new URL(request.url())
-        const local = url.origin === origin && !/\.(mp4|webm)$/.test(url.pathname)
-        void (local ? request.continue() : request.abort())
-      })
-      const errors: string[] = []
-      page.on('pageerror', (error) => errors.push(String(error)))
-      await page.goto(origin + target.path, { waitUntil: 'networkidle0', timeout: 60_000 })
-      await page.waitForFunction(
-        (path: string) =>
-          location.pathname === path &&
-          (document.getElementById('app')?.childElementCount ?? 0) > 0 &&
-          document.querySelector('main h1, h1') !== null,
-        { timeout: 30_000 },
-        target.path,
-      )
-      await page.waitForNetworkIdle({ idleTime: 300, timeout: 30_000 })
-      if (errors.length) throw new Error(`prerender ${target.path}: ${errors.join('; ')}`)
+      const page = await openPage(browser, origin, target.path)
       const rendered = await page.evaluate(() => {
         const app = document.getElementById('app')!.cloneNode(true) as HTMLElement
         // A video in the HTML would start loading before the app decides to.

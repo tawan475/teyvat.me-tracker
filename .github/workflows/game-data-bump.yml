@@ -46,6 +46,11 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      # A scheduled run that meets a runner without a way to github.com failed
+      # at the checkout (2026-12-19): wait a few minutes for it first.
+      - name: Wait for GitHub
+        run: curl -sS -o /dev/null --max-time 20 --retry 10 --retry-all-errors --retry-delay 20 https://github.com
+
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -130,7 +135,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add apps/tracker/package.json pnpm-lock.yaml
-          git commit -m "Game data $TAG" -m "Bumped by the Game data bump workflow."
+          # Merged seconds from now, its branch gone: CI started for the pull request
+          # could only fail ("workflow file issue", 0 jobs). These checks were it.
+          note=""
+          if [ "$PASSED" = "true" ]; then note=" [skip ci]"; fi
+          git commit -m "Game data $TAG" -m "Bumped by the Game data bump workflow.$note"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
           {
             echo "Game data release [${TAG}](https://github.com/tawan475/genshin-game-data/releases/tag/${TAG})."

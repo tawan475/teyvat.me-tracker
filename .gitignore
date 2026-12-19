@@ -18,6 +18,6 @@ coverage
 .diag-key
 
 # Game art never enters this repo. The gap icons static.nanoka.cc lacks load
-# from gi-cdn.475.dev (the game data's GI_CDN_HOST); this folder held local
+# from gi-cdn (the game data's GI_CDN_HOST); this folder held local
 # copies before that and must not come back.
 apps/tracker/public/gi/

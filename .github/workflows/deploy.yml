@@ -8,7 +8,7 @@ name: Deploy
 # notice: deploy from a machine with wrangler logged in (`pnpm run deploy`
 # after `pnpm run db:migrate:remote`, README: Deploying).
 #
-# The gap icons load from gi-cdn.475.dev: deploy gi-cdn first when a game
+# The gap icons load from gi-cdn (gi-cdn.ley-courier.workers.dev): deploy gi-cdn first when a game
 # data release adds `hosted` names (its README), or those show initials
 # until it is.
 on:

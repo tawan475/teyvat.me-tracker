@@ -5,11 +5,12 @@ import { fileURLToPath, URL } from 'node:url'
 import { cloudflare, type PluginConfig } from '@cloudflare/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, type Plugin, type Rolldown } from 'vite'
+import { minifySync, defineConfig, type Plugin, type Rolldown } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
 import { GI_CDN_HOST, IMAGE_HOST, MAP_HOST } from '@gdt/game-data/image-url'
 import { prerender, sitemap } from './build/prerender.ts'
+import { builtTags } from './src/pwa/built-tags.ts'
 import { scriptBundle } from './build/script-bundle.ts'
 import { noDevVars } from './build/no-dev-vars.ts'
 import { previewDevVars } from './build/preview-dev-vars.ts'
@@ -134,15 +135,16 @@ function serviceWorker(): Plugin {
         .replace(
           '__BUILT__',
           JSON.stringify(
-            Object.keys(bundle)
-              .filter((file) => file.startsWith('assets/'))
-              .map((file) => `/${file}`),
+            builtTags(Object.keys(bundle).filter((file) => file.startsWith('assets/'))),
           ),
         )
         .replace('__IMAGE_HOSTS__', JSON.stringify(imageHosts))
         .replace('__MAP_PREFIXES__', JSON.stringify(mapPrefixes))
         .replace('__MARKER_PREFIX__', JSON.stringify(markerPrefix))
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+      // Minified here: an emitted asset is written as it is, and this one is half comments.
+      const { code, errors } = minifySync('sw.js', source, { module: false })
+      if (errors.length) throw new Error(`service worker: ${errors[0]!.message}`)
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: code })
     },
   }
 }

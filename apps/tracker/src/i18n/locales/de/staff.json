@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "Abbrechen",
     "save": "Speichern",
     "delete": "Löschen",
     "edit": "Bearbeiten",
@@ -9,9 +8,6 @@
     "sort": "Sortieren",
     "actions": "Aktionen",
     "user": "Benutzer",
-    "accounts": "Konten",
-    "snapshots": "Snapshots",
-    "stored": "Gespeichert",
     "storage": "Speicher",
     "joined": "Beigetreten",
     "lastActive": "Zuletzt aktiv",
@@ -468,11 +464,6 @@
     "accountType": "Das Konto und alle seine Daten. Gib ein",
     "noTrash": "Sofort gelöscht, kein Papierkorb"
   },
-  "deleteUser": {
-    "title": "Benutzer löschen",
-    "type": "Gib {name} zum Löschen ein",
-    "cantUndo": "Nicht rückgängig zu machen"
-  },
   "limits": {
     "title": "Upload-Limits",
     "snapshots": "Neue Snapshots pro Tag und Benutzer",
@@ -529,14 +520,6 @@
     "syncNow": "Jetzt synchronisieren",
     "boardCount": "{n} in den Ankündigungen",
     "hoyolabCount": "{n} HoYoLAB-Beiträge"
-  },
-  "split": {
-    "sections": "Snapshots",
-    "catalog": "Artefaktkatalog",
-    "wishes": "Gebete",
-    "live": "Live-Sync",
-    "pulls": "{n} Gebete",
-    "of": "Speicher von {name}"
   },
   "apiLimits": {
     "title": "API-Limits",

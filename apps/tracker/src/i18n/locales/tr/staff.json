@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "İptal",
     "save": "Kaydet",
     "delete": "Sil",
     "edit": "Düzenle",
@@ -9,9 +8,6 @@
     "sort": "Sırala",
     "actions": "İşlemler",
     "user": "Kullanıcı",
-    "accounts": "Hesaplar",
-    "snapshots": "Anlık görüntüler",
-    "stored": "Saklanan",
     "storage": "Depolama",
     "joined": "Katılma",
     "lastActive": "Son etkinlik",
@@ -468,11 +464,6 @@
     "accountType": "Hesap ve tüm verileri. Şunu yaz:",
     "noTrash": "Hemen silinir, çöp kutusu yok"
   },
-  "deleteUser": {
-    "title": "Kullanıcıyı sil",
-    "type": "Silmek için {name} yaz",
-    "cantUndo": "Geri alınamaz"
-  },
   "limits": {
     "title": "Yükleme sınırları",
     "snapshots": "Kullanıcı başına günlük yeni anlık görüntü",
@@ -529,14 +520,6 @@
     "syncNow": "Şimdi senkronize et",
     "boardCount": "Panoda {n}",
     "hoyolabCount": "{n} HoYoLAB gönderisi"
-  },
-  "split": {
-    "sections": "Anlık görüntüler",
-    "catalog": "Yapıt kataloğu",
-    "wishes": "Dilekler",
-    "live": "Canlı senkronizasyon",
-    "pulls": "{n} dilek",
-    "of": "{name} depolaması"
   },
   "apiLimits": {
     "title": "API sınırları",

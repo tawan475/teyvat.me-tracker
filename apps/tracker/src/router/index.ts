@@ -312,7 +312,15 @@ const router = createRouter({
         },
         {
           path: 'staff',
-          component: () => import('@/views/staff/StaffLayout.vue'),
+          // Its text first: no staff page shows a raw key.
+          component: async () => {
+            const { loadStaffMessages } = await import('@/i18n/staff')
+            const [layout] = await Promise.all([
+              import('@/views/staff/StaffLayout.vue'),
+              loadStaffMessages(),
+            ])
+            return layout
+          },
           meta: { auth: true, staff: true, permission: 'staff.view' },
           children: [
             staffPage(

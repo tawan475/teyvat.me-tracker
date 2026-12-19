@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "アカウント",
+    "cancel": "キャンセル",
+    "snapshots": "スナップショット",
+    "stored": "保存量"
+  },
+  "deleteUser": {
+    "title": "ユーザーを削除",
+    "type": "削除するには{name}と入力",
+    "cantUndo": "元に戻せません"
+  },
+  "split": {
+    "sections": "スナップショット",
+    "catalog": "聖遺物カタログ",
+    "wishes": "祈願",
+    "live": "ライブ同期",
+    "pulls": "{n} 回",
+    "of": "{name} のストレージ"
+  }
+}

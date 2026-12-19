@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Tài khoản",
+    "cancel": "Hủy",
+    "snapshots": "Bản chụp",
+    "stored": "Đã lưu"
+  },
+  "deleteUser": {
+    "title": "Xóa người dùng",
+    "type": "Nhập {name} để xóa",
+    "cantUndo": "Không thể hoàn tác"
+  },
+  "split": {
+    "sections": "Ảnh chụp",
+    "catalog": "Danh mục thánh di vật",
+    "wishes": "Cầu nguyện",
+    "live": "Đồng bộ trực tiếp",
+    "pulls": "{n} lượt",
+    "of": "Lưu trữ của {name}"
+  }
+}

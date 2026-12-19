@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "账号",
+    "cancel": "取消",
+    "snapshots": "快照",
+    "stored": "已存储"
+  },
+  "deleteUser": {
+    "title": "删除用户",
+    "type": "输入 {name} 以删除",
+    "cantUndo": "无法撤销"
+  },
+  "split": {
+    "sections": "快照",
+    "catalog": "圣遗物目录",
+    "wishes": "祈愿",
+    "live": "实时同步",
+    "pulls": "{n} 抽",
+    "of": "{name} 的存储"
+  }
+}

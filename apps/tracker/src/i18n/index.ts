@@ -1,9 +1,10 @@
 import type { App } from 'vue'
 import { createI18n, Translation } from 'vue-i18n'
 import en from './locales/en'
+import type staffMessages from './locales/en/staff.json'
 import { locale, type Locale } from './locale'
 
-export type MessageSchema = typeof en
+export type MessageSchema = typeof en & { staff: typeof staffMessages }
 
 /**
  * The site's translations (vue-i18n, Composition API). English is built in;
@@ -17,7 +18,7 @@ export const i18n = createI18n<[MessageSchema], Locale, false>({
   legacy: false,
   locale: 'en',
   fallbackLocale: 'en',
-  messages: { en } as Record<Locale, MessageSchema>,
+  messages: { en } as unknown as Record<Locale, MessageSchema>,
   missingWarn: false,
   fallbackWarn: false,
 })
@@ -63,7 +64,8 @@ const loaded = new Set<Locale>(['en'])
 export async function loadMessages(target: Locale): Promise<void> {
   if (loaded.has(target)) return
   const module = await loaders[target as Exclude<Locale, 'en'>]()
-  i18n.global.setLocaleMessage(target, module.default as MessageSchema)
+  // Merged, not set: the staff pages' text (./staff.ts) may have come first.
+  i18n.global.mergeLocaleMessage(target, module.default as MessageSchema)
   loaded.add(target)
 }
 

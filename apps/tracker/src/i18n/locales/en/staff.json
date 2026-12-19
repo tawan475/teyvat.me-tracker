@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "Cancel",
     "save": "Save",
     "delete": "Delete",
     "edit": "Edit",
@@ -9,9 +8,6 @@
     "sort": "Sort",
     "actions": "Actions",
     "user": "User",
-    "accounts": "Accounts",
-    "snapshots": "Snapshots",
-    "stored": "Stored",
     "storage": "Storage",
     "joined": "Joined",
     "lastActive": "Last active",
@@ -468,11 +464,6 @@
     "accountType": "The account and all its data. Type",
     "noTrash": "Deleted at once, no trash"
   },
-  "deleteUser": {
-    "title": "Delete user",
-    "type": "Type {name} to delete",
-    "cantUndo": "Can't be undone"
-  },
   "limits": {
     "title": "Upload limits",
     "snapshots": "New snapshots a day, per user",
@@ -529,14 +520,6 @@
     "syncNow": "Sync now",
     "boardCount": "{n} on the board",
     "hoyolabCount": "{n} HoYoLAB posts"
-  },
-  "split": {
-    "sections": "Snapshots",
-    "catalog": "Artifact catalog",
-    "wishes": "Wishes",
-    "live": "Live sync",
-    "pulls": "{n} pulls",
-    "of": "{name}’s storage"
   },
   "apiLimits": {
     "title": "API limits",

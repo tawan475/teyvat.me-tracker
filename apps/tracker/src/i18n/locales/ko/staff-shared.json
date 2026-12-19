@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "계정",
+    "cancel": "취소",
+    "snapshots": "스냅샷",
+    "stored": "저장"
+  },
+  "deleteUser": {
+    "title": "사용자 삭제",
+    "type": "삭제하려면 {name} 입력",
+    "cantUndo": "되돌릴 수 없습니다"
+  },
+  "split": {
+    "sections": "스냅샷",
+    "catalog": "성유물 목록",
+    "wishes": "기원",
+    "live": "실시간 동기화",
+    "pulls": "{n}회",
+    "of": "{name}의 저장 공간"
+  }
+}

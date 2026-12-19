@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "キャンセル",
     "save": "保存",
     "delete": "削除",
     "edit": "編集",
@@ -9,9 +8,6 @@
     "sort": "並べ替え",
     "actions": "操作",
     "user": "ユーザー",
-    "accounts": "アカウント",
-    "snapshots": "スナップショット",
-    "stored": "保存量",
     "storage": "ストレージ",
     "joined": "登録日",
     "lastActive": "最終アクティブ",
@@ -468,11 +464,6 @@
     "accountType": "アカウントとそのすべてのデータ。入力：",
     "noTrash": "ゴミ箱を経由せずただちに削除されます"
   },
-  "deleteUser": {
-    "title": "ユーザーを削除",
-    "type": "削除するには{name}と入力",
-    "cantUndo": "元に戻せません"
-  },
   "limits": {
     "title": "アップロード上限",
     "snapshots": "ユーザーあたり1日の新規スナップショット",
@@ -529,14 +520,6 @@
     "syncNow": "今すぐ同期",
     "boardCount": "お知らせ{n}件",
     "hoyolabCount": "HoYoLAB投稿{n}件"
-  },
-  "split": {
-    "sections": "スナップショット",
-    "catalog": "聖遺物カタログ",
-    "wishes": "祈願",
-    "live": "ライブ同期",
-    "pulls": "{n} 回",
-    "of": "{name} のストレージ"
   },
   "apiLimits": {
     "title": "API 制限",

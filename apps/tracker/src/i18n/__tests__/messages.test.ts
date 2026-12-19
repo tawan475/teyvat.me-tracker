@@ -5,8 +5,15 @@ import { LOCALES } from '../locale'
 
 /** Every language's messages (locales/<code>/index.ts), English included. */
 const modules = import.meta.glob<{ default: unknown }>('../locales/*/index.ts', { eager: true })
+/** The staff pages' text, which loads with them (i18n/staff.ts). */
+const staffFiles = import.meta.glob<{ default: unknown }>('../locales/*/staff.json', {
+  eager: true,
+})
 const byLocale = new Map(
   Object.entries(modules).map(([path, module]) => [path.split('/').at(-2)!, module.default]),
+)
+const staffByLocale = new Map(
+  Object.entries(staffFiles).map(([path, module]) => [path.split('/').at(-2)!, module.default]),
 )
 
 /** Every message as `namespace.path` -> text. */
@@ -25,14 +32,24 @@ function flatten(value: unknown, prefix = '', out = new Map<string, string>()) {
 const placeholders = (text: string) =>
   [...new Set([...text.matchAll(/\{\s*([A-Za-z_][\w]*)\s*\}/g)].map((m) => m[1]))].sort()
 
-const english = flatten(en)
+/** A language's messages, the staff pages' included. */
+const all = (code: string) => flatten(staffByLocale.get(code), 'staff', flatten(byLocale.get(code)))
+
+const english = all('en')
+
+it('keeps the staff text out of startup, and no key in both files', () => {
+  const staff = [...flatten(staffByLocale.get('en'), 'staff').keys()]
+  expect(staff.length).toBeGreaterThan(500)
+  const startup = flatten(en)
+  expect(staff.filter((key) => startup.has(key))).toEqual([])
+})
 
 it('has a messages folder for every language, and only those', () => {
   expect([...byLocale.keys()].sort()).toEqual([...LOCALES].sort())
 })
 
 describe.each(LOCALES.filter((code) => code !== 'en'))('%s messages', (code) => {
-  const messages = flatten(byLocale.get(code))
+  const messages = all(code)
 
   it('has exactly the English keys', () => {
     expect([...messages.keys()].filter((key) => !english.has(key))).toEqual([])

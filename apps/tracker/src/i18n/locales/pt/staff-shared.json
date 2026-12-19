@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Contas",
+    "cancel": "Cancelar",
+    "snapshots": "Capturas",
+    "stored": "Armazenado"
+  },
+  "deleteUser": {
+    "title": "Excluir usuário",
+    "type": "Digite {name} para excluir",
+    "cantUndo": "Não pode ser desfeito"
+  },
+  "split": {
+    "sections": "Snapshots",
+    "catalog": "Catálogo de artefatos",
+    "wishes": "Orações",
+    "live": "Sincronização ao vivo",
+    "pulls": "{n} orações",
+    "of": "Armazenamento de {name}"
+  }
+}

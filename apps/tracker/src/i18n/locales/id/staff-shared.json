@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Akun",
+    "cancel": "Batal",
+    "snapshots": "Snapshot",
+    "stored": "Disimpan"
+  },
+  "deleteUser": {
+    "title": "Hapus pengguna",
+    "type": "Ketik {name} untuk menghapus",
+    "cantUndo": "Tidak bisa dibatalkan"
+  },
+  "split": {
+    "sections": "Snapshot",
+    "catalog": "Katalog artefak",
+    "wishes": "Permohonan",
+    "live": "Sinkronisasi live",
+    "pulls": "{n} pull",
+    "of": "Penyimpanan {name}"
+  }
+}

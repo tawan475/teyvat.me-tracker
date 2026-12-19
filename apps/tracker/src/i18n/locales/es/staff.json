@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "Cancelar",
     "save": "Guardar",
     "delete": "Borrar",
     "edit": "Editar",
@@ -9,9 +8,6 @@
     "sort": "Ordenar",
     "actions": "Acciones",
     "user": "Usuario",
-    "accounts": "Cuentas",
-    "snapshots": "Capturas",
-    "stored": "Guardado",
     "storage": "Almacenamiento",
     "joined": "Registro",
     "lastActive": "Última actividad",
@@ -468,11 +464,6 @@
     "accountType": "La cuenta y todos sus datos. Escribe",
     "noTrash": "Se borra al instante, sin papelera"
   },
-  "deleteUser": {
-    "title": "Borrar usuario",
-    "type": "Escribe {name} para borrar",
-    "cantUndo": "No se puede deshacer"
-  },
   "limits": {
     "title": "Límites de subida",
     "snapshots": "Capturas nuevas al día, por usuario",
@@ -529,14 +520,6 @@
     "syncNow": "Sincronizar ahora",
     "boardCount": "{n} en el tablón",
     "hoyolabCount": "{n} publicaciones de HoYoLAB"
-  },
-  "split": {
-    "sections": "Instantáneas",
-    "catalog": "Catálogo de artefactos",
-    "wishes": "Deseos",
-    "live": "Sincronización en vivo",
-    "pulls": "{n} deseos",
-    "of": "Almacenamiento de {name}"
   },
   "apiLimits": {
     "title": "Límites de API",

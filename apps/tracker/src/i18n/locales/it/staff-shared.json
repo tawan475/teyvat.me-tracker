@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Account",
+    "cancel": "Annulla",
+    "snapshots": "Istantanee",
+    "stored": "Salvati"
+  },
+  "deleteUser": {
+    "title": "Elimina utente",
+    "type": "Scrivi {name} per eliminare",
+    "cantUndo": "Operazione irreversibile"
+  },
+  "split": {
+    "sections": "Snapshot",
+    "catalog": "Catalogo artefatti",
+    "wishes": "Desideri",
+    "live": "Sincronizzazione live",
+    "pulls": "{n} tiri",
+    "of": "Spazio di {name}"
+  }
+}

@@ -51,7 +51,7 @@ async function worker(answer: (url: string) => Response | Promise<Response>) {
   const source = template
     .replace("'__BUILD__'", JSON.stringify('test'))
     .replace('__PRECACHE__', '[]')
-    .replace('__BUILT__', '[]')
+    .replace('__BUILT__', "''")
     .replace('__IMAGE_HOSTS__', JSON.stringify(['cdn.example']))
     .replace('__MAP_PREFIXES__', JSON.stringify([MAP]))
     .replace('__MARKER_PREFIX__', JSON.stringify(MARKERS))

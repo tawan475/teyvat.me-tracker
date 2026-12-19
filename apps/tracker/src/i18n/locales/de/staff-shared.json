@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Konten",
+    "cancel": "Abbrechen",
+    "snapshots": "Snapshots",
+    "stored": "Gespeichert"
+  },
+  "deleteUser": {
+    "title": "Benutzer löschen",
+    "type": "Gib {name} zum Löschen ein",
+    "cantUndo": "Nicht rückgängig zu machen"
+  },
+  "split": {
+    "sections": "Snapshots",
+    "catalog": "Artefaktkatalog",
+    "wishes": "Gebete",
+    "live": "Live-Sync",
+    "pulls": "{n} Gebete",
+    "of": "Speicher von {name}"
+  }
+}

@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "Hủy",
     "save": "Lưu",
     "delete": "Xóa",
     "edit": "Sửa",
@@ -9,9 +8,6 @@
     "sort": "Thứ Tự",
     "actions": "Thao tác",
     "user": "Người dùng",
-    "accounts": "Tài khoản",
-    "snapshots": "Bản chụp",
-    "stored": "Đã lưu",
     "storage": "Lưu trữ",
     "joined": "Tham gia",
     "lastActive": "Hoạt động gần nhất",
@@ -468,11 +464,6 @@
     "accountType": "Tài khoản và mọi dữ liệu của nó. Nhập",
     "noTrash": "Xóa ngay, không qua thùng rác"
   },
-  "deleteUser": {
-    "title": "Xóa người dùng",
-    "type": "Nhập {name} để xóa",
-    "cantUndo": "Không thể hoàn tác"
-  },
   "limits": {
     "title": "Giới hạn tải lên",
     "snapshots": "Bản chụp mới mỗi ngày, mỗi người dùng",
@@ -529,14 +520,6 @@
     "syncNow": "Đồng bộ ngay",
     "boardCount": "{n} trên bảng",
     "hoyolabCount": "{n} bài HoYoLAB"
-  },
-  "split": {
-    "sections": "Ảnh chụp",
-    "catalog": "Danh mục thánh di vật",
-    "wishes": "Cầu nguyện",
-    "live": "Đồng bộ trực tiếp",
-    "pulls": "{n} lượt",
-    "of": "Lưu trữ của {name}"
   },
   "apiLimits": {
     "title": "Giới hạn API",

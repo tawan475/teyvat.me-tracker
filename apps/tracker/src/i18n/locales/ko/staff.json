@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "취소",
     "save": "저장",
     "delete": "삭제",
     "edit": "편집",
@@ -9,9 +8,6 @@
     "sort": "정렬",
     "actions": "작업",
     "user": "사용자",
-    "accounts": "계정",
-    "snapshots": "스냅샷",
-    "stored": "저장",
     "storage": "저장 공간",
     "joined": "가입",
     "lastActive": "마지막 활동",
@@ -468,11 +464,6 @@
     "accountType": "계정과 모든 데이터. 입력:",
     "noTrash": "휴지통 없이 즉시 삭제"
   },
-  "deleteUser": {
-    "title": "사용자 삭제",
-    "type": "삭제하려면 {name} 입력",
-    "cantUndo": "되돌릴 수 없습니다"
-  },
   "limits": {
     "title": "업로드 한도",
     "snapshots": "사용자당 하루 새 스냅샷",
@@ -529,14 +520,6 @@
     "syncNow": "지금 동기화",
     "boardCount": "게시판 {n}개",
     "hoyolabCount": "HoYoLAB 게시물 {n}개"
-  },
-  "split": {
-    "sections": "스냅샷",
-    "catalog": "성유물 목록",
-    "wishes": "기원",
-    "live": "실시간 동기화",
-    "pulls": "{n}회",
-    "of": "{name}의 저장 공간"
   },
   "apiLimits": {
     "title": "API 한도",

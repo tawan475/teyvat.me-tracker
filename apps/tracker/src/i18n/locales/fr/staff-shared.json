@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Comptes",
+    "cancel": "Annuler",
+    "snapshots": "Instantanés",
+    "stored": "Stocké"
+  },
+  "deleteUser": {
+    "title": "Supprimer l'utilisateur",
+    "type": "Saisissez {name} pour supprimer",
+    "cantUndo": "Irréversible"
+  },
+  "split": {
+    "sections": "Instantanés",
+    "catalog": "Catalogue d’artéfacts",
+    "wishes": "Vœux",
+    "live": "Synchro en direct",
+    "pulls": "{n} vœux",
+    "of": "Stockage de {name}"
+  }
+}

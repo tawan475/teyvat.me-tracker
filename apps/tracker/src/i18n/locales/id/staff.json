@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "Batal",
     "save": "Simpan",
     "delete": "Hapus",
     "edit": "Ubah",
@@ -9,9 +8,6 @@
     "sort": "Urutkan",
     "actions": "Aksi",
     "user": "Pengguna",
-    "accounts": "Akun",
-    "snapshots": "Snapshot",
-    "stored": "Disimpan",
     "storage": "Penyimpanan",
     "joined": "Bergabung",
     "lastActive": "Terakhir aktif",
@@ -468,11 +464,6 @@
     "accountType": "Akun beserta semua datanya. Ketik",
     "noTrash": "Langsung dihapus, tanpa sampah"
   },
-  "deleteUser": {
-    "title": "Hapus pengguna",
-    "type": "Ketik {name} untuk menghapus",
-    "cantUndo": "Tidak bisa dibatalkan"
-  },
   "limits": {
     "title": "Batas unggahan",
     "snapshots": "Snapshot baru per hari, per pengguna",
@@ -529,14 +520,6 @@
     "syncNow": "Sinkronkan sekarang",
     "boardCount": "{n} di papan",
     "hoyolabCount": "{n} postingan HoYoLAB"
-  },
-  "split": {
-    "sections": "Snapshot",
-    "catalog": "Katalog artefak",
-    "wishes": "Permohonan",
-    "live": "Sinkronisasi live",
-    "pulls": "{n} pull",
-    "of": "Penyimpanan {name}"
   },
   "apiLimits": {
     "title": "Batas API",

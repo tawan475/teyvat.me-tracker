@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Cuentas",
+    "cancel": "Cancelar",
+    "snapshots": "Capturas",
+    "stored": "Guardado"
+  },
+  "deleteUser": {
+    "title": "Borrar usuario",
+    "type": "Escribe {name} para borrar",
+    "cantUndo": "No se puede deshacer"
+  },
+  "split": {
+    "sections": "Instantáneas",
+    "catalog": "Catálogo de artefactos",
+    "wishes": "Deseos",
+    "live": "Sincronización en vivo",
+    "pulls": "{n} deseos",
+    "of": "Almacenamiento de {name}"
+  }
+}

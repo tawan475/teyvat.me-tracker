@@ -1,6 +1,5 @@
 {
   "common": {
-    "cancel": "取消",
     "save": "保存",
     "delete": "删除",
     "edit": "编辑",
@@ -9,9 +8,6 @@
     "sort": "排序",
     "actions": "操作",
     "user": "用户",
-    "accounts": "账号",
-    "snapshots": "快照",
-    "stored": "已存储",
     "storage": "存储",
     "joined": "注册时间",
     "lastActive": "最近活跃",
@@ -468,11 +464,6 @@
     "accountType": "该账号及其全部数据。请输入",
     "noTrash": "立即删除，不进回收站"
   },
-  "deleteUser": {
-    "title": "删除用户",
-    "type": "输入 {name} 以删除",
-    "cantUndo": "无法撤销"
-  },
   "limits": {
     "title": "上传限制",
     "snapshots": "每用户每日新快照数",
@@ -529,14 +520,6 @@
     "syncNow": "立即同步",
     "boardCount": "公告 {n} 条",
     "hoyolabCount": "HoYoLAB 帖子 {n} 篇"
-  },
-  "split": {
-    "sections": "快照",
-    "catalog": "圣遗物目录",
-    "wishes": "祈愿",
-    "live": "实时同步",
-    "pulls": "{n} 抽",
-    "of": "{name} 的存储"
   },
   "apiLimits": {
     "title": "API 限额",

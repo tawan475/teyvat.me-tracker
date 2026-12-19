@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "Accounts",
+    "cancel": "Cancel",
+    "snapshots": "Snapshots",
+    "stored": "Stored"
+  },
+  "deleteUser": {
+    "title": "Delete user",
+    "type": "Type {name} to delete",
+    "cantUndo": "Can't be undone"
+  },
+  "split": {
+    "sections": "Snapshots",
+    "catalog": "Artifact catalog",
+    "wishes": "Wishes",
+    "live": "Live sync",
+    "pulls": "{n} pulls",
+    "of": "{name}’s storage"
+  }
+}

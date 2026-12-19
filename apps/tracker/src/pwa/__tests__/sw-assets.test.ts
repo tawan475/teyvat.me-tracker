@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { builtTags } from '../built-tags'
 import template from '../sw-template.js?raw'
 
 const ORIGIN = 'https://site.example'
@@ -36,7 +37,7 @@ function worker(answer: () => Response, built: string[] = []) {
   const source = template
     .replace("'__BUILD__'", JSON.stringify('test'))
     .replace('__PRECACHE__', JSON.stringify(built))
-    .replace('__BUILT__', JSON.stringify(built))
+    .replace('__BUILT__', JSON.stringify(builtTags(built)))
     .replace('__IMAGE_HOSTS__', '[]')
     .replace('__MAP_PREFIXES__', '[]')
     .replace('__MARKER_PREFIX__', JSON.stringify('https://cdn.example/markers/'))
@@ -101,5 +102,22 @@ describe('service worker: hashed files', () => {
     await sw.hold(script())
     await sw.get(FILE)
     expect(sw.asked()).toBe(0)
+  })
+
+  it("keeps this build's files when it takes over, drops another's", async () => {
+    const sw = worker(script, ['/assets/other-ZyXw9876.css', '/assets/chunk-AbCd1234.js'])
+    await sw.hold(script())
+    await sw.run('activate')
+    expect(await sw.held()).toBeDefined()
+
+    const next = worker(script, ['/assets/other-ZyXw9876.css', '/assets/chunk-Qq_-5678.js'])
+    await next.hold(script())
+    await next.run('activate')
+    expect(await next.held()).toBeUndefined()
+  })
+
+  it('refuses a build file without a hash to know it by', () => {
+    expect(builtTags(['assets/a-Qq_-5678.js', 'assets/b.c-AbCd1234.woff2'])).toBe('Qq_-AbCd')
+    expect(() => builtTags(['assets/plain.js'])).toThrow('no content hash')
   })
 })

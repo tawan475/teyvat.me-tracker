@@ -1,0 +1,21 @@
+{
+  "common": {
+    "accounts": "帳號",
+    "cancel": "取消",
+    "snapshots": "快照",
+    "stored": "已儲存"
+  },
+  "deleteUser": {
+    "title": "刪除使用者",
+    "type": "輸入 {name} 以刪除",
+    "cantUndo": "無法復原"
+  },
+  "split": {
+    "sections": "快照",
+    "catalog": "聖遺物目錄",
+    "wishes": "祈願",
+    "live": "即時同步",
+    "pulls": "{n} 抽",
+    "of": "{name} 的儲存空間"
+  }
+}

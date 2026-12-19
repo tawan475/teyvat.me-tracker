@@ -44,8 +44,10 @@
 const BUILD = '__BUILD__'
 /** The shell and the startup files, cached at install. */
 const PRECACHE = __PRECACHE__
-/** Every file of this build under /assets/ (the rest are another build's). */
-const BUILT = new Set(__BUILT__)
+/** This build's files under /assets/, four characters of each one's hash (built-tags.ts). */
+const BUILT = new Set(__BUILT__.match(/.{4}/g))
+/** Whether a kept file is this build's (one without a hash in its name never is). */
+const isBuilt = (path) => BUILT.has(/-([\w-]{4})[\w-]{4}\.\w+$/.exec(path)?.[1])
 const CACHE = `gdt-${BUILD}`
 /** Hashed build files, shared by every build. */
 const ASSETS = 'gdt-assets'
@@ -120,7 +122,7 @@ self.addEventListener('activate', (event) => {
       // Files of older builds this one no longer has.
       const assets = await caches.open(ASSETS)
       for (const request of await assets.keys()) {
-        if (!BUILT.has(new URL(request.url).pathname)) {
+        if (!isBuilt(new URL(request.url).pathname)) {
           await assets.delete(request)
           continue
         }

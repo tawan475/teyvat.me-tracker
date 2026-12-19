@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "합성대",
+      "crafting": "합성",
+      "convert": "전환",
       "forging": "단조",
       "processing": "가공"
     }

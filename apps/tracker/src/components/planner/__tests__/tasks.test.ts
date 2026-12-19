@@ -614,6 +614,12 @@ describe('ticked from a capture', () => {
     expect(done).toMatchObject({ due: false, capture: { text: '3/3' } })
     const one = rowOf('weekly-bosses', capture({ weeklyBosses: { ...used, left: 2, used: 1 } }))!
     expect(one).toMatchObject({ due: true, capture: { text: '1/3' } })
+    // Four claims of three at half price, as Capture up to 1.18.14 sends them.
+    const four = { ...used, left: 1, used: 3, limit: 4 }
+    expect(rowOf('weekly-bosses', capture({ weeklyBosses: four }))).toMatchObject({
+      due: false,
+      capture: { text: '3/3' },
+    })
     // Last week's count says nothing about this week (Monday Oct 12, 04:00 Asia).
     const old = capture({ weeklyBosses: used }, '2026-10-11T19:00:00Z')
     expect(rowOf('weekly-bosses', old)!.capture).toBeUndefined()

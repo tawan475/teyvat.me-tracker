@@ -19,13 +19,17 @@ import { t } from '@/i18n'
 
 /**
  * Recipes unlocked (Capture 1.8.0's `gi_collections.crafting`): the crafting
- * bench, the blacksmith and processing, each against the game data's list.
+ * bench's two tabs, Crafting and Convert (one list in the capture; its third,
+ * Mystic Offering, has no recipes), and the blacksmith, each against the game
+ * data's list.
  */
 const props = defineProps<{ captured: CapturedCollections; catalog: CollectionCatalog }>()
 
 // Processing is captured but not shown: its game data names most recipes "Fish" (the user).
-const KINDS = ['crafting', 'forging'] as const
+const KINDS = ['crafting', 'convert', 'forging'] as const
 type Kind = (typeof KINDS)[number]
+/** The capture's and the game data's list a kind is in. */
+const listOf = (k: Kind) => (k === 'forging' ? 'forging' : 'crafting')
 
 const crafting = computed(() => props.captured.crafting?.value ?? null)
 const TAB_KEY = 'collections:crafting'
@@ -44,25 +48,32 @@ const search = ref('')
 
 const kinds = computed(() =>
   KINDS.map((k) => {
-    const owned = new Set(crafting.value?.[k] ?? [])
-    const known = props.catalog.data[k].map((r) => ({
+    const list = listOf(k)
+    const owned = new Set(crafting.value?.[list] ?? [])
+    const listed: readonly { id: number; icon: unknown; recipe?: unknown }[] =
+      props.catalog.data[list]
+    const rows = listed.filter(
+      (r) => list === 'forging' || (r.recipe === 'convert') === (k === 'convert'),
+    )
+    const known = rows.map((r) => ({
       id: r.id,
-      name: nameOf(props.catalog, k, r.id),
+      name: nameOf(props.catalog, list, r.id),
       // The made item's icon (game data v7.1.27).
       icon: String(r.icon ?? ''),
       have: owned.has(r.id),
     }))
-    const knownIds = new Set(known.map((r) => r.id))
+    const knownIds = new Set(listed.map((r) => r.id))
     const entries = [
       ...known,
-      ...[...owned]
+      // Newer than the game data, which can't say which tab: with the crafted ones.
+      ...(k === 'convert' ? [] : [...owned])
         .filter((id) => !knownIds.has(id))
         .map((id) => ({ id, name: idLabel(id), icon: '', have: true })),
     ]
     return {
       kind: k,
       label: t(`collections.crafting.kinds.${k}`),
-      captured: crafting.value?.[k] !== undefined,
+      captured: crafting.value?.[list] !== undefined,
       entries,
       have: known.filter((r) => r.have).length,
       total: known.length,
@@ -76,7 +87,7 @@ const shown = computed<GridEntry[]>(() =>
     .filter((e) => filter.value === 'all' || e.have === (filter.value === 'have'))
     .filter((e) => !needle.value || normalizeSearch(e.name).includes(needle.value))
     .map((e) => {
-      const href = wikiGuide(props.catalog, current.value.kind, e.id)
+      const href = wikiGuide(props.catalog, listOf(current.value.kind), e.id)
       return {
         id: e.id,
         name: e.name,

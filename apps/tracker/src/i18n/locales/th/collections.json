@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "โต๊ะประดิษฐ์",
+      "crafting": "สรรสร้าง",
+      "convert": "แปลง",
       "forging": "การตีเหล็ก",
       "processing": "การแปรรูป"
     }

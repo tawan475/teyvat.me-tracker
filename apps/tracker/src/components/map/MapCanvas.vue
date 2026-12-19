@@ -1510,6 +1510,7 @@ function drawPoints(
   const floor = props.floor
   const tracked = pointTracking.value.mask
   hitN = 0
+  frameHover = hover.on && !hover.edge ? (markerNumber(hover.id) ?? -1) : -1
   let selectedAt = -1
   for (let i = 0; i < list.length; i++) {
     const p = list[i]!
@@ -1517,7 +1518,7 @@ function drawPoints(
       selectedAt = i
       continue
     }
-    if (tracked?.[i]) continue
+    if (tracked?.[i] || hovered(p.id)) continue
     drawPoint(g, p, sx(px[i]!), sy(py[i]!), i, floor)
   }
   g.globalAlpha = 1
@@ -1556,7 +1557,7 @@ function drawSelectedPoint(
  * 0 when nothing was drawn (faded out, off screen, or its sprite still
  * loading): only drawn points can be hit. A point whose sprite failed gets
  * a fallback dot. A tracked one (Track left) shows at every zoom, with ring
- * 2 when `ring`.
+ * 2 when `ringed`; a `lit` one (hovered) is not dimmed off its floor.
  */
 function drawPoint(
   g: CanvasRenderingContext2D,
@@ -1568,6 +1569,7 @@ function drawPoint(
   scale = 1,
   tracked = false,
   ringed = tracked,
+  lit = false,
 ): number {
   const alpha = tracked ? 1 : fades[p.kind].alpha
   if (alpha <= 0) return 0
@@ -1578,7 +1580,7 @@ function drawPoint(
   const mark = marks[p.kind]
   if (!mark.ok && !mark.bad) return 0
   const locked = props.states.get(p.id) === 'locked'
-  const offFloor = floor != null && p.floor !== floor
+  const offFloor = !lit && floor != null && p.floor !== floor
   g.globalAlpha = alpha * (offFloor ? (tracked ? TRACK_OFF_FLOOR_ALPHA : OFF_FLOOR_ALPHA) : 1)
   if (ringed) trackRing(g, x, y, (mark.ok ? Math.max(w, h) : Math.min(w, h) * 0.56) * 0.5)
   let hit: number
@@ -1981,6 +1983,8 @@ let frameKinds: (MarkerKind | undefined)[] = []
 let frameFound: ReadonlySet<number> | undefined
 let frameFloor: number | null = null
 let frameGroup: number | null = null
+/** The marker number under the mouse this frame, -1 for none: `drawHovered` draws it. */
+let frameHover = -1
 /** Which markers of the scene are under the surface (T28), read per pin. */
 let frameUnder: Uint8Array | null = null
 const NO_FOUND: ReadonlySet<number> = new Set()
@@ -2057,6 +2061,8 @@ function drawPin(
   const kind = frameKinds[kindId]
   if (!kind) return
   const found = frameFound!.has(sc.n[i]!)
+  // The one under the mouse is drawn once, grown and on top (drawHovered).
+  if (!selected && sc.n[i] === frameHover) return
   const picture = selected
     ? selectedPictureOf(kind, found)
     : tracked
@@ -2180,7 +2186,7 @@ function drawTracked(
     const y = sy(py[i]!)
     trackSx[j] = x
     trackSy[j] = y
-    if (list[i]!.id === props.selected) continue
+    if (list[i]!.id === props.selected || hovered(list[i]!.id)) continue
     drawPoint(g, list[i]!, x, y, i, floor, TRACK_SCALE, true)
   }
   if (!usePins) return
@@ -2686,7 +2692,15 @@ function hoverAt(x: number, y: number) {
   }
 }
 
-/** The hovered pin or point drawn again on top, growing to 1.3x and unfaded (the selected one is big already). */
+/** Whether a point is the one under the mouse, drawn by `drawHovered` alone. */
+const hovered = (id: number) => hover.on && !hover.edge && hover.id === id
+
+/**
+ * The hovered pin or point, on top, growing to 1.3x and in full, on another
+ * floor too (the selected one is big already). Nothing else draws it: a
+ * smaller copy under a see-through one showed two sets of rings (the user,
+ * 2026-12-20).
+ */
 function drawHovered(
   g: CanvasRenderingContext2D,
   k: number,
@@ -2705,7 +2719,8 @@ function drawHovered(
     const y = sy(py[i]!)
     hover.x = x
     hover.y = y
-    drawPoint(g, list[i]!, x, y, i, props.floor, (tracked ? TRACK_SCALE : 1) * grow, tracked)
+    const scale = (tracked ? TRACK_SCALE : 1) * grow
+    drawPoint(g, list[i]!, x, y, i, props.floor, scale, tracked, tracked, true)
     g.globalAlpha = 1
     return
   }
@@ -2724,9 +2739,9 @@ function drawHovered(
   const y = (sc.py[i]! - cy) * k + H / 2
   hover.x = x
   hover.y = y + pinGeo.hitY * base
-  // Unfaded while hovered (found or not); the floor's dimming stays.
+  // Unfaded while hovered: found or not, on this floor or another.
   const onFloor = markerOnFloor(sc.floor[i]!, frameFloor, frameGroup)
-  g.globalAlpha = fade * (onFloor ? 1 : OFF_FLOOR_ALPHA)
+  g.globalAlpha = fade
   stampPicture(g, picture, x, y, grow / HOVER_SCALE)
   if (frameUnder?.[i]) pinBadge(g, i, x, y, base * grow, onFloor)
   pushHit(x, y + pinGeo.hitY * base * grow, pinGeo.hitR * base * grow, -(i + 2))

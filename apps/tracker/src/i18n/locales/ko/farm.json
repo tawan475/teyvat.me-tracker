@@ -130,6 +130,8 @@
     "runs": "{n}회",
     "claims": "{n}회 수령",
     "claimsWeekly": "{claims}, 주 1회",
+    "claimedTitle": "이번 주 수령 완료",
+    "refreshesIn": "{time} 후 갱신",
     "atMost": "최대 {runs}",
     "atMostPrefix": "최대",
     "runsShort": "{n}회",

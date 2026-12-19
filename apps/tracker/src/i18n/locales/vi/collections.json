@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Bàn Chế Tạo",
+      "crafting": "Ghép",
+      "convert": "Chuyển Hóa",
       "forging": "Rèn",
       "processing": "Gia Công"
     }

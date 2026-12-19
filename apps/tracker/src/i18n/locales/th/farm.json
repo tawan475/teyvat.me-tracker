@@ -130,6 +130,8 @@
     "runs": "{n} รอบ",
     "claims": "รับ {n} ครั้ง",
     "claimsWeekly": "{claims} สัปดาห์ละครั้ง",
+    "claimedTitle": "รับแล้วสัปดาห์นี้",
+    "refreshesIn": "รีเฟรชในอีก {time}",
     "atMost": "ไม่เกิน {runs}",
     "atMostPrefix": "ไม่เกิน",
     "runsShort": "{n} รอบ",

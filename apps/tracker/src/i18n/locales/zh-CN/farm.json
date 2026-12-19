@@ -130,6 +130,8 @@
     "runs": "{n} 次",
     "claims": "{n} 次领取",
     "claimsWeekly": "{claims}，每周一次",
+    "claimedTitle": "本周已领取",
+    "refreshesIn": "{time}后刷新",
     "atMost": "最多 {runs}",
     "atMostPrefix": "最多",
     "runsShort": "{n} 次",

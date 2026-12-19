@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Banco di creazione",
+      "crafting": "Creazione",
+      "convert": "Converti",
       "forging": "Forgiatura",
       "processing": "Lavorazione"
     }

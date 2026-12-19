@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Üretim Tezgâhı",
+      "crafting": "Simya",
+      "convert": "Dönüştür",
       "forging": "Dövme",
       "processing": "İşleme"
     }

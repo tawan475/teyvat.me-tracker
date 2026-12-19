@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { Lock, TriangleAlert } from 'lucide-vue-next'
+import { Lock, Timer, TriangleAlert } from 'lucide-vue-next'
 import MaterialIcon from '@/components/materials-page/MaterialIcon.vue'
 import GameIcon from '@/components/ui/GameIcon.vue'
 import { artifactSetIcon, materialIcon } from '@/lib/assets'
@@ -28,9 +28,15 @@ import MaterialCell from './MaterialCell.vue'
  * portraits of who needs that one beside it: every row keeps a place for
  * each tier, so the portraits start at one line whatever is missing (the
  * user's pick, so a mixed Sunday card says who needs which). A
- * card the account can't farm yet is greyed with what it lacks.
+ * card the account can't farm yet is greyed with what it lacks; a weekly boss
+ * claimed this week is dimmed a little, with the time until it refreshes,
+ * and back in full under the pointer or focus (the user's ask, 2026-12-20).
  */
-const props = defineProps<{ card: FarmCard }>()
+const props = defineProps<{
+  card: FarmCard
+  /** A weekly boss claimed this week: the time until the reset ("1d 4h"). */
+  refreshesIn?: string | null
+}>()
 
 type Item = { line: MaterialLine; set?: never } | { set: string; line?: never }
 /** Items a grid row holds before the next row starts. */
@@ -148,6 +154,7 @@ const title = computed(() => {
 const meta = computed(
   () =>
     !!props.card.detail ||
+    !!props.refreshesIn ||
     locked.value ||
     !!run.value ||
     props.card.status === 'no-rate' ||
@@ -159,7 +166,13 @@ const meta = computed(
 <template>
   <article
     class="flex min-w-0 items-start gap-2 rounded-xl border border-border-default bg-surface-raised p-2 shadow-sm [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
-    :class="locked ? 'opacity-60' : ''"
+    :class="
+      locked
+        ? 'opacity-60'
+        : refreshesIn
+          ? 'opacity-65 transition-opacity focus-within:opacity-100 hover:opacity-100'
+          : ''
+    "
   >
     <div v-if="rows.length && !families" class="flex shrink-0 flex-col gap-1">
       <div v-for="row in rows" :key="row.key" class="flex gap-1">
@@ -193,6 +206,15 @@ const meta = computed(
           :title="title"
           >{{ card.detail }}</span
         >
+        <span
+          v-if="refreshesIn && !locked"
+          class="inline-flex items-center gap-1 font-sans font-medium text-text-primary"
+          :title="$t('farm.card.claimedTitle')"
+        >
+          <Timer class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="sr-only">{{ $t('farm.card.claimedTitle') }}. </span
+          >{{ $t('farm.card.refreshesIn', { time: refreshesIn }) }}
+        </span>
         <span
           v-if="locked"
           class="inline-flex items-center gap-1 font-sans font-medium text-warning-text"

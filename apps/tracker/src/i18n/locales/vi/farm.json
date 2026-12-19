@@ -130,6 +130,8 @@
     "runs": "{n} lượt",
     "claims": "{n} lần nhận",
     "claimsWeekly": "{claims}, mỗi tuần một lần",
+    "claimedTitle": "Đã nhận tuần này",
+    "refreshesIn": "{time} sau làm mới",
     "atMost": "tối đa {runs}",
     "atMostPrefix": "tối đa",
     "runsShort": "{n} lượt",

@@ -130,6 +130,8 @@
     "runs": "{n} kali",
     "claims": "{n} klaim",
     "claimsWeekly": "{claims}, satu per minggu",
+    "claimedTitle": "Sudah diklaim minggu ini",
+    "refreshesIn": "Diperbarui dalam {time}",
     "atMost": "paling banyak {runs}",
     "atMostPrefix": "paling banyak",
     "runsShort": "{n} kali",

@@ -130,6 +130,8 @@
     "runs": "{n} run | {n} runs",
     "claims": "{n} claim | {n} claims",
     "claimsWeekly": "{claims}, one a week",
+    "claimedTitle": "Claimed this week",
+    "refreshesIn": "Refreshes in {time}",
     "atMost": "at most {runs}",
     "atMostPrefix": "at most",
     "runsShort": "{n} runs",

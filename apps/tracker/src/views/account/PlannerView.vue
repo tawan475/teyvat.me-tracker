@@ -75,6 +75,9 @@ import { READINESS } from '@/components/planner/farm-format'
 import { farmDay, type ArtifactWant } from '@/components/planner/farm-today'
 import type { GameEventsResponse } from '@gdt/shared'
 import { loadGameEvents } from '@/data/domain-events'
+import { loadWeekCaptures } from '@/data/materials'
+import { useResource } from '@/data/use-resource'
+import { bossCosts, claimedBosses } from '@/data/weekly-claims'
 import { provideGoalActions } from '@/components/planner/goal-actions'
 import {
   GOAL_SORTS,
@@ -134,7 +137,13 @@ import { captureLogin, resinAt, resinBag, resinReading } from '@/components/plan
 import type { SeelieWrites } from '@/components/planner/seelie-plan'
 import { farmsNoWeekly, partReadiness, type PartReady } from '@/components/planner/upgrade'
 import { upsertTask } from '@/components/planner/use-planner-tasks'
-import { resinSpentToday } from '@/components/planner/tasks'
+import {
+  WEEKLY_RESET,
+  formatSpan,
+  lastReset,
+  nextReset,
+  resinSpentToday,
+} from '@/components/planner/tasks'
 import { saveTraveler, travelerGender } from '@/data/traveler'
 import { ApiRequestError } from '@/api'
 import { useAccounts } from '@/stores/accounts'
@@ -270,6 +279,37 @@ const notices = computed(() => gameEvents.value?.notices ?? [])
 const day = computed(() =>
   farmDay(pinned.value ?? now.value, account.value.server, domainEvents.value),
 )
+/** Last Monday's reset: the week weekly bosses are claimed in. */
+const weekFrom = computed(
+  () => lastReset(WEEKLY_RESET, pinned.value ?? now.value, account.value.server)!,
+)
+const weekCaptures = useResource(
+  () => ({ account: account.value, since: weekFrom.value }),
+  // Nice to have: without it no boss shows as claimed.
+  async ({ account: a, since }) => {
+    const week = await loadWeekCaptures(a, since).catch(() => null)
+    return week && { accountId: a.id, since, week }
+  },
+)
+/** The boss drops each character's talents took, by level (the game's characters). */
+const weeklyCosts = computed(() =>
+  basePlanner.value
+    ? bossCosts(basePlanner.value.weeklyBosses, basePlanner.value.characters.values())
+    : null,
+)
+/** Weekly bosses the captures saw claimed this week, with the time until they refresh. */
+const weeklyClaims = computed(() => {
+  const held = weekCaptures.data.value
+  const bosses = basePlanner.value?.weeklyBosses
+  const costs = weeklyCosts.value
+  if (!held || !bosses || !costs) return null
+  if (held.accountId !== account.value.id || held.since !== weekFrom.value) return null
+  const at = pinned.value ?? now.value
+  return {
+    bosses: claimedBosses(held.week, bosses, costs, held.since),
+    refreshesIn: formatSpan(nextReset(WEEKLY_RESET, at, account.value.server)! - at),
+  }
+})
 /**
  * The capture's resin: what live sync last saw (spent or refilled since the
  * login), else on the game's own clock when the newest capture has it, else
@@ -1905,6 +1945,7 @@ watch([editorShown, itemEditorShown, doneOpen], (now, before) => {
           :resin-held="resinHeld"
           :farming="farming"
           :artifacts="artifactWants"
+          :weekly-claims="weeklyClaims"
           :crafting="settings.planner.crafting !== false"
           :no-weekly-count="facts.noWeekly.size"
           :plan-for="farmFor"

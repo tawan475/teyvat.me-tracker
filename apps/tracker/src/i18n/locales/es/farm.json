@@ -130,6 +130,8 @@
     "runs": "{n} intento | {n} intentos",
     "claims": "{n} recompensa | {n} recompensas",
     "claimsWeekly": "{claims}, una por semana",
+    "claimedTitle": "Reclamado esta semana",
+    "refreshesIn": "Se actualiza en {time}",
     "atMost": "como máximo {runs}",
     "atMostPrefix": "como máximo",
     "runsShort": "{n} intentos",

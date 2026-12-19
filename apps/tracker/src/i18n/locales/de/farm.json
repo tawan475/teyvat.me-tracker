@@ -130,6 +130,8 @@
     "runs": "{n} Lauf | {n} Läufe",
     "claims": "{n} Abholung | {n} Abholungen",
     "claimsWeekly": "{claims}, eine pro Woche",
+    "claimedTitle": "Diese Woche abgeholt",
+    "refreshesIn": "Aktualisierung in {time}",
     "atMost": "höchstens {runs}",
     "atMostPrefix": "höchstens",
     "runsShort": "{n} Läufe",

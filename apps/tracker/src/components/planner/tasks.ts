@@ -48,6 +48,7 @@ import {
 import { locale } from '@/i18n/locale'
 import { formatTime, keyToName } from '@/lib/format'
 import { t } from '@/i18n'
+import { weeklyClaimCount } from '@/data/weekly-claims'
 
 const HOUR = 3_600_000
 const DAY = 86_400_000
@@ -163,6 +164,8 @@ export interface TaskIcon {
 }
 
 const MONDAY = 1
+/** The weekly reset: Monday 04:00 on the account's server (weekly bosses, their discounts). */
+export const WEEKLY_RESET = { kind: 'weekly', weekday: MONDAY } as const
 
 /**
  * The built-in tasks, in the order the strip lists them. Ids are never
@@ -614,18 +617,16 @@ export function captureRead(
     }
     case 'weekly-bosses': {
       const b = tasks.weeklyBosses
-      const week = { kind: 'weekly', weekday: MONDAY } as const
-      if (!b || at < lastReset(week, now, server)!) return null
-      // Captures before Capture 1.14.0 (no `used`) sent the discounts used as `left`.
-      const left = b.used === undefined ? b.limit - b.left : b.left
-      const used = b.limit - left
-      const done = left === 0
+      if (!b || at < lastReset(WEEKLY_RESET, now, server)!) return null
+      const { claims, limit } = weeklyClaimCount(b)
+      const used = Math.min(claims, limit)
+      const done = used === limit
       return {
         at,
         done,
-        back: done ? nextReset(week, now, server) : null,
-        text: `${used}/${b.limit}`,
-        title: t('planner.tasks.capture.weeklyBosses', { n: used, total: b.limit }),
+        back: done ? nextReset(WEEKLY_RESET, now, server) : null,
+        text: `${used}/${limit}`,
+        title: t('planner.tasks.capture.weeklyBosses', { n: used, total: limit }),
       }
     }
     case 'sign-ins': {

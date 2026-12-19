@@ -130,6 +130,8 @@
     "runs": "{n}回",
     "claims": "{n}回受取",
     "claimsWeekly": "{claims}（週1回）",
+    "claimedTitle": "今週は受取済み",
+    "refreshesIn": "{time}後更新",
     "atMost": "最大{runs}",
     "atMostPrefix": "最大",
     "runsShort": "{n}回",

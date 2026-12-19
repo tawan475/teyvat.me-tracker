@@ -130,6 +130,8 @@
     "runs": "{n} прохождение | {n} прох.",
     "claims": "{n} награда | {n} нагр.",
     "claimsWeekly": "{claims}, одна в неделю",
+    "claimedTitle": "Получено на этой неделе",
+    "refreshesIn": "Обновление через {time}",
     "atMost": "не более {runs}",
     "atMostPrefix": "не более",
     "runsShort": "{n} прох.",

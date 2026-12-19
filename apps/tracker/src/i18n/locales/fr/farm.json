@@ -130,6 +130,8 @@
     "runs": "{n} passage | {n} passages",
     "claims": "{n} récompense | {n} récompenses",
     "claimsWeekly": "{claims}, une par semaine",
+    "claimedTitle": "Récupéré cette semaine",
+    "refreshesIn": "Actualisation dans {time}",
     "atMost": "au plus {runs}",
     "atMostPrefix": "au plus",
     "runsShort": "{n} passages",

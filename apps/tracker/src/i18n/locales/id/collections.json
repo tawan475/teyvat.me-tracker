@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Meja Crafting",
+      "crafting": "Crafting",
+      "convert": "Konversi",
       "forging": "Tempa",
       "processing": "Pengolahan"
     }

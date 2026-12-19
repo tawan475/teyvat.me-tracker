@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "合成台",
+      "crafting": "合成",
+      "convert": "转化",
       "forging": "锻造",
       "processing": "加工"
     }

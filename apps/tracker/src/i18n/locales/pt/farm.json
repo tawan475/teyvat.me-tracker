@@ -130,6 +130,8 @@
     "runs": "{n} vez | {n} vezes",
     "claims": "{n} resgate | {n} resgates",
     "claimsWeekly": "{claims}, um por semana",
+    "claimedTitle": "Resgatado esta semana",
+    "refreshesIn": "Atualiza em {time}",
     "atMost": "no máximo {runs}",
     "atMostPrefix": "no máximo",
     "runsShort": "{n} vezes",

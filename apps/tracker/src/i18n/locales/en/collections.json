@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Crafting Bench",
+      "crafting": "Crafting",
+      "convert": "Convert",
       "forging": "Forging",
       "processing": "Processing"
     }

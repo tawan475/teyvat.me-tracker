@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Mesa de síntesis",
+      "crafting": "Sintetizar",
+      "convert": "Convertir",
       "forging": "Forja",
       "processing": "Procesamiento"
     }

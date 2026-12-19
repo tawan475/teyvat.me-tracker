@@ -109,6 +109,8 @@ const props = defineProps<{
   farming: FarmingData | null
   /** Artifact sets the counted goals still want. */
   artifacts: readonly ArtifactWant[]
+  /** Weekly bosses claimed this week (their keys) and the time until they refresh. */
+  weeklyClaims?: { bosses: ReadonlySet<string>; refreshesIn: string } | null
   /** Show the Crafting checklist (a planner setting). */
   crafting: boolean
   /** Counted goals still to farm without a weekly boss. */
@@ -137,6 +139,11 @@ const input = computed<FarmInput>(() => ({
   farming: props.farming,
   artifacts: props.artifacts,
 }))
+/** The time until a claimed weekly boss's card refreshes; null for any other card. */
+const refreshesIn = (card: FarmCardData) =>
+  card.kind === 'weekly' && props.weeklyClaims?.bosses.has(card.id.slice('weekly:'.length))
+    ? props.weeklyClaims.refreshesIn
+    : null
 const weekday = computed(() => props.day.weekday)
 /** The day the domains follow: Sunday while an event opens them all. */
 const domainDay = computed(() => props.day.domainDay)
@@ -591,7 +598,12 @@ watch([view, () => tab.value, person], ([value]) => {
                   : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
               "
             >
-              <FarmCard v-for="card in g.cards" :key="card.id" :card="card">
+              <FarmCard
+                v-for="card in g.cards"
+                :key="card.id"
+                :card="card"
+                :refreshes-in="refreshesIn(card)"
+              >
                 <button
                   v-if="card.kind === 'ore'"
                   type="button"

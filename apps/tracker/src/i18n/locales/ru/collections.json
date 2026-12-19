@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Верстак",
+      "crafting": "Алхимия",
+      "convert": "Конвертация",
       "forging": "Ковка",
       "processing": "Обработка"
     }

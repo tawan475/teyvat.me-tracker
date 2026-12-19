@@ -8,13 +8,26 @@
  */
 
 import {
+  decodeCharacters,
+  decodeTasks,
+  type GoodCharacter,
+  type KeyRef,
+  type SnapshotResponse,
+  type TasksSection,
+} from '@gdt/shared'
+import { sharesSection } from '@gdt/shared/off'
+import {
   accountCacheKey,
   loadBundle,
+  loadLatestInventory,
+  loadLive,
   loadMaterialsDictionary,
   loadSnapshots,
   type AccountRef,
 } from './account-data'
-import { historyOfCaptures, type MaterialsHistory } from './materials-history'
+import { PACK_SIZE } from './bundle-packs'
+import { historyOfCaptures, withLiveMaterials, type MaterialsHistory } from './materials-history'
+import { weeklyClaimCount, type WeekCaptures } from './weekly-claims'
 
 export * from './materials-history'
 
@@ -40,4 +53,75 @@ export function loadMaterialsHistory(account: AccountRef): Promise<MaterialsHist
     while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!)
   }
   return entry
+}
+
+/**
+ * The captures confirmed since `since` (epoch ms) and the one before them,
+ * oldest first, with the live journal's as the last: what `claimedBosses`
+ * reads. Only those captures' sections are fetched (a week is a few of them;
+ * past a pack's size the whole history is, which is kept in packs). Null
+ * when nothing can have been claimed in them.
+ */
+export async function loadWeekCaptures(
+  account: AccountRef & { latest: { id: number } | null },
+  since: number,
+): Promise<WeekCaptures | null> {
+  const all = await loadSnapshots(account)
+  const confirmed = (s: SnapshotResponse) => Math.max(s.lastSeenAt, s.takenAt)
+  const before = all.filter((s) => confirmed(s) < since).sort((a, b) => b.takenAt - a.takenAt)
+  const now = all.filter((s) => confirmed(s) >= since)
+  const list = [...now, ...before.slice(0, 1)]
+  if (now.length === 0 || (list.length === 1 && !account.liveSync)) return null
+  const ids = list.map((s) => s.id).sort((a, b) => a - b)
+  const [bundle, dictionary, live] = await Promise.all([
+    loadBundle(account, {
+      ...(ids.length <= PACK_SIZE ? { ids } : {}),
+      sections: ['materials', 'characters', 'tasks'],
+    }),
+    loadMaterialsDictionary(),
+    loadLive(account).catch(() => null),
+  ])
+  const wanted = new Set(ids)
+  const stored = new Map(bundle.snapshots.filter((s) => wanted.has(s.id)).map((s) => [s.id, s]))
+  const history = withLiveMaterials(
+    historyOfCaptures([...stored.values()], bundle.texts, dictionary, list),
+    live,
+  )
+  const byId = new Map(list.map((s) => [s.id, s]))
+  const read = <T>(key: string | null | undefined): T | undefined => {
+    const text = key ? bundle.texts.get(key) : undefined
+    return text === undefined ? undefined : (JSON.parse(text) as T)
+  }
+  const roster = (characters: readonly GoodCharacter[]) =>
+    new Map(characters.map((c) => [c.key, c.talent] as const))
+  const rosters = new Map<string, ReturnType<typeof roster>>()
+  const talentsOf = (id: number) => {
+    const key = stored.get(id)?.characters
+    if (!key || !sharesSection(byId.get(id)?.off, 'characters')) return null
+    let held = rosters.get(key)
+    if (!held) {
+      held = roster(decodeCharacters(read<KeyRef[][]>(key) ?? []))
+      rosters.set(key, held)
+    }
+    return held
+  }
+  // The live point (-1): the roster as the journal has it.
+  const latest = history.ids.at(-1) === -1 ? await loadLatestInventory(account) : null
+  const first = byId.get(history.ids[history.times.findIndex((at) => at >= since)] ?? -1)
+  const counted =
+    first?.capture?.reason === 'login'
+      ? decodeTasks(read<TasksSection>(stored.get(first.id)?.tasks) ?? {}).weeklyBosses
+      : undefined
+  return {
+    history,
+    // The live point is confirmed when its last batch came.
+    seen: history.ids.map((id, i) => {
+      const s = byId.get(id)
+      return s ? confirmed(s) : history.times[i]!
+    }),
+    talents: history.ids.map((id) =>
+      id === -1 ? (latest ? roster(latest.good.characters) : null) : talentsOf(id),
+    ),
+    ...(counted ? { claimsAtLogin: weeklyClaimCount(counted).claims } : {}),
+  }
 }

@@ -284,7 +284,8 @@
   },
   "crafting": {
     "kinds": {
-      "crafting": "Établi d'artisanat",
+      "crafting": "Synthèse",
+      "convert": "Convertir",
       "forging": "Forge",
       "processing": "Transformation"
     }

@@ -130,6 +130,8 @@
     "runs": "{n} deneme",
     "claims": "{n} ödül alma",
     "claimsWeekly": "{claims}, haftada bir",
+    "claimedTitle": "Bu hafta alındı",
+    "refreshesIn": "Yenilenmesine kalan: {time}",
     "atMost": "en fazla {runs}",
     "atMostPrefix": "en fazla",
     "runsShort": "{n} deneme",

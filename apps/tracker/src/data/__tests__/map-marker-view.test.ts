@@ -10,6 +10,7 @@ import {
   linkStillWanted,
   markerBadge,
   markerFloor,
+  floorAfterPick,
   markerFloorToShow,
   pointBadge,
   undergroundMarkers,
@@ -375,6 +376,17 @@ describe('the card', () => {
     expect(markerFloorToShow(555, fl, gr)).toBeNull()
     // A default that is another group's floor: the group's own first floor.
     expect(markerFloorToShow(10101, fl, [{ ...gr[0]!, defaultFloor: 999 }])).toBe(1010101)
+  })
+
+  it('leaves the cave shown when a point on the surface is picked', () => {
+    const fl = [{ id: 1010101 }, { id: 1010102 }]
+    const gr = [{ id: 10101, defaultFloor: 1010102, floors: [1010101, 1010102] }]
+    expect(floorAfterPick(0, 1010101, fl, gr)).toBeNull()
+    expect(floorAfterPick(1010102, 1010101, fl, gr)).toBe(1010102)
+    expect(floorAfterPick(10101, null, fl, gr)).toBe(1010102)
+    // Underground in no known group: what is shown stays.
+    expect(floorAfterPick(-1, 1010101, fl, gr)).toBe(1010101)
+    expect(floorAfterPick(-1, null, fl, gr)).toBeNull()
   })
 
   it('builds the place line from the area and the floor name', () => {

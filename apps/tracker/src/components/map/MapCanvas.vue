@@ -237,8 +237,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [pointId: number | null]
   'floor-group': [groupId: number | null]
-  /** A click on another floor drawn dimmer beside the picked one (not on a point): pick that floor. */
-  'floor-pick': [floorId: number]
+  /** A click, not on a point, while a floor is picked: on another floor drawn dimmer, that floor; beside every floor drawn, the surface (null). */
+  'floor-pick': [floorId: number | null]
   view: [change: MapViewChange]
   'area-pick': [label: AreaLabel]
   'area-filter': [label: AreaLabel]
@@ -3103,9 +3103,9 @@ function onPointerUp(e: PointerEvent) {
     else {
       const id = hitAt(p.x, p.y, touch)
       emit('select', id)
-      // Empty ground on another floor drawn dimmer (not under the picked one): that floor is picked.
-      const linked = id === null ? linkedFloorAt(p.x, p.y) : null
-      if (linked !== null) emit('floor-pick', linked)
+      // Empty ground: another floor drawn dimmer is picked, and beside them all the surface.
+      const under = id === null ? floorUnder(p.x, p.y, touch) : undefined
+      if (under !== undefined) emit('floor-pick', under)
     }
   }
   // Let go while moving: glide on at the drag's speed over its last ~60 ms (CSS px per second).
@@ -3124,31 +3124,69 @@ function onPointerUp(e: PointerEvent) {
 }
 
 /**
- * The floor drawn dimmer under screen point (x, y), nearest level first; null
- * when the point is on the picked floor or on none. A floor's outline decides
- * where it has one, else its pictures' boxes.
+ * The floor a click on empty ground at screen point (x, y) picks: the one
+ * drawn dimmer there, nearest level first; null, the surface, beside every
+ * floor drawn; undefined to stay (over the picked floor, or not known yet).
  */
-function linkedFloorAt(x: number, y: number): number | null {
+function floorUnder(x: number, y: number, touch: boolean): number | null | undefined {
   const list = shown.value
-  if (list.length < 2) return null
+  let known = true
+  for (const id of list) {
+    const on = onFloor(id, x, y, touch ? MIN_HIT.touch : MIN_HIT.mouse)
+    if (on) return id === list[0] ? undefined : id
+    if (on === null) known = false
+  }
+  return list.length && known ? null : undefined
+}
+
+/**
+ * Whether a floor lies under screen point (x, y): inside its outline, or on
+ * its picture within `slack` px. The picture counts because outlines are the
+ * game's trigger areas: on half the floors they leave out a quarter or more
+ * of the cave drawn. Null while a picture that may cover the point loads.
+ */
+function onFloor(id: number, x: number, y: number, slack: number): boolean | null {
   const k = kNow()
   const px = (x - W / 2) / k + cx
   const py = (y - H / 2) / k + cy
   const at = pxToWorld(props.map, px, py)
-  const under = (id: number): boolean | null => {
-    const shape = shapeByFloor.value.get(id)
-    if (shape) return shape.polys.some((poly) => inPolygon(poly.pts, at.x, at.z))
-    const pictures = floorById.value.get(id)?.pictures
-    if (!pictures?.length) return null
-    return pictures.some((pic) => {
-      const b = floorPictureBox(props.map, pic)
-      return px >= b.px && px <= b.px + b.width && py >= b.py && py <= b.py + b.height
-    })
+  if (shapeByFloor.value.get(id)?.polys.some((poly) => inPolygon(poly.pts, at.x, at.z))) return true
+  const near = slack / k
+  let waiting = false
+  for (const pic of floorById.value.get(id)?.pictures ?? []) {
+    const b = floorPictureBox(props.map, pic)
+    const u = px - b.px
+    const v = py - b.py
+    if (u < -near || u > b.width + near || v < -near || v > b.height + near) continue
+    const loaded = images.get(floorUrl(pic.layer))
+    if (loaded?.bad) continue
+    if (!loaded?.ok) waiting = true
+    else if (drawnAt(loaded.img, u / b.width, v / b.height, near / b.width, near / b.height))
+      return true
   }
-  // Over the picked floor itself (where its outline is known): stay.
-  if (under(list[0]!) === true && shapeByFloor.value.has(list[0]!)) return null
-  for (let i = 1; i < list.length; i++) if (under(list[i]!)) return list[i]!
-  return null
+  return waiting ? null : false
+}
+
+/** Side of the sample `drawnAt` reads, and the alpha (0-255) from which a pixel counts as drawn. */
+const SAMPLE = 9
+const DRAWN_ALPHA = 64
+let sampler: CanvasRenderingContext2D | null = null
+
+/** Whether a picture has anything drawn within (ru, rv) of (u, v), all as shares of its size. */
+function drawnAt(img: HTMLImageElement, u: number, v: number, ru: number, rv: number): boolean {
+  if (!sampler) {
+    const c = document.createElement('canvas')
+    c.width = c.height = SAMPLE
+    sampler = c.getContext('2d', { willReadFrequently: true })
+  }
+  if (!sampler) return true
+  const w = img.naturalWidth
+  const h = img.naturalHeight
+  sampler.clearRect(0, 0, SAMPLE, SAMPLE)
+  sampler.drawImage(img, (u - ru) * w, (v - rv) * h, 2 * ru * w, 2 * rv * h, 0, 0, SAMPLE, SAMPLE)
+  const { data } = sampler.getImageData(0, 0, SAMPLE, SAMPLE)
+  for (let i = 3; i < data.length; i += 4) if (data[i]! >= DRAWN_ALPHA) return true
+  return false
 }
 
 /** Whether (x, z) lies inside a closed polygon of [x, z] points (even-odd). */

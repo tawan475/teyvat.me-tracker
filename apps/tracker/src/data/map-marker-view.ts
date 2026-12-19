@@ -373,6 +373,21 @@ export function markerFloorToShow(
   return to !== undefined && floors.some((f) => f.id === to) ? to : null
 }
 
+/**
+ * The floor the map shows once a point or marker on `floor` is picked: the
+ * one `markerFloorToShow` opens, the surface (null) for one on the surface,
+ * so picking it leaves the cave that was shown; a marker underground in no
+ * known group (-1) keeps what is shown.
+ */
+export function floorAfterPick(
+  floor: number,
+  shown: number | null,
+  floors: readonly Pick<LayerFloor, 'id'>[],
+  groups: readonly Pick<LayerGroup, 'id' | 'defaultFloor' | 'floors'>[],
+): number | null {
+  return floor < 0 ? shown : markerFloorToShow(floor, floors, groups)
+}
+
 // ---- areas for points that have none ------------------------------------------------------
 
 /** Side of the cells `fillAreas` sorts its reference points into, in map units. */

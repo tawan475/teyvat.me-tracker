@@ -78,6 +78,7 @@ import {
   findLoadedMarker,
   findMarkerOnMap,
   fillAreas,
+  floorAfterPick,
   groupCounts,
   groupsToLoad,
   linkStillWanted,
@@ -482,21 +483,20 @@ function showRegions() {
   selected.value = null
 }
 
+/** A point picked: its card, on its floor; one on the surface leaves the cave shown (the user, 2026-12-20). */
 function onSelect(id: number | null) {
   selected.value = id
-  const point = id === null ? null : pointById.value.get(id)
-  if (point?.floor && point.floor !== floor.value) floor.value = point.floor
-  const n = id === null ? null : markerNumber(id)
-  const marker = n === null ? null : findLoadedMarker(mapMarkers.value, n)
-  // A marker known only by its layer group opens on that group's default floor.
-  const on =
-    marker && data.value
-      ? markerFloorToShow(marker.floor, data.value.floors, data.value.groups)
-      : null
-  if (on !== null && on !== floor.value) floor.value = on
+  if (id === null || !data.value) return
+  const n = markerNumber(id)
   // An own chest is in no marker file: its own floor.
   const own = isOwnChest(n) ? capturePinFloor(n) : undefined
-  if (own !== undefined && own !== null && own !== floor.value) floor.value = own
+  if (own !== undefined) {
+    floor.value = own
+    return
+  }
+  const at = pointById.value.get(id) ?? (n === null ? null : findLoadedMarker(mapMarkers.value, n))
+  // A marker known only by its layer group opens on that group's default floor.
+  if (at) floor.value = floorAfterPick(at.floor, floor.value, data.value.floors, data.value.groups)
 }
 
 // ---- floors -------------------------------------------------------------------------------
@@ -528,9 +528,9 @@ function onFloorGroup(id: number | null) {
 const shown = computed(() =>
   data.value ? shownFloors(floor.value, data.value.groups, data.value.floors) : [],
 )
-/** A click on another floor drawn dimmer: that floor becomes the picked one. */
-function pickFloor(id: number) {
-  if (shown.value.includes(id)) floor.value = id
+/** A click on another floor drawn dimmer: that floor becomes the picked one; beside them all (null): the surface. */
+function pickFloor(id: number | null) {
+  if (id === null || shown.value.includes(id)) floor.value = id
 }
 const choices = computed(() =>
   // No picker past the game's level 6 (D37).

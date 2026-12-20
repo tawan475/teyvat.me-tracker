@@ -16,6 +16,7 @@ import {
   withObjectPins,
 } from '../map-object-pins'
 import { OWN_CHEST_BASE, bulkPick, bulkUnpick } from '../map-chests'
+import { markersNotFound } from '../map-marks'
 import { trackedMarkers } from '../map-track'
 
 // Object pins (T27): made-up kinds, markers and objects only.
@@ -297,7 +298,7 @@ describe("a pin's found state", () => {
     expect(of(marked)).toMatchObject({ found: true, byHand: true, unknown: false })
   })
 
-  it('unknown pins are settled for Track left and the bulk mark, never shown found', () => {
+  it('unknown pins are settled for Track left, Hide found and the bulk mark, never shown found', () => {
     const states = new Map([
       [1, { found: false, byCapture: false, byHand: false, seenNotDone: false, unknown: true }],
       [2, { found: false, byCapture: false, byHand: false, seenNotDone: true, unknown: false }],
@@ -314,10 +315,13 @@ describe("a pin's found state", () => {
     const n = Int32Array.from([1, 2, 3])
     const kinds = Uint16Array.from([10, 10, 10])
     expect([...trackedMarkers(n, kinds, 3, new Set([10]), settled)]).toEqual([1])
-    // The bulk mark: "found" offers only the known not-found pin, "not found" takes none.
     const file = markerGroup(3)
     file.n.set([1, 2, 3])
     file.kind.set([10, 10, 10])
+    // Hide found: the found and the unknown pin go, the one seen not done stays; a selected one too.
+    expect([...markersNotFound(file, settled, null).n]).toEqual([2])
+    expect([...markersNotFound(file, settled, 1).n]).toEqual([1, 2])
+    // The bulk mark: "found" offers only the known not-found pin, "not found" takes none.
     expect(bulkPick(file, new Set([10]), null, settled, new Set()).ns).toEqual([2])
     expect(bulkPick(file, new Set([10]), null, settled, new Set()).skipped).toBe(0)
     expect(bulkUnpick(file, new Set([10]), null, new Set(), settled, new Set()).ns).toEqual([])

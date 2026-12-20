@@ -1,6 +1,6 @@
 {
   "name": "@gdt/tracker",
-  "version": "1.21.39",
+  "version": "1.21.40",
   "private": true,
   "type": "module",
   "scripts": {

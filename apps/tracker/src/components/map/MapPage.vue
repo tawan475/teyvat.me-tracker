@@ -798,7 +798,8 @@ const pinStateMap = computed<ReadonlyMap<number, PinState>>(() =>
 const NO_MARKS: ReadonlySet<number> = new Set()
 /**
  * Object pins nothing of the account's own speaks of (T29a): shown not found, never
- * tracked, hidden or bulk-marked; the card says "Not seen by your Capture yet".
+ * tracked or bulk-marked, and left out by Hide found (the user, 2026-12-20); the card
+ * says "Not seen by your Capture yet".
  */
 const pinsUnknown = computed(() => unknownPins(pinStateMap.value))
 /** The object pin `n` (null when it is none, or not shown now). */
@@ -1277,7 +1278,7 @@ const capturedClosed = computed(() => {
   return new Set([...closed, ...objectUnmarks.value.keys(), ...pinsSeen])
 })
 /**
- * Found as Track left and the bulk mark read it: object pins of unknown state (T29a) are
+ * Found as Track left, Hide found and the bulk mark read it: object pins of unknown state (T29a) are
  * never "left", never offered to "Mark all shown…" either way, and not counted in it.
  */
 const settledMarks = computed(() => withMore(shownMarks.value, pinsUnknown.value))
@@ -1627,13 +1628,13 @@ const canvasEntries = computed<{ category: string; group: MarkerGroup }[]>(() =>
   return out
 })
 const canvasMarkers = computed<MarkerGroup[]>(() => canvasEntries.value.map((e) => e.group))
-/** Hide found leaves the found markers out too, in the categories it is on in (the selected one stays). */
+/** Hide found leaves the found and the unknown markers out, in the categories it is on in (the selected one stays). */
 const hidden = new WeakMap<
   MarkerGroup,
   { found: ReadonlySet<number>; keep: number | null; group: MarkerGroup }
 >()
 const drawnMarkers = computed<MarkerGroup[]>(() => {
-  const shown = shownMarks.value
+  const shown = settledMarks.value
   const hideIn = settings.value.hideFoundIn
   const entries = canvasEntries.value
   if (!shown.size || !entries.some((e) => hideIn.includes(e.category))) return canvasMarkers.value

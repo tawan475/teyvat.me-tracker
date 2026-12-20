@@ -97,7 +97,7 @@
     "unseen": "Capture’ın henüz görmedi"
   },
   "marksNotSaved": "Bulundu işaretlerin henüz kaydedilemedi. Yeniden denenecek.",
-  "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri gizle",
+  "hideFoundMarkTitle": "Bulundu olarak işaretlenen işaretçileri ve Capture’ının görmediği diğer oyuncu bulgularını gizle",
   "track": "Kalanları izle",
   "trackTitle": "Bu gruptaki kalanları her yakınlaştırmada halkayla gösterir, görünmeyenleri haritanın kenarında iğnelerle belirtir",
   "trackEdges": "Görünmeyen izlenen noktalar",

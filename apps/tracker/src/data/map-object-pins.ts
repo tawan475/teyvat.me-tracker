@@ -324,8 +324,8 @@ export interface PinState {
   /**
    * Nothing of the account's own says anything about it (no sighting of any
    * of its objects, no hand mark): the map cannot know (T29a). Shown not
-   * found, but never tracked, hidden or picked by a bulk mark; the card says
-   * "Not seen by your Capture yet".
+   * found, but never tracked or picked by a bulk mark, and Hide found leaves
+   * it out; the card says "Not seen by your Capture yet".
    */
   unknown: boolean
 }

@@ -97,7 +97,7 @@
     "unseen": "あなたのCaptureはまだ確認していません"
   },
   "marksNotSaved": "発見マークをまだ保存できていません。再試行します。",
-  "hideFoundMarkTitle": "発見済みにしたマーカーを非表示",
+  "hideFoundMarkTitle": "発見済みにしたマーカーと、あなたのCaptureが確認していない他プレイヤーの発見を非表示",
   "track": "残りを追跡",
   "trackTitle": "このグループの残りをどの縮尺でも枠付きで表示し、画面外のものはマップの端にピンで示します",
   "trackEdges": "画面外の追跡中のポイント",

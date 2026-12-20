@@ -97,7 +97,7 @@
     "unseen": "Von deinem Capture noch nicht gesehen"
   },
   "marksNotSaved": "Deine Fund-Markierungen wurden noch nicht gespeichert. Es wird erneut versucht.",
-  "hideFoundMarkTitle": "Als gefunden markierte Marker ausblenden",
+  "hideFoundMarkTitle": "Als gefunden markierte Marker und Funde anderer Spieler ausblenden, die dein Capture noch nicht gesehen hat",
   "track": "Rest verfolgen",
   "trackTitle": "Zeigt, was in dieser Gruppe übrig ist, bei jedem Zoom mit Ring an, und Nadeln am Kartenrand für alles außer Sicht",
   "trackEdges": "Verfolgte Punkte außer Sicht",

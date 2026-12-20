@@ -97,7 +97,7 @@
     "unseen": "Capture của bạn chưa thấy"
   },
   "marksNotSaved": "Chưa lưu được đánh dấu đã tìm thấy. Sẽ thử lại.",
-  "hideFoundMarkTitle": "Ẩn các điểm đã đánh dấu tìm thấy",
+  "hideFoundMarkTitle": "Ẩn các điểm đã đánh dấu tìm thấy và các điểm người chơi khác tìm thấy mà Capture của bạn chưa thấy",
   "track": "Theo dõi phần còn lại",
   "trackTitle": "Hiện những gì còn lại trong nhóm này ở mọi mức thu phóng, có vòng viền, và ghim ở mép bản đồ cho những gì ngoài màn hình",
   "trackEdges": "Điểm đang theo dõi ngoài màn hình",

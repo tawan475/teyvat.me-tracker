@@ -97,7 +97,7 @@
     "unseen": "Not seen by your Capture yet"
   },
   "marksNotSaved": "Your found marks could not be saved yet. They are tried again.",
-  "hideFoundMarkTitle": "Hide the markers you marked found",
+  "hideFoundMarkTitle": "Hide the markers you marked found, and other players' finds your Capture has not seen",
   "track": "Track left",
   "trackTitle": "Show what is left in this group at every zoom, ringed, with pins on the map's edge for what is out of view",
   "trackEdges": "Tracked points out of view",

@@ -97,7 +97,7 @@
     "unseen": "Ainda não visto pelo seu Capture"
   },
   "marksNotSaved": "Suas marcas de encontrado ainda não foram salvas. Será tentado de novo.",
-  "hideFoundMarkTitle": "Esconder os marcadores marcados como encontrados",
+  "hideFoundMarkTitle": "Esconder os marcadores marcados como encontrados e os achados de outros jogadores que seu Capture não viu",
   "track": "Rastrear restantes",
   "trackTitle": "Mostra o que resta neste grupo em qualquer zoom, com um anel, e alfinetes na borda do mapa para o que está fora de vista",
   "trackEdges": "Pontos rastreados fora de vista",

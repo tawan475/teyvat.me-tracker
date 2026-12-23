@@ -15,8 +15,8 @@ importers:
   apps/tracker:
     dependencies:
       '@gdt/game-data':
-        specifier: github:tawan475/genshin-game-data#v7.3.4
-        version: git+https://git@github.com:tawan475/genshin-game-data.git#0c551dd338dffea688a95640bec1820204f000ad
+        specifier: github:tawan475/genshin-game-data#v7.3.5
+        version: git+https://git@github.com:tawan475/genshin-game-data.git#0f4a7549b3d53ffc09bb2bd52a006a32bfa907bf
       '@gdt/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -991,9 +991,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@gdt/game-data@git+https://git@github.com:tawan475/genshin-game-data.git#0c551dd338dffea688a95640bec1820204f000ad':
-    resolution: {commit: 0c551dd338dffea688a95640bec1820204f000ad, repo: git@github.com:tawan475/genshin-game-data.git, type: git}
-    version: 7.3.4
+  '@gdt/game-data@git+https://git@github.com:tawan475/genshin-game-data.git#0f4a7549b3d53ffc09bb2bd52a006a32bfa907bf':
+    resolution: {commit: 0f4a7549b3d53ffc09bb2bd52a006a32bfa907bf, repo: git@github.com:tawan475/genshin-game-data.git, type: git}
+    version: 7.3.5
     engines: {node: '>=24.12.0'}
 
   '@img/colour@1.1.0':
@@ -3522,7 +3522,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@gdt/game-data@git+https://git@github.com:tawan475/genshin-game-data.git#0c551dd338dffea688a95640bec1820204f000ad': {}
+  '@gdt/game-data@git+https://git@github.com:tawan475/genshin-game-data.git#0f4a7549b3d53ffc09bb2bd52a006a32bfa907bf': {}
 
   '@img/colour@1.1.0': {}
 
